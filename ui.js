@@ -873,7 +873,7 @@ function soundTxt(it) {
 function soundPool(lang = ST.lang) {
   let p = allItems(lang).filter(i => !i.letter);
   if (lang === 'kab') p = p.concat(natItems());
-  p = p.concat(sitList(lang).flatMap(s => s.items), provList(lang)).filter(canHear).filter(i => mainTok(i).length <= 4);
+  p = p.concat(sitList(lang).flatMap(s => s.items), provList(lang)).filter(canHear).filter(i => !(natAudio(i) && natAudio(i).tts) && !(i.lang === 'kab' && !audioSrc(i))).filter(i => mainTok(i).length <= 4);
   return p;
 }
 function soundPairs(lang = ST.lang) {

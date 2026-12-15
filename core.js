@@ -168,12 +168,13 @@ function natAudio(it) {
   const A = window.KABAUDIO; if (!A) return null;
   if (it._na !== undefined) return it._na;
   let r = null; for (const v of String(it.t || '').split(' / ')) { const a = A[knorm(v)]; if (a) { r = a; break; } }
+  if (!r && window.KABTTS) for (const v of String(it.t || '').split(' / ')) { const f = KABTTS[knorm(v)]; if (f) { r = { f, tts: true }; break; } }
   try { it._na = r; } catch (e) { } return r;
 }
 function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : null); }
-function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
+function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); if (a && a.tts) return 'Voix de synthèse (Meta MMS) : prononciation approximative'; return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
 function ctxAudio(it) {
-  if (!it || audioSrc(it)) return null;
+  if (!it || AU[akey(it)] || (natAudio(it) && !natAudio(it).tts)) return null;
   if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARCTX || {})[it.lang]; return A ? A[arKey(it)] || null : null; }
   if (!window.KABCTX) return null;
   for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
