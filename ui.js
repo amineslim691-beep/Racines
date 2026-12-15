@@ -55,13 +55,14 @@ function confetti() {
   let f = 0; const tick = () => { x.clearRect(0, 0, W, H); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .7 * devicePixelRatio; p.a += .2; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); }); if (++f < 90) requestAnimationFrame(tick); else c.remove(); };
   tick();
 }
-const spkBtn = (it, cls = '', slow = false) => canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
+const spkBtn = (it, cls = '', slow = false) => !canHear(it) && !slow && ctxAudio(it) ? `<button class="spk ctxb ${cls}" data-ctxk="${esc(knorm(String(it.t).split(' / ')[0]))}" aria-label="Écouter dans une phrase">${I('ear')}</button>` : canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
 let TMP = {}; // items temporaires (dialogues) adressables par data-hear
 function findIt(id, lang) { return TMP[id] || XT[id] || itemById(id, lang); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hear]'); if (!b) return;
   const it = findIt(b.dataset.hear, b.dataset.lang); if (it) hear(it, !!b.dataset.slow);
 });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ctxk]'); if (!b) return; const a = (window.KABCTX || {})[b.dataset.ctxk]; if (a) hearCtx(a); });
 document.addEventListener('change', e => {
   const i = e.target.closest('input[data-up]'); if (!i || !i.files[0]) return;
   const it = findIt(i.dataset.up, i.dataset.lang); if (!it) return;
@@ -343,7 +344,8 @@ function backupGuide() {
 let SES = null;
 const ses = $('#ses'), sBody = $('#ses-body'), sFoot = $('#ses-foot'), sFin = $('#ses-fin');
 function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'; }
-function closeSes() { if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
+let REC_STOP = null;
+function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
   if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
@@ -453,10 +455,11 @@ function rIntro(s) {
     ${ctxOf(it).length ? `<div class="ctx"><b>Dans une phrase</b>${ctxOf(it).map(c => `<p>${M(c)}<span class="mut">${esc(c.f)}</span></p>`).join('')}</div>` : ''}
     <div class="acts">${spkBtn(it)}${canHear(it) ? spkBtn(it, '', true) : ''}</div>
     ${voiceCredit(it) ? `<p class="credit">${esc(voiceCredit(it))}</p>` : ''}
-    ${!canHear(it) && it.lang === 'kab' ? `<p class="mut" style="font-size:13px;margin-top:14px">Lis l'aide « se dit » à voix haute. Tu peux ajouter l'audio d'un proche depuis le guide de l'unité.</p>` : ''}</div>`;
+    ${ctxAudio(it) ? `<div class="ctx ctxa"><b>${I('ear')} Entends-le dans une phrase</b><p><span lang="kab">${esc(it.lang === 'kab' && !SET().std ? simp(ctxAudio(it).s) : ctxAudio(it).s)}</span>${ctxAudio(it).fr ? `<span class="mut">${esc(ctxAudio(it).fr)}</span>` : ''}</p><span class="credit">Voix : ${esc(ctxAudio(it).u)} · Tatoeba · ${esc(ctxAudio(it).lic)}</span></div>` : ''}
+    ${!canHear(it) && !ctxAudio(it) && it.lang === 'kab' ? `<p class="mut" style="font-size:13px;margin-top:14px">Lis l'aide « se dit » à voix haute. Tu peux ajouter l'audio d'un proche depuis le guide de l'unité.</p>` : ''}</div>`;
   setFoot(footBtn('Continuer'));
   $('#fb-go').onclick = () => { sfx('tap'); nextStep(); };
-  hear(it);
+  if (!hear(it) && ctxAudio(it)) hearCtx(ctxAudio(it));
 }
 function optsHTML(list, fn) { return `<div class="opts">${list.map((x, i) => `<button class="opt" data-o="${i}"><span class="k">${i + 1}</span>${fn(x)}</button>`).join('')}</div>`; }
 function mcq(s, head, q, list, fn, correctIdx, after) {
@@ -796,13 +799,14 @@ function toolsHTML() {
     ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'],
     ST.lang === 'kab' && (window.KABNAT || []).length ? ['nat', 'ear', 'Vraies voix', `${KABNAT.length} phrases dites par des Kabyles`] : null,
     ST.lang !== 'kab' ? ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'] : null,
+    ['rec', 'mic', 'Voix de la famille', 'Un proche enregistre les mots'],
     ['sons', 'ear', 'Sons difficiles', 'Entraîner l’oreille aux sons pièges'],
     ['prov', 'star', 'Expressions', 'Formules et proverbes de famille'],
     ['comp', 'chat', '3 langues', 'Les mots côte à côte']
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet })[k](); }
 
 
 /* ======================================================================
@@ -934,6 +938,55 @@ function startToday() {
   if (s) steps.push({ type: 'speak', it: pick(s.items) });
   if (!steps.length) return;
   startSes('today', steps, { title: 'Séance du jour', strong: true });
+}
+
+
+/* --- Mode enregistrement (voix de la famille) --- */
+function recList(onlyMissing) {
+  const L0 = allItems().filter(i => !i.letter).concat(sitList().flatMap(s => s.items), provList());
+  return onlyMissing ? L0.filter(i => !AU[akey(i)] && !(i.lang === 'kab' && natAudio(i))).sort((x, y) => (ctxAudio(x) ? 1 : 0) - (ctxAudio(y) ? 1 : 0)) : L0.filter(i => !AU[akey(i)]);
+}
+function recSheet() {
+  const miss = recList(true), all = recList(false), mine = Object.keys(AU).filter(k => k.startsWith(ST.lang + '|')).length;
+  const ok = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  openSheet(`<h2>Voix de la famille</h2><p class="mut" style="margin-top:-4px;font-size:14px">Donne ton téléphone à un proche : il lit chaque mot à voix haute, l’appli l’enregistre et passe au suivant. Ensuite, ce sont ces voix que tu entendras partout dans l’appli.</p>
+    <div class="card" style="margin:10px 0"><b>${mine}</b> mots déjà enregistrés · <b>${miss.length}</b> ${ST.lang === 'kab' ? 'sans aucune voix' : 'sans voix de la famille'}</div>
+    ${ok ? `<div style="display:grid;gap:10px"><button class="btn wide" data-rec="miss" ${miss.length ? '' : 'disabled'}>${I('mic')}${ST.lang === 'kab' ? 'Enregistrer les mots sans voix' : 'Commencer'} (${miss.length})</button>${ST.lang === 'kab' ? `<button class="btn ghost wide" data-rec="all">Tout le reste (${all.length})</button>` : ''}</div>`
+      : `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil (la version GitHub) pour enregistrer.</p>`}
+    <p class="credit" style="margin-top:12px">Les enregistrements restent sur ton iPhone. Ils ne partent nulle part et ne sont pas dans la sauvegarde texte.</p>`,
+    r => r.addEventListener('click', e => { const b = e.target.closest('[data-rec]'); if (!b) return; closeSheet(); recMode(b.dataset.rec === 'miss' ? miss : all); }));
+}
+function recMode(list) {
+  if (!list.length) return;
+  SES = { kind: 'rec', i: 0, steps: list, ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now() }; openSes(); $('#ses-combo').innerHTML = '';
+  let rec = null, chunks = [], stream = null;
+  const stopStream = () => { try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) { } stream = null; };
+  REC_STOP = () => { try { if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } } catch (e) { } stopStream(); };
+  const draw = (state) => {
+    if (!SES || SES.kind !== 'rec') { stopStream(); return; }
+    const it = list[SES.i]; $('#ses-prog').style.width = (SES.i / list.length * 100) + '%';
+    const has = !!AU[akey(it)];
+    sBody.innerHTML = `<div class="qh">Mot ${SES.i + 1} sur ${list.length} · ${SES.ok} enregistré${SES.ok > 1 ? 's' : ''}</div>
+      <div class="intro"><span class="new">À dire à voix haute</span>${M(it)}${Sx(it)}<div class="fr">${esc(it.f)}</div>${it.n ? `<div class="nt">${esc(it.n)}</div>` : ''}</div>
+      <div style="display:grid;place-items:center;margin:18px 0 6px"><button class="recb ${state === 'rec' ? 'on' : ''}" id="r-b" aria-label="Enregistrer">${I(state === 'rec' ? 'x' : 'mic')}</button>
+      <p class="mut" style="margin-top:10px;text-align:center">${state === 'rec' ? 'Ça enregistre… touche pour arrêter' : has ? 'Enregistré ! Réécoute ou refais si besoin.' : 'Touche le micro, dis le mot, puis touche à nouveau'}</p>
+      ${has && state !== 'rec' ? `<button class="mini f" id="r-p">${I('play')}Réécouter</button>` : ''}</div>`;
+    setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn(SES.i ? 'Précédent' : 'Passer', 'ghost', 'r-prev')}${footBtn(has ? 'Suivant' : 'Passer', '', 'r-next')}</div>`);
+    $('#r-prev').onclick = () => { SES.i = SES.i ? SES.i - 1 : Math.min(list.length - 1, SES.i + 1); draw(); };
+    $('#r-next').onclick = () => { if (SES.i >= list.length - 1) { stopStream(); closeSes(); toast(`${I('check')} ${SES ? '' : ''}Enregistrements gardés`); return; } SES.i++; draw(); };
+    if ($('#r-p')) $('#r-p').onclick = () => hear(it);
+    $('#r-b').onclick = async () => {
+      if (rec && rec.state === 'recording') { rec.stop(); return; }
+      try {
+        stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = []; rec = new MediaRecorder(stream);
+        rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+        rec.onstop = () => { const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }); if (blob.size < 800) { draw(); return; } audioPut(akey(it), blob, () => { SES.ok++; sfx('ok'); addXP(1); hear(it); setTimeout(() => { if (SES && SES.kind === 'rec' && SES.i < list.length - 1 && list[SES.i] === it) { SES.i++; } draw(); }, 1400); }); };
+        rec.start(); draw('rec');
+      } catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari'); }
+    };
+  };
+  draw();
 }
 
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */

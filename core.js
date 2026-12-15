@@ -169,6 +169,12 @@ function natAudio(it) {
 }
 function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : null); }
 function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); return a ? `Voix : ${a.u} · Tatoeba · ${a.lic}` : ''; }
+function ctxAudio(it) {
+  if (!it || it.lang !== 'kab' || audioSrc(it) || !window.KABCTX) return null;
+  for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
+  return null;
+}
+function hearCtx(a) { try { if (curAudio) curAudio.pause(); curAudio = new Audio(a.f); curAudio.play().catch(() => { }); } catch (e) { } }
 function canHear(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
 function canListen(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
 let curAudio = null;
