@@ -57,7 +57,7 @@ function confetti() {
 }
 const spkBtn = (it, cls = '', slow = false) => canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
 let TMP = {}; // items temporaires (dialogues) adressables par data-hear
-function findIt(id, lang) { return TMP[id] || itemById(id, lang); }
+function findIt(id, lang) { return TMP[id] || XT[id] || itemById(id, lang); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hear]'); if (!b) return;
   const it = findIt(b.dataset.hear, b.dataset.lang); if (it) hear(it, !!b.dataset.slow);
@@ -104,7 +104,7 @@ function renderLearn() {
   let h = `<div class="hero"><svg class="deco" viewBox="0 0 56 56">${EMB[ST.lang].replace(/<svg[^>]*>|<\/svg>/g, '').replace(/<rect width="56" height="56"[^>]*\/>/, '')}</svg>
     <h2>${esc(heroTitle)}</h2><p>${esc(heroSub)}</p><div class="row">
     ${nx ? `<button class="btn" data-go="${nx.u.id}:${nx.i}">${I('play')}Continuer</button>` : ''}
-    ${due ? `<button class="btn sec" data-act="review">${I('scale')}${due} à revoir</button>` : ''}</div></div>` + questsHTML() + toolsHTML();
+    ${due ? `<button class="btn sec" data-act="review">${I('scale')}${due} à revoir</button>` : ''}</div></div>` + todayHTML() + questsHTML() + famHTML() + toolsHTML();
   h += `<div class="lvls">${[1, 2, 3].map(l => { const pc = Math.round(levelPct(ST.lang, l) * 100), lk = l > lmax; return `<button class="lvl ${l === lv ? 'on' : ''} ${lk ? 'lock' : ''}" data-lv="${l}"><b>${lk ? I('lock') : ''}Niveau ${l}</b><small>${LVL[l]}</small><span class="bar"><i style="width:${pc}%"></i></span></button>`; }).join('')}</div>
     ${lmax < 3 ? `<button class="placel" data-act="place">${I('target', '')} Tu connais déjà un peu ? Passe le test de niveau</button>` : '<div style="height:12px"></div>'}`;
   if (lv > lmax) {
@@ -139,6 +139,8 @@ $('#v-learn').addEventListener('click', e => {
   else if (a && a.dataset.act === 'review') startReview();
   else if (a && a.dataset.act === 'mine') startPractice(mineItems(ST.lang), 'Mes mots');
   else if (a && a.dataset.act === 'place') startPlacement();
+  else if (a && a.dataset.act === 'today') startToday();
+  else if (a && a.dataset.act === 'fam') { const p = P(); p.fam = p.fam || {}; if (!p.fam[today()]) { p.fam[today()] = 1; addXP(10); save(); toast(`${I('check')} +10 XP, bravo !`); confetti(); } render(); }
   else if (a && a.dataset.act === 'unlock') { P().lvlMax = Math.max(P().lvlMax || 1, P().lvlView); save(); render(); }
   const lb = e.target.closest('[data-lv]'); if (lb) { P().lvlView = +lb.dataset.lv; save(); renderLearn(); }
 });
@@ -200,9 +202,12 @@ function renderPlay() {
     <button class="tile" data-g="eclair"><span class="ic">${I('bolt')}</span><b>Éclair</b><span>60 secondes, un maximum de bonnes réponses. Les séries multiplient les points.</span><span class="best">${g.eclair ? `Record : ${g.eclair} pts` : 'Pas encore de record'}</span></button>
     <button class="tile" data-g="paires"><span class="ic">${I('cards')}</span><b>Paires chrono</b><span>Associe 15 paires le plus vite possible.</span><span class="best">${g.paires ? `Record : ${g.paires.toFixed(1)} s` : 'Pas encore de record'}</span></button>
     <button class="tile" data-g="vf"><span class="ic">${I('scale')}</span><b>Vrai ou faux</b><span>La traduction est-elle juste ? 45 secondes.</span><span class="best">${g.vf ? `Record : ${g.vf} pts` : 'Pas encore de record'}</span></button>
+    <button class="tile" data-g="qvg"><span class="ic">${I('trophy')}</span><b>Qui veut gagner ?</b><span>12 questions de plus en plus dures. Une erreur et c’est fini. Un joker 50/50.</span><span class="best">${g.qvg != null ? `Record : ${g.qvg}/12` : 'Pas encore de record'}</span></button>
+    <button class="tile" data-g="cj"><span class="ic">${I('gram')}</span><b>Course aux verbes</b><span>60 secondes de conjugaison. Chaque erreur coûte 3 secondes.</span><span class="best">${g.cj ? `Record : ${g.cj} pts` : 'Pas encore de record'}</span></button>
+    <button class="tile" data-g="ms"><span class="ic">${I('ear')}</span><b>Mémo des sons</b><span>Associe chaque son au bon mot, le plus vite possible.</span><span class="best">${g.ms ? `Record : ${g.ms.toFixed(1)} s` : 'Pas encore de record'}</span></button>
     <button class="tile" data-g="memo"><span class="ic">${I('star')}</span><b>Mot du jour</b><span>Un mot tiré au hasard, à placer trois fois dans ta journée.</span><span class="best">${I('play', '')}</span></button>
   </div>`;
-  $('#v-play').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; ({ eclair: gameEclair, paires: gamePairs, vf: gameVF, memo: wordOfDay })[b.dataset.g](); };
+  $('#v-play').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; ({ eclair: gameEclair, paires: gamePairs, vf: gameVF, memo: wordOfDay, qvg: gameQVG, cj: gameConj, ms: gameMemoSons })[b.dataset.g](); };
 }
 function wordOfDay() {
   const pool = allItems().filter(i => !i.letter), d = today(); let h = 0; for (const c of d + ST.lang) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -214,8 +219,9 @@ function wordOfDay() {
 function renderTalk() {
   const dl = L().dialogues;
   $('#v-talk').innerHTML = `<h2 style="font-size:26px">Parler</h2><p class="mut" style="margin:4px 0 18px">Des petites scènes de la vie : à toi de choisir la bonne réplique, puis de la dire à voix haute.</p>
+  ${(() => { const sd = P().sitDone || {}; const ss = sitList(); return ss.length ? `<div class="lhead">Situations réelles</div><div class="sitg">${ss.map(s => `<button class="sitc" data-sit="${s.id}"><span class="ic">${I(s.ic)}</span><b>${esc(s.title)}</b><small>${esc(s.sub)}</small>${sd[s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}</div><h3 class="sec-t" style="margin-top:22px">Dialogues</h3>` : ''; })()}
   ${[1, 2, 3].map(l => { const g = dl.filter(d => (d.lvl || 1) === l); return g.length ? `<div class="lhead">Niveau ${l} · ${LVL[l]}</div>` + g.map(d => `<button class="dlg" data-d="${d.id}"><span class="av">${I('chat')}</span><span><b>${esc(d.title)}</b><span>${esc(d.sub)} · ${d.lines.filter(x => x.me).length} répliques</span></span>${P().dlg[d.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('') : ''; }).join('')}`;
-  $('#v-talk').onclick = e => { const b = e.target.closest('[data-d]'); if (b) startDialogue(dl.find(d => d.id === b.dataset.d)); };
+  $('#v-talk').onclick = e => { const s = e.target.closest('[data-sit]'); if (s) { sitSheet(s.dataset.sit); return; } const b = e.target.closest('[data-d]'); if (b) startDialogue(dl.find(d => d.id === b.dataset.d)); };
 }
 
 /* ---------- Écran Moi ---------- */
@@ -339,7 +345,7 @@ const ses = $('#ses'), sBody = $('#ses-body'), sFoot = $('#ses-foot'), sFin = $(
 function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'; }
 function closeSes() { if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
-  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
+  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
 };
@@ -546,11 +552,15 @@ function finish() {
     if (reach > 1) D().units.filter(u => (u.lvl || 1) < reach && u.kind !== 'letters').forEach(u => { lessonsOf(u).forEach((ls, i) => { p.done[u.id + ':' + i] = p.done[u.id + ':' + i] || today(); ls.forEach(it => { if (!p.srs[it.id]) p.srs[it.id] = { b: 3, due: Date.now() + (2 + Math.random() * 8) * DAY, ok: 1, ko: 0 }; }); }); });
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
+  else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
+  else if (SES.kind === 'today') { bonus = 15; P().todayDone = today(); title = 'Séance du jour terminée !'; sub = 'À demain pour la suivante.'; }
+  else if (SES.kind === 'sons') { bonus = 5; title = acc >= 80 ? 'Belle oreille !' : 'Ça viendra !'; sub = `${SES.ok} sons reconnus sur ${SES.steps.length}`; }
+  else if (SES.kind === 'prov') { bonus = 5; title = acc >= 80 ? 'Tu parles comme les anciens !' : 'Quiz terminé !'; sub = SES.title; }
   else if (SES.kind === 'nat') { bonus = 5; const p = P(); p.natSeen = p.natSeen || {}; SES.steps.forEach(x => { if (x.res && x.nat) p.natSeen[x.nat.id] = 1; }); title = acc >= 80 ? 'Oreille kabyle !' : 'Bien écouté !'; sub = `${SES.ok} phrase${SES.ok > 1 ? 's' : ''} comprise${SES.ok > 1 ? 's' : ''} sur ${SES.steps.length}`; }
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -576,10 +586,69 @@ function gameEnd(key, score, label, better, xp) {
   const g = P().games, prev = g[key], rec = prev == null || better(score, prev);
   if (rec) g[key] = score; addXP(xp); save(); qBump('game');
   const got = checkBadges({ combo: SES.best }); sfx('win'); if (rec) confetti();
-  sBody.innerHTML = `<div class="end"><div class="big" style="font-size:64px">${esc(label)}</div><h2>${rec ? 'Nouveau record !' : 'Partie terminée'}</h2><p class="mut">${prev != null && !rec ? `Record à battre : ${key === 'paires' ? prev.toFixed(1) + ' s' : prev + ' pts'}` : ''}</p><div class="kpis"><div class="x1"><b>+${xp}</b><span>XP</span></div><div class="x2"><b>${SES.ok}</b><span>bonnes</span></div><div class="x3"><b>${SES.best}</b><span>meilleure série</span></div></div></div>`;
+  sBody.innerHTML = `<div class="end"><div class="big" style="font-size:64px">${esc(label)}</div><h2>${rec ? 'Nouveau record !' : 'Partie terminée'}</h2><p class="mut">${prev != null && !rec ? `Record à battre : ${key === 'paires' || key === 'ms' ? prev.toFixed(1) + ' s' : key === 'qvg' ? prev + '/12' : prev + ' pts'}` : ''}</p><div class="kpis"><div class="x1"><b>+${xp}</b><span>XP</span></div><div class="x2"><b>${SES.ok}</b><span>bonnes</span></div><div class="x3"><b>${SES.best}</b><span>meilleure série</span></div></div></div>`;
   setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Retour', 'ghost', 'g-b')}${footBtn('Rejouer', '', 'g-r')}</div>`);
-  $('#g-b').onclick = closeSes; $('#g-r').onclick = () => ({ eclair: gameEclair, paires: gamePairs, vf: gameVF })[key]();
+  $('#g-b').onclick = closeSes; $('#g-r').onclick = () => ({ eclair: gameEclair, paires: gamePairs, vf: gameVF, qvg: gameQVG, cj: gameConj, ms: gameMemoSons })[key]();
   badgeToasts(got); renderTop();
+}
+function gameQVG() {
+  gameShell(); const N = 12; let k = 0, joker = true;
+  const byL = l => { const p = allItems().filter(i => !i.letter && (i.lvl || 1) === l); return p.length >= 6 ? p : allItems().filter(i => !i.letter); };
+  const q = () => {
+    if (!SES || SES.ended) return;
+    if (k >= N) return gameEnd('qvg', k, `${k}/${N}`, (a, b) => a > b, 40);
+    const lv = k < 4 ? 1 : k < 8 ? 2 : 3, it = pick(byL(lv)), dir = Math.random() < .5;
+    const list = shuf([it, ...distract(it, 3, x => dir ? x.f : mainText(x))]);
+    $('#ses-prog').style.width = (k / N * 100) + '%';
+    sBody.innerHTML = `<div class="qh">Question ${k + 1} sur ${N} · niveau ${lv}</div><div class="ladder">${Array.from({ length: N }, (_, i) => `<i class="${i < k ? 'on' : i === k ? 'cur' : ''}"></i>`).join('')}</div>
+      <div class="qbig">${dir ? `${spkBtn(it)}<span>${M(it)}</span>` : `<span class="fr">${esc(it.f)}</span>`}</div>${optsHTML(list, x => dir ? `<span>${esc(x.f)}</span>` : `<span>${M(x)}</span>`)}`;
+    setFoot(joker ? `<button class="btn ghost wide" id="g-j">${I('scale')}Joker 50/50</button>` : `<p class="mut" style="text-align:center;margin:6px 0">Une erreur et la partie s’arrête</p>`);
+    if (joker) $('#g-j').onclick = () => { joker = false; shuf(list.filter(x => x !== it)).slice(0, 2).forEach(x => $$('.opt', sBody)[list.indexOf(x)].classList.add('gone')); setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Joker utilisé</p>`); };
+    sBody.querySelector('.opts').onclick = e => {
+      const b = e.target.closest('.opt'); if (!b || b.dataset.lock || b.classList.contains('gone')) return; $$('.opt', sBody).forEach(o => o.dataset.lock = 1);
+      if (list[+b.dataset.o] === it) { SES.ok++; SES.combo++; SES.best = Math.max(SES.best, SES.combo); k++; b.classList.add('ok'); sfx('ok'); setTimeout(q, 500); }
+      else { b.classList.add('ko'); $$('.opt', sBody)[list.indexOf(it)].classList.add('ok'); sfx('ko'); setTimeout(() => gameEnd('qvg', k, `${k}/${N}`, (a, c) => a > c, k * 3), 1100); }
+    };
+  };
+  q();
+}
+function gameConj() {
+  gameShell(); const T = 60, lang = ST.lang; let score = 0, left = T, pool = [];
+  const q = () => {
+    if (!SES || SES.ended) return;
+    if (!pool.length) pool = gramSteps('conj', lang, 30).filter(s => s.type === 'gq');
+    const s = pool.pop(), ci = s.opts.indexOf(s.ans);
+    sBody.innerHTML = `<div class="timer"><i id="g-t" style="width:${left / T * 100}%"></i></div><div class="gscore"><span class="big">${score}</span><span class="combo">${SES.combo >= 3 ? I('flame') + SES.combo : ''}</span></div>${s.q}${optsHTML(s.opts, x => `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
+    sBody.querySelector('.opts').onclick = e => {
+      const b = e.target.closest('.opt'); if (!b || b.dataset.lock) return; $$('.opt', sBody).forEach(o => o.dataset.lock = 1);
+      if (+b.dataset.o === ci) { score++; SES.ok++; SES.combo++; SES.best = Math.max(SES.best, SES.combo); b.classList.add('ok'); sfx('ok'); setTimeout(q, 200); }
+      else { SES.ko++; SES.combo = 0; b.classList.add('ko'); $$('.opt', sBody)[ci].classList.add('ok'); sfx('ko'); left = Math.max(0, left - 3); setTimeout(q, 1100); }
+    };
+  };
+  q();
+  SES.timer = setInterval(() => { left -= .25; const t = $('#g-t'); if (t) t.style.width = Math.max(0, left / T * 100) + '%'; $('#ses-prog').style.width = ((T - left) / T * 100) + '%'; if (left <= 0) gameEnd('cj', score, score + ' pts', (a, b) => a > b, Math.min(30, score * 2)); }, 250);
+}
+function gameMemoSons() {
+  let pool = learned().filter(i => !i.letter && canHear(i));
+  if (pool.length < 6) pool = soundPool().filter(i => (i.lvl || 1) === 1);
+  if (pool.length < 6) pool = soundPool();
+  const seen = new Set(), its = [];
+  for (const it of shuf(pool)) { if (its.length >= 6) break; if (seen.has(it.f) || seen.has(mainText(it))) continue; seen.add(it.f); seen.add(mainText(it)); its.push(it); }
+  if (its.length < 6) { toast('Pas encore assez de mots avec une voix'); return; }
+  gameShell(); const t0 = Date.now(); let left = 6, sel = null, err = 0;
+  const cards = shuf(its.flatMap((it, i) => [{ i, au: true, it }, { i, au: false, it }]));
+  sBody.innerHTML = `<div class="qh">Retrouve le mot qui correspond à chaque son</div><p class="mut" style="font-size:14px;margin:0">Touche une carte son pour l’écouter, puis la carte texte qui va avec.</p>
+    <div class="mgrid">${cards.map((c, k) => `<button class="mcard ${c.au ? 'au' : ''}" data-k="${k}">${c.au ? I('speak') : M(c.it)}</button>`).join('')}</div>`;
+  SES.timer = setInterval(() => { $('#ses-prog').style.width = Math.min(100, (Date.now() - t0) / 900) + '%'; }, 500);
+  sBody.querySelector('.mgrid').onclick = e => {
+    const b = e.target.closest('.mcard'); if (!b || b.classList.contains('gone') || SES.ended) return; const c = cards[+b.dataset.k];
+    if (c.au) hear(c.it); else sfx('tap');
+    if (!sel || sel.c.au === c.au) { $$('.mcard.sel', sBody).forEach(x => x.classList.remove('sel')); sel = { b, c }; b.classList.add('sel'); return; }
+    if (sel.c.i === c.i) { [sel.b, b].forEach(x => { x.classList.remove('sel'); x.classList.add('gone'); }); SES.ok++; SES.combo++; SES.best = Math.max(SES.best, SES.combo); sfx('ok'); left--; }
+    else { const a = sel.b; [a, b].forEach(x => { x.classList.remove('sel'); x.classList.add('ko'); }); setTimeout(() => [a, b].forEach(x => x.classList.remove('ko')), 450); err++; SES.ko++; SES.combo = 0; sfx('ko'); }
+    sel = null;
+    if (!left) { const secs = Math.round((Date.now() - t0) / 100) / 10 + err * 3; setTimeout(() => gameEnd('ms', secs, secs.toFixed(1) + ' s', (a, b2) => a < b2, Math.max(5, 20 - err * 2)), 400); }
+  };
 }
 function gameEclair() {
   gameShell(); const pool = gamePool(), T = 60; let score = 0, left = T, mult = 1;
@@ -727,11 +796,145 @@ function toolsHTML() {
     ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'],
     ST.lang === 'kab' && (window.KABNAT || []).length ? ['nat', 'ear', 'Vraies voix', `${KABNAT.length} phrases dites par des Kabyles`] : null,
     ST.lang !== 'kab' ? ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'] : null,
+    ['sons', 'ear', 'Sons difficiles', 'Entraîner l’oreille aux sons pièges'],
+    ['prov', 'star', 'Expressions', 'Formules et proverbes de famille'],
     ['comp', 'chat', '3 langues', 'Les mots côte à côte']
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet })[k](); }
+
+
+/* ======================================================================
+   NOUVEAUTÉS : situations, expressions, sons difficiles, séance du jour,
+   phrase en famille
+   ====================================================================== */
+const XT = {}, XC = {};
+function xItem(lang, a, id, u) {
+  let it;
+  if (lang === 'kab') it = { t: a[0], f: a[1], n: a[2] || '' };
+  else if (lang === 'souf') it = { t: a[0], ar: a[1], f: a[2], n: a[3] || '' };
+  else it = { t: a[0], tr: a[1], f: a[2], n: a[3] || '' };
+  Object.assign(it, { id: 'x' + lang + ':' + id, u, lang, lvl: 1, letter: false, pseudo: true });
+  it.sent = mainTok(it).length >= 2; XT[it.id] = it; return it;
+}
+function sitList(lang = ST.lang) {
+  return XC['s' + lang] = XC['s' + lang] || ((window.SIT || {})[lang] || []).map(s => Object.assign({}, s, { items: s.items.map((a, i) => xItem(lang, a, `sit:${s.id}:${i}`, 'sit:' + s.id)) }));
+}
+function provList(lang = ST.lang) {
+  return XC['p' + lang] = XC['p' + lang] || ((window.PROV || {})[lang] || []).map((a, i) => { const it = xItem(lang, a, 'prov:' + i, 'prov'); it.kind = a[lang === 'kab' ? 3 : 4]; return it; });
+}
+const CHECKNOTE = `<p class="credit" style="margin-top:12px">Phrases préparées par Claude : fais-les vérifier par un proche, il y a peut-être des tournures différentes chez toi.</p>`;
+function rowHTML(it) { return `<div class="natr">${spkBtn(it, 'sm')}<div><div>${M(it)}${Sx(it)}</div><div class="mut">${esc(it.f)}</div>${it.n ? `<div class="credit">${esc(it.n)}</div>` : ''}</div></div>`; }
+function choiceStep(it, pool, head) {
+  const o = shuf([it, ...shuf(pool.filter(x => x !== it && mainText(x) !== mainText(it))).slice(0, 3)]);
+  return { type: 'gq', head: head || 'Comment dit-on…', q: `<div class="qbig"><span class="fr">${esc(it.f)}</span></div>`, ans: it, opts: o, sayAfter: true };
+}
+function meanStep(it, pool) {
+  const o = shuf([it, ...shuf(pool.filter(x => x !== it && x.f !== it.f)).slice(0, 3)]).map(x => ({ txt: x.f, it: x }));
+  return { type: 'gq', head: 'Que veut dire…', play: canHear(it) ? it : null, q: `<div class="qbig">${spkBtn(it)}<span>${M(it)}${Sx(it)}</span></div>`, ans: o.find(x => x.it === it), opts: o, why: it.n ? `<p>${esc(it.n)}</p>` : '' };
+}
+
+/* --- Situations réelles --- */
+function sitSheet(id) {
+  const s = sitList().find(x => x.id === id); if (!s) return;
+  openSheet(`<h2>${esc(s.title)}</h2><p class="mut" style="margin-top:-4px;font-size:14px">${esc(s.sub)}. Écoute et lis les phrases, puis fais le jeu de rôle : tu dois les retrouver et les dire à voix haute.</p>
+    <button class="btn wide" id="sit-go" style="margin:6px 0 14px">${I('chat')}Jeu de rôle</button>
+    <div class="natd" style="padding-bottom:4px">${s.items.map(rowHTML).join('')}</div>${CHECKNOTE}`,
+    r => { $('#sit-go', r).onclick = () => { closeSheet(); startSit(id); }; });
+}
+function startSit(id) {
+  const s = sitList().find(x => x.id === id); if (!s) return;
+  const steps = s.items.map(it => choiceStep(it, s.items, 'Que dis-tu ?'));
+  shuf(s.items).slice(0, 5).forEach(it => steps.push({ type: it.sent && mainTok(it).length >= 2 && mainTok(it).length <= 7 && Math.random() < .5 ? 'build' : 'speak', it }));
+  startSes('sit', steps, { title: s.title, sit: s, strong: false });
+}
+
+/* --- Expressions et proverbes --- */
+function provSheet() {
+  const all = provList(), ex = all.filter(x => x.kind === 'expr'), pr = all.filter(x => x.kind === 'prov');
+  openSheet(`<h2>Expressions et proverbes</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les formules toutes faites qu’on entend en famille. C’est ce qui fait parler « comme là-bas ».</p>
+    <button class="btn wide" id="pv-go" style="margin:6px 0 14px">${I('target')}Quiz</button>
+    <details class="natd" open><summary>Expressions · ${ex.length}</summary>${ex.map(rowHTML).join('')}</details>
+    <details class="natd" open><summary>Proverbes · ${pr.length}</summary>${pr.map(rowHTML).join('')}</details>${CHECKNOTE}`,
+    r => { $('#pv-go', r).onclick = () => { closeSheet(); startSes('prov', shuf(all).map(it => meanStep(it, all)), { title: 'Expressions et proverbes', strong: false, noRetry: true }); }; });
+}
+
+/* --- Sons difficiles --- */
+function soundTxt(it) {
+  if (it.lang === 'kab') return String(it.t).toLowerCase().normalize('NFC');
+  return String(it.lang === 'souf' ? it.ar : it.t).replace(/[ً-ْٰ]/g, '').replace(/[أإآؤئ]/g, 'ء');
+}
+function soundPool(lang = ST.lang) {
+  let p = allItems(lang).filter(i => !i.letter);
+  if (lang === 'kab') p = p.concat(natItems());
+  p = p.concat(sitList(lang).flatMap(s => s.items), provList(lang)).filter(canHear).filter(i => mainTok(i).length <= 4);
+  return p;
+}
+function soundPairs(lang = ST.lang) {
+  const pool = soundPool(lang), has = (it, c) => soundTxt(it).includes(c);
+  return ((window.SOUNDPAIRS || {})[lang === 'kab' ? 'kab' : 'ar'] || []).map(([a, b, ex]) => {
+    const A = pool.filter(i => has(i, a) && !has(i, b)), B = pool.filter(i => has(i, b) && !has(i, a));
+    const byLen = x => x.slice().sort((u, v) => String(mainText(u)).length - String(mainText(v)).length);
+    return { a, b, ex, A: byLen(A), B: byLen(B) };
+  }).filter(p => p.A.length >= 2 && p.B.length >= 2);
+}
+function soundSteps(pairs, n) {
+  const st = [];
+  for (let k = 0; k < n && pairs.length; k++) {
+    const p = pairs[k % pairs.length], side = Math.random() < .5, list = side ? p.A : p.B, it = pick(list.slice(0, Math.max(6, Math.ceil(list.length / 2))));
+    const o = [{ txt: p.a }, { txt: p.b }], ans = side ? o[0] : o[1];
+    st.push({ type: 'gq', head: `Tu entends « ${p.a} » ou « ${p.b} » ?`, play: it, big: true, q: `<div class="qbig" style="justify-content:center">${spkBtn(it)}${spkBtn(it, '', true)}</div>`, ans, opts: o, why: `<p>${stdM(it)} · <span class="mut">${esc(it.f)}</span></p>` });
+  }
+  return shuf(st);
+}
+const stdM = it => it.lang === 'kab' ? `<span class="tm" lang="kab">${esc(it.t)}</span>` : M(it);
+const SNDLAB = { 'ɣ': 'gh', 'ɛ': '3', 'x': 'kh' };
+const sndLab = c => ST.lang === 'kab' && SNDLAB[c] ? ` <small class="mut" style="font-size:14px;font-weight:600">(${SNDLAB[c]})</small>` : '';
+function soundsSheet() {
+  const ps = soundPairs();
+  if (!ps.length) { openSheet(`<h2>Sons difficiles</h2><p class="mut">Il n’y a pas encore assez de mots avec une voix pour cet exercice.</p>`); return; }
+  openSheet(`<h2>Sons difficiles</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les sons qui se confondent quand on n’a pas l’habitude. Écoute les exemples, puis entraîne ton oreille : c’est en les entendant bien qu’on arrive à les dire.${ST.lang === 'kab' ? ' Les exemples utilisent les vraies voix kabyles et sont écrits en orthographe standard, pour bien voir le son.' : ' Les exemples sont lus par la voix arabe de ton iPhone.'}</p>
+    <button class="btn wide" data-snd="all" style="margin:6px 0 14px">${I('ear')}Tout mélanger</button>
+    ${ps.map((p, i) => `<div class="sndc"><div class="sndh"><span class="sndl" ${ST.lang !== 'kab' ? 'lang="ar"' : ''}>${esc(p.a)}${sndLab(p.a)}</span><span class="mut">ou</span><span class="sndl" ${ST.lang !== 'kab' ? 'lang="ar"' : ''}>${esc(p.b)}${sndLab(p.b)}</span><button class="mini f" data-snd="${i}">${I('play')}S’entraîner</button></div>
+      <p style="font-size:14px;margin:6px 0 8px">${esc(p.ex)}</p>${ST.lang === 'kab' ? '' : ''}
+      <div class="sndx">${[[p.a, p.A], [p.b, p.B]].map(([c, L]) => `<div><b ${ST.lang !== 'kab' ? 'lang="ar"' : ''}>${esc(c)}</b>${L.slice(0, 2).map(it => `<div class="sndw">${spkBtn(it, 'sm')}<span>${stdM(it)}<small class="mut">${esc(it.f)}</small></span></div>`).join('')}</div>`).join('')}</div></div>`).join('')}`,
+    r => r.addEventListener('click', e => { const b = e.target.closest('[data-snd]'); if (!b) return; closeSheet(); const k = b.dataset.snd; startSes('sons', soundSteps(k === 'all' ? shuf(ps) : [ps[+k]], 12), { title: 'Sons difficiles', strong: false, noRetry: true }); }));
+}
+
+/* --- Phrase à tester en famille --- */
+function famItem() {
+  const pool = sitList().flatMap(s => s.items).concat(provList().filter(x => x.kind === 'expr'));
+  if (!pool.length) return null; let h = 7; for (const c of today() + ST.lang) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length];
+}
+function famHTML() {
+  const it = famItem(); if (!it) return '';
+  const fam = P().fam || {}, done = fam[today()], n = Object.keys(fam).length;
+  return `<div class="fam ${done ? 'ok' : ''}"><div class="qt"><b>${I('chat')}Phrase à placer en famille</b><span class="mut">${n} placée${n > 1 ? 's' : ''} en vrai</span></div>
+    <div class="famp">${spkBtn(it, 'sm')}<div>${M(it)}${Sx(it)}<div class="mut">${esc(it.f)}</div></div></div>
+    ${done ? `<p class="famok">${I('check')} Bravo, tu l’as dite aujourd’hui !</p>` : `<button class="btn wide" data-act="fam">${I('check')}Je l’ai dite à un proche</button>`}</div>`;
+}
+
+/* --- Séance du jour --- */
+function todayHTML() {
+  const done = P().todayDone === today();
+  return `<button class="today ${done ? 'ok' : ''}" data-act="today"><span class="ic">${I(done ? 'check' : 'target')}</span><span><b>Ma séance du jour</b><small>${done ? 'Faite aujourd’hui. Tu peux la refaire.' : '7 minutes : révisions, situation, sons et oral'}</small></span>${I('chev')}</button>`;
+}
+function startToday() {
+  const lr = learned().filter(i => !i.letter), due = shuf(dueItems().filter(i => !i.letter)).slice(0, 5);
+  const rev = due.concat(shuf(lr.filter(x => !due.includes(x))).slice(0, 5 - due.length));
+  const steps = rev.length ? mkSteps(rev, 'review') : [];
+  const sits = sitList(), done = P().sitDone || {}, s = sits.find(x => !done[x.id]) || pick(sits);
+  if (s) { shuf(s.items).slice(0, 3).forEach(it => steps.push(choiceStep(it, s.items, 'Que dis-tu ?'))); }
+  steps.push(...soundSteps(shuf(soundPairs()), 2));
+  if (ST.lang === 'kab' && natItems().length) { const all = natItems(), lv = Math.min(3, P().lvlMax || 1); shuf(all.filter(x => x.lvl <= lv)).slice(0, 2).forEach(it => steps.push(natStep(it, all))); }
+  else shuf(lr.filter(canHear)).slice(0, 2).forEach(it => steps.push({ type: 'listen', it }));
+  const pv = pick(provList()); if (pv) steps.push(meanStep(pv, provList()));
+  if (s) steps.push({ type: 'speak', it: pick(s.items) });
+  if (!steps.length) return;
+  startSes('today', steps, { title: 'Séance du jour', strong: true });
+}
 
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */
 function natItems() {
@@ -747,15 +950,16 @@ function natSheet() {
     <p class="credit" style="margin-top:14px">Enregistrements et traductions : tatoeba.org, licences Creative Commons indiquées sous chaque phrase.</p>`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-natq]'); if (!b) return; closeSheet(); startNat(+b.dataset.natq); }));
 }
+function natStep(it, all) {
+  const ds = shuf(all.filter(x => x !== it && x.f !== it.f && Math.abs(x.lvl - it.lvl) <= 1)).slice(0, 3);
+  const o = shuf([it, ...ds]).map(x => ({ txt: x.f, it: x }));
+  return { type: 'gq', head: 'Écoute : que dit-il ?', play: it, nat: it, q: `<div class="qbig" style="justify-content:center">${spkBtn(it)}${spkBtn(it, '', true)}</div>`, ans: o.find(x => x.it === it), opts: o, why: `<p>${M(it)}</p><p class="credit">${esc(voiceCredit(it))}</p>` };
+}
 function startNat(lv) {
   const all = natItems(), pool = all.filter(x => x.lvl === lv), heard = P().natSeen || {};
   const fresh = shuf(pool.filter(x => !heard[x.id])), old = shuf(pool.filter(x => heard[x.id]));
   const its = fresh.concat(old).slice(0, 10);
-  const steps = its.map(it => {
-    const ds = shuf(all.filter(x => x !== it && x.f !== it.f && Math.abs(x.lvl - it.lvl) <= 1)).slice(0, 3);
-    const o = shuf([it, ...ds]).map(x => ({ txt: x.f, it: x }));
-    return { type: 'gq', head: 'Écoute : que dit-il ?', play: it, nat: it, q: `<div class="qbig" style="justify-content:center">${spkBtn(it)}${spkBtn(it, '', true)}</div>`, ans: o.find(x => x.it === it), opts: o, why: `<p>${M(it)}</p><p class="credit">${esc(voiceCredit(it))}</p>` };
-  });
+  const steps = its.map(it => natStep(it, all));
   startSes('nat', steps, { title: 'Vraies voix', noRetry: true, strong: false });
 }
 
@@ -819,12 +1023,12 @@ function rGQ(s) {
   }
   const ci = s.opts.indexOf(s.ans);
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
-  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span>${esc(x.txt)}</span>` : `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
+  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
   sBody.querySelector('.opts').onclick = e => {
     const b = e.target.closest('.opt'); if (!b || SES.answered) return; const i = +b.dataset.o, ok = i === ci;
     $$('.opt', sBody).forEach((o, j) => { if (j === ci) o.classList.add('ok'); else if (j === i) o.classList.add('ko'); else o.classList.add('dim'); });
-    answer(ok, s.ans.txt ? null : s.ans, s.why || '');
+    answer(ok, s.ans.txt ? null : s.ans, s.why || ''); if (s.sayAfter) hear(s.ans);
     if (s.ans.txt && !ok) { $('.fbt div', sFoot).insertAdjacentHTML('beforeend', `<p>Réponse : <b>${esc(s.ans.txt)}</b></p>`); }
   };
 }
