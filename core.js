@@ -1,0 +1,299 @@
+/* Racines — cœur : utilitaires, langues, état, audio, révision espacée */
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const DAY = 864e5, IV = [0, 1, 2, 4, 8, 16, 35];
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return today(d); };
+const ORDER = ['kab', 'souf', 'msa'];
+
+/* ---------- Écriture kabyle : simplifiée + aide de prononciation ---------- */
+const KMAP = [['čč', 'tch'], ['č', 'tch'], ['Č', 'Tch'], ['cc', 'ch'], ['c', 'ch'], ['C', 'Ch'], ['ǧ', 'dj'], ['ɣɣ', 'gh'], ['ɣ', 'gh'], ['Ɣ', 'Gh'], ['ɛɛ', '3'], ['ɛ', '3'], ['Ɛ', '3'], ['xx', 'kh'], ['x', 'kh'], ['ḥ', 'h'], ['Ḥ', 'H'], ['ḍ', 'd'], ['Ḍ', 'D'], ['ṭ', 't'], ['Ṭ', 'T'], ['ẓ', 'z'], ['Ẓ', 'Z'], ['ṣ', 's'], ['Ṣ', 'S'], ['ṛ', 'r']];
+const KMM = Object.fromEntries(KMAP), KRX = new RegExp(KMAP.map(m => m[0]).join('|'), 'g');
+const simp = s => String(s ?? '').normalize('NFC').replace(KRX, m => KMM[m]);
+const SP = { 'ḍ': 'Dh', 'ṭ': 'T', 'ẓ': 'Z', 'ṣ': 'S', 'ṛ': 'R', 'ɣ': 'gh', 'ɛ': '3', 'ḥ': 'H', 'x': 'kh', 'c': 'ch', 'č': 'tch', 'ǧ': 'dj', 'u': 'ou' }, EMD = { 'ḍ': 'DD', 'ṭ': 'TT', 'ẓ': 'ZZ', 'ṣ': 'SS', 'ṛ': 'RR' };
+const NOSP = new Set(['baba', 'setta', 'latay']);
+const pron = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\s\-.,!?…/«»]+/g, w => {
+  if (NOSP.has(w) || /^l[^aeiou]|^le/.test(w)) return [...w].map(c => SP[c] || c).join('');
+  let o = ''; const a = [...w];
+  for (let i = 0; i < a.length; i++) {
+    const c = a[i], n = a[i + 1], p = a[i - 1];
+    if (c === n) { o += c === 't' ? 'ts' : c === 'z' ? 'dz' : EMD[c] || SP[c] || c + c; i++; continue; }
+    if (c === 't') o += (p === 'n' || p === 'l') ? 't' : 'th';
+    else if (c === 'd') o += (p === 'n' || p === 'l') ? 'd' : 'dh';
+    else if (c === 'b') o += (i === 0 || p === 'm') ? 'b' : 'v';
+    else o += SP[c] || c;
+  }
+  return o;
+});
+const noHarakat = s => String(s ?? '').replace(/[ً-ْٰـ]/g, '');
+
+/* ---------- Normalisation pour vérifier les réponses écrites ---------- */
+const norm = s => simp(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[ً-ْٰـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+  .replace(/[’'`´ʿʾ.,;:!?¿؟،«»…"()\-\s]/g, '');
+function lev(a, b) {
+  if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;
+  let p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[n];
+}
+function checkTyped(input, answers) {
+  const x = norm(input); if (!x) return { ok: false };
+  let best = 99;
+  for (const a of answers) { const y = norm(a); if (!y) continue; best = Math.min(best, lev(x, y)); }
+  if (best === 0) return { ok: true, exact: true };
+  const L = Math.max(...answers.map(a => norm(a).length));
+  const tol = L >= 12 ? 2 : L >= 5 ? 1 : 0;
+  return best <= tol ? { ok: true, exact: false } : { ok: false };
+}
+
+/* ---------- État ---------- */
+const KEY = 'racines-v1';
+const blankLang = () => ({ done: {}, srs: {}, games: {}, dlg: {}, mine: [], set: {}, lvlMax: 1, lvlView: 1 });
+const LVL = ['', 'Survie', 'Quotidien', 'Conversation'];
+let ST = { lang: 'kab', goal: 30, sfx: true, xp: {}, streak: { last: '', n: 0, best: 0 }, badges: {}, per: { kab: blankLang(), souf: blankLang(), msa: blankLang() }, welcomed: false };
+try {
+  const r = localStorage.getItem(KEY);
+  if (r) { const o = JSON.parse(r); ST = Object.assign(ST, o); for (const k of ORDER) ST.per[k] = Object.assign(blankLang(), ST.per[k] || {}); }
+  else {
+    const old = localStorage.getItem('taqbaylit-v1');
+    if (old) { const o = JSON.parse(old); (o.mine || []).forEach(m => ST.per.kab.mine.push({ id: m.id, t: m.kab, f: m.fr, n: m.nt || '' })); }
+  }
+} catch (e) { }
+let saveT = 0;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } }, 120); };
+const P = (lang = ST.lang) => ST.per[lang];
+const SET = (lang = ST.lang) => Object.assign({ std: false, pron: true, ar: true, tr: true, harakat: true }, P(lang).set);
+
+/* ---------- Langues : préparation des items ---------- */
+const DB = {};
+function prepLang(id) {
+  const L = LANGS[id];
+  const mk = (arr, u, i) => {
+    let it;
+    if (id === 'kab') it = { t: arr[0], f: arr[1], n: arr[2] || '' };
+    else if (id === 'souf') it = { t: arr[0], ar: arr[1], f: arr[2], n: arr[3] || '' };
+    else it = { t: arr[0], tr: arr[1], f: arr[2], n: arr[3] || '' };
+    it.id = u.id + ':' + i; it.u = u.id; it.lang = id; it.letter = u.kind === 'letters'; it.lvl = u.lvl || 1;
+    it.sent = !it.letter && mainTok(it).length >= 2;
+    return it;
+  };
+  const units = L.units.map(u => ({ ...u, items: u.items.map((a, i) => mk(a, u, i)) }));
+  const items = units.flatMap(u => u.items);
+  DB[id] = { L, units, items, byId: Object.fromEntries(items.map(i => [i.id, i])) };
+}
+function mineItems(id) {
+  return P(id).mine.map(m => ({ id: m.id, t: m.t, ar: id === 'souf' ? m.s || '' : undefined, tr: id === 'msa' ? m.s || '' : undefined, f: m.f, n: m.n || '', u: 'mine', lang: id, letter: false, sent: String(m.t).trim().split(/\s+/).length >= 2 }));
+}
+function allItems(id = ST.lang) { return DB[id].items.concat(mineItems(id)); }
+function itemById(id, lang = ST.lang) { return DB[lang].byId[id] || mineItems(lang).find(m => m.id === id); }
+
+/* Texte principal, secondaire, tokens, réponses acceptées */
+function mainText(it) {
+  const s = SET(it.lang);
+  if (it.lang === 'kab') return s.std ? it.t : simp(it.t);
+  if (it.lang === 'msa') return s.harakat ? it.t : noHarakat(it.t);
+  return it.t;
+}
+function subText(it) {
+  const s = SET(it.lang);
+  if (it.lang === 'kab') return s.pron ? pron(it.t) : '';
+  if (it.lang === 'souf') return s.ar ? (it.ar || '') : '';
+  return s.tr ? (it.tr || '') : '';
+}
+function mainTok(it) {
+  const raw = String(it.lang === 'kab' ? (SET('kab').std ? it.t : simp(it.t)) : it.lang === 'msa' ? mainText(it) : it.t).trim().split(/\s+/).filter(Boolean), out = [];
+  for (const w of raw) { if (!/[\p{L}\p{N}]/u.test(w) && out.length) out[out.length - 1] += ' ' + w; else out.push(w); }
+  return out;
+}
+function answers(it) { return [it.t, it.lang === 'kab' ? simp(it.t) : '', it.ar || '', it.tr || ''].filter(Boolean); }
+const isAr = it => it.lang === 'msa';
+function M(it, cls = '') {
+  const ar = isAr(it);
+  return `<span class="tm ${ar ? 'ar' : ''} ${cls}" ${ar ? 'dir="rtl" lang="ar"' : it.lang === 'kab' ? 'lang="kab"' : ''}>${esc(mainText(it))}</span>`;
+}
+function Sx(it, cls = '') {
+  const s = subText(it); if (!s) return '';
+  const ar = it.lang === 'souf';
+  return `<span class="ts ${ar ? 'ar' : ''} ${cls}" ${ar ? 'dir="rtl" lang="ar"' : ''}>${it.lang === 'kab' ? 'se dit ' : ''}${esc(s)}</span>`;
+}
+/* Mise en forme des {{mots}} dans les astuces */
+function fmtTip(html, lang) {
+  return String(html).replace(/\{\{(.+?)\}\}/g, (_, w) => {
+    if (lang === 'kab') { const s = SET('kab'); return `<b class="kw">${esc(s.std ? w : simp(w))}</b>`; }
+    return `<b class="kw">${esc(w)}</b>`;
+  });
+}
+
+/* ---------- Audio : enregistrements perso (IndexedDB) + voix de synthèse ---------- */
+let ADB = null; const AU = {};
+function audioInit(cb) {
+  try {
+    const r = indexedDB.open('racines-audio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('a');
+    r.onsuccess = () => {
+      ADB = r.result;
+      const c = ADB.transaction('a').objectStore('a').openCursor();
+      c.onsuccess = () => { const k = c.result; if (k) { AU[k.key] = URL.createObjectURL(k.value); k.continue(); } else cb && cb(); };
+    };
+  } catch (e) { }
+}
+function audioPut(key, blob, cb) {
+  try {
+    const t = ADB.transaction('a', 'readwrite'); t.objectStore('a').put(blob, key);
+    t.oncomplete = () => { if (AU[key]) URL.revokeObjectURL(AU[key]); AU[key] = URL.createObjectURL(blob); cb && cb(); };
+  } catch (e) { }
+}
+const akey = it => it.lang + '|' + it.id;
+let VOICE = null;
+const HAS_TTS = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
+function findVoice() {
+  if (!HAS_TTS) return;
+  try { const v = speechSynthesis.getVoices(); VOICE = v.find(x => /^ar(-|_)SA/i.test(x.lang)) || v.find(x => /^ar/i.test(x.lang)) || null; } catch (e) { }
+}
+if (HAS_TTS) { findVoice(); try { speechSynthesis.onvoiceschanged = findVoice; } catch (e) { } }
+function ttsText(it) { return it.lang === 'msa' ? it.t : it.lang === 'souf' ? it.ar : ''; }
+const knorm = s => String(s).normalize('NFC').toLowerCase().replace(/ε/g, 'ɛ').replace(/ţ/g, 'tt').replace(/[’'`]/g, '').replace(/[.,!?;:«»"…()\u00a0]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+/* Voix réelles de locuteurs kabyles (Tatoeba) */
+function natAudio(it) {
+  if (!it || it.lang !== 'kab') return null;
+  if (it.au) return it.au;
+  const A = window.KABAUDIO; if (!A) return null;
+  if (it._na !== undefined) return it._na;
+  let r = null; for (const v of String(it.t || '').split(' / ')) { const a = A[knorm(v)]; if (a) { r = a; break; } }
+  try { it._na = r; } catch (e) { } return r;
+}
+function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : null); }
+function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); return a ? `Voix : ${a.u} · Tatoeba · ${a.lic}` : ''; }
+function canHear(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
+function canListen(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
+let curAudio = null;
+function hear(it, slow) {
+  try {
+    if (curAudio) { curAudio.pause(); curAudio = null; }
+    if (audioSrc(it)) { curAudio = new Audio(audioSrc(it)); curAudio.playbackRate = slow ? 0.7 : 1; curAudio.play().catch(() => { }); return true; }
+    if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(ttsText(it).replace(/…/g, ' '));
+      u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = slow ? 0.55 : 0.85;
+      speechSynthesis.speak(u); return true;
+    }
+  } catch (e) { }
+  return false;
+}
+
+/* ---------- Effets sonores ---------- */
+let AC = null;
+function sfx(kind) {
+  if (!ST.sfx) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const seq = { ok: [[660, 0], [990, .09]], ko: [[220, 0], [180, .1]], win: [[523, 0], [659, .1], [784, .2], [1047, .3]], tap: [[880, 0]] }[kind] || [];
+    seq.forEach(([f, t]) => {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = kind === 'ko' ? 'triangle' : 'sine'; o.frequency.value = f;
+      const s = AC.currentTime + t; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(kind === 'tap' ? .05 : .16, s + .015); g.gain.exponentialRampToValueAtTime(0.0001, s + (kind === 'win' ? .35 : .22));
+      o.connect(g).connect(AC.destination); o.start(s); o.stop(s + .4);
+    });
+  } catch (e) { }
+}
+
+/* ---------- XP, série, révision espacée ---------- */
+function addXP(n) {
+  if (n <= 0) return;
+  const d = today(); ST.xp[d] = (ST.xp[d] || 0) + n;
+  const s = ST.streak;
+  if (s.last !== d) { s.n = s.last === dayOff(-1) ? s.n + 1 : 1; s.last = d; s.best = Math.max(s.best || 0, s.n); }
+  save();
+}
+const xpToday = () => ST.xp[today()] || 0;
+const xpTotal = () => Object.values(ST.xp).reduce((a, b) => a + b, 0);
+function streakNow() { const s = ST.streak; return (s.last === today() || s.last === dayOff(-1)) ? s.n : 0; }
+function srsGet(it) { return P(it.lang).srs[it.id]; }
+function srsLearn(it) { const r = P(it.lang).srs; if (!r[it.id]) r[it.id] = { b: 1, due: Date.now() + DAY, ok: 0, ko: 0 }; }
+function srsAnswer(it, ok, strong) {
+  const r = P(it.lang).srs; const e = r[it.id] || (r[it.id] = { b: 0, due: 0, ok: 0, ko: 0 });
+  if (ok) { e.ok++; if (strong) { e.b = Math.min(6, e.b + 1); e.due = Date.now() + IV[e.b] * DAY; } else if (!e.b) e.b = 1; }
+  else { e.ko++; e.b = Math.max(1, e.b - 1); e.due = Date.now() + 10 * 6e4; }
+  save();
+}
+function learned(lang = ST.lang) { return allItems(lang).filter(it => P(lang).srs[it.id]); }
+function dueItems(lang = ST.lang) { const now = Date.now(); return learned(lang).filter(it => P(lang).srs[it.id].due <= now); }
+function mastered(lang = ST.lang) { return learned(lang).filter(it => P(lang).srs[it.id].b >= 4).length; }
+
+/* ---------- Badges ---------- */
+const BADGES = [
+  ['first', 'Premier pas', 'Finir une première leçon'], ['perfect', 'Sans faute', 'Une leçon sans aucune erreur'],
+  ['combo10', 'En feu', '10 bonnes réponses d’affilée'], ['streak3', 'Trois jours', '3 jours de suite'],
+  ['streak7', 'Une semaine', '7 jours de suite'], ['streak30', 'Un mois', '30 jours de suite'],
+  ['w50', '50 mots', '50 mots et phrases appris'], ['w150', '150 mots', '150 mots et phrases appris'],
+  ['w300', '300 mots', '300 mots et phrases appris'], ['tri', 'Trilingue', 'Une leçon dans chaque langue'],
+  ['dialog', 'Bavard', 'Finir une première situation'], ['eclair', 'Éclair', '20 points au jeu Éclair'],
+  ['alpha', 'Calligraphe', 'Finir les 4 unités de lettres arabes'], ['night', 'Oiseau de nuit', 'Apprendre après 22 h'],
+  ['story', 'Conteur', 'Comprendre une première histoire'], ['gram', 'Grammairien', 'Finir 3 ateliers de grammaire'], ['plume', 'Plume', 'Tracer 10 lettres arabes']
+];
+function unlock(id) { if (ST.badges[id]) return null; ST.badges[id] = today(); save(); return BADGES.find(b => b[0] === id); }
+function checkBadges(ctx = {}) {
+  const got = [];
+  const u = id => { const b = unlock(id); if (b) got.push(b); };
+  const anyDone = l => Object.keys(P(l).done).length > 0;
+  if (ORDER.some(anyDone)) u('first');
+  if (ctx.perfect) u('perfect');
+  if ((ctx.combo || 0) >= 10) u('combo10');
+  const s = streakNow(); if (s >= 3) u('streak3'); if (s >= 7) u('streak7'); if (s >= 30) u('streak30');
+  const w = ORDER.reduce((a, l) => a + learned(l).length, 0); if (w >= 50) u('w50'); if (w >= 150) u('w150'); if (w >= 300) u('w300');
+  if (ORDER.every(anyDone)) u('tri');
+  if (ORDER.some(l => Object.keys(P(l).dlg).length)) u('dialog');
+  if ((P('kab').games.eclair || 0) >= 20 || (P('souf').games.eclair || 0) >= 20 || (P('msa').games.eclair || 0) >= 20) u('eclair');
+  const letterUnits = DB.msa.units.filter(x => x.kind === 'letters');
+  if (letterUnits.every(un => lessonsOf(un).every((_, i) => P('msa').done[un.id + ':' + i]))) u('alpha');
+  if (ctx.lesson && new Date().getHours() >= 22) u('night');
+  if (ctx.story) u('story'); if ((ST.gramN || 0) >= 3) u('gram'); if ((ST.traced || 0) >= 10) u('plume');
+  return got;
+}
+
+/* ---------- Découpage des unités en leçons ---------- */
+function lessonsOf(u) {
+  const n = u.items.length, k = Math.max(1, Math.round(n / 5)), out = [];
+  for (let i = 0; i < k; i++) out.push(u.items.slice(Math.round(i * n / k), Math.round((i + 1) * n / k)));
+  return out;
+}
+function unitProgress(lang, u) {
+  const ls = lessonsOf(u); const d = ls.filter((_, i) => P(lang).done[u.id + ':' + i]).length;
+  return { n: ls.length, d, crown: !!P(lang).done[u.id + ':defi'] };
+}
+function nextLesson(lang = ST.lang, lv) {
+  const p = P(lang), max = p.lvlMax || 1; lv = Math.min(lv || p.lvlView || 1, max);
+  const scan = f => { for (const u of DB[lang].units) { if (!f(u.lvl || 1)) continue; const ls = lessonsOf(u); for (let i = 0; i < ls.length; i++) if (!p.done[u.id + ':' + i]) return { u, i }; } return null; };
+  return scan(l => l === lv) || scan(l => l <= max);
+}
+function levelPct(lang, lv) {
+  let n = 0, d = 0;
+  DB[lang].units.filter(u => (u.lvl || 1) === lv).forEach(u => lessonsOf(u).forEach((_, i) => { n++; if (P(lang).done[u.id + ':' + i]) d++; }));
+  return n ? d / n : 0;
+}
+function checkUnlock(lang = ST.lang) {
+  const p = P(lang); p.lvlMax = p.lvlMax || 1;
+  if (p.lvlMax < 3 && levelPct(lang, p.lvlMax) >= 0.7) { p.lvlMax++; save(); return p.lvlMax; }
+  return 0;
+}
+const CTX = {};
+function ctxOf(it) {
+  if (!it || it.sent || it.letter || it.pseudo) return [];
+  const k = it.lang + '|' + it.id; if (CTX[k]) return CTX[k];
+  const raw = String(it.t).split(/[\s\/]/)[0], w = norm(raw); if (w.length < 2) return (CTX[k] = []);
+  const amb = allItems(it.lang).filter(x => !x.sent && x.id !== it.id && norm(String(x.t).split(/[\s\/]/)[0]) === w).length > 0;
+  const exact = t => String(t).replace(/[.,!?؟،«»…]/g, '').replace(/\u064Bا$/, '').replace(/[\u064B-\u064D\u0651]+$/, '');
+  const out = [];
+  for (const x of allItems(it.lang)) {
+    if (!x.sent || x.id === it.id) continue;
+    const rt = String(x.t).split(/[\s\-]+/);
+    const hit = (amb || it.lang === 'msa') ? rt.some(t => exact(t) === exact(raw)) : rt.map(norm).some(t => t === w || t === 'ال' + w);
+    if (hit) { out.push(x); if (out.length >= 2) break; }
+  }
+  return (CTX[k] = out);
+}
