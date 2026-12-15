@@ -55,14 +55,15 @@ function confetti() {
   let f = 0; const tick = () => { x.clearRect(0, 0, W, H); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .7 * devicePixelRatio; p.a += .2; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); }); if (++f < 90) requestAnimationFrame(tick); else c.remove(); };
   tick();
 }
-const spkBtn = (it, cls = '', slow = false) => !canHear(it) && !slow && ctxAudio(it) ? `<button class="spk ctxb ${cls}" data-ctxk="${esc(knorm(String(it.t).split(' / ')[0]))}" aria-label="Écouter dans une phrase">${I('ear')}</button>` : canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
+const ctxBtn = (it, cls = '') => `<button class="spk ctxb ${cls}" data-ctxit="${esc(it.id)}" data-lang="${it.lang}" aria-label="Écouter dans une phrase">${I('ear')}</button>`;
+const spkBtn = (it, cls = '', slow = false) => !canHear(it) && !slow && ctxAudio(it) ? ctxBtn(it, cls) : canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
 let TMP = {}; // items temporaires (dialogues) adressables par data-hear
 function findIt(id, lang) { return TMP[id] || XT[id] || itemById(id, lang); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hear]'); if (!b) return;
   const it = findIt(b.dataset.hear, b.dataset.lang); if (it) hear(it, !!b.dataset.slow);
 });
-document.addEventListener('click', e => { const b = e.target.closest('[data-ctxk]'); if (!b) return; const a = (window.KABCTX || {})[b.dataset.ctxk]; if (a) hearCtx(a); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ctxit]'); if (!b) return; const it = findIt(b.dataset.ctxit, b.dataset.lang); const a = it && ctxAudio(it); if (a) hearCtx(a); });
 document.addEventListener('change', e => {
   const i = e.target.closest('input[data-up]'); if (!i || !i.files[0]) return;
   const it = findIt(i.dataset.up, i.dataset.lang); if (!it) return;
@@ -455,7 +456,7 @@ function rIntro(s) {
     ${ctxOf(it).length ? `<div class="ctx"><b>Dans une phrase</b>${ctxOf(it).map(c => `<p>${M(c)}<span class="mut">${esc(c.f)}</span></p>`).join('')}</div>` : ''}
     <div class="acts">${spkBtn(it)}${canHear(it) ? spkBtn(it, '', true) : ''}</div>
     ${voiceCredit(it) ? `<p class="credit">${esc(voiceCredit(it))}</p>` : ''}
-    ${ctxAudio(it) ? `<div class="ctx ctxa"><b>${I('ear')} Entends-le dans une phrase</b><p><span lang="kab">${esc(it.lang === 'kab' && !SET().std ? simp(ctxAudio(it).s) : ctxAudio(it).s)}</span>${ctxAudio(it).fr ? `<span class="mut">${esc(ctxAudio(it).fr)}</span>` : ''}</p><span class="credit">Voix : ${esc(ctxAudio(it).u)} · Tatoeba · ${esc(ctxAudio(it).lic)}</span></div>` : ''}
+    ${ctxAudio(it) ? `<div class="ctx ctxa"><b>${ctxBtn(it, 'sm')} Entends-le dans une phrase</b><p><span ${it.lang === 'kab' ? 'lang="kab"' : 'lang="ar" dir="rtl" class="ar"'}>${esc(it.lang === 'kab' && !SET().std ? simp(ctxAudio(it).s) : ctxAudio(it).s)}</span>${ctxAudio(it).fr ? `<span class="mut">${esc(ctxAudio(it).fr)}</span>` : ''}</p><span class="credit">Voix : ${esc(ctxAudio(it).u)} · ${esc(ctxAudio(it).src || 'Tatoeba')} · ${esc(ctxAudio(it).lic)}</span></div>` : ''}
     ${!canHear(it) && !ctxAudio(it) && it.lang === 'kab' ? `<p class="mut" style="font-size:13px;margin-top:14px">Lis l'aide « se dit » à voix haute. Tu peux ajouter l'audio d'un proche depuis le guide de l'unité.</p>` : ''}</div>`;
   setFoot(footBtn('Continuer'));
   $('#fb-go').onclick = () => { sfx('tap'); nextStep(); };
@@ -1000,7 +1001,7 @@ function natSheet() {
   openSheet(`<h2>Vraies voix</h2><p class="mut" style="margin-top:-4px;font-size:14px">Des phrases enregistrées par des Kabyles sur Tatoeba. Écoute, devine le sens, puis compare avec le texte. Les accents peuvent venir de différentes régions de Kabylie.</p>
     <div class="natq">${[1, 2, 3].map(l => `<button class="btn ${l > 1 ? 'ghost' : ''}" data-natq="${l}">${I('ear')}Quiz ${LBL[l].toLowerCase()}<small>${lvN(l).filter(x => heard[x.id]).length}/${lvN(l).length} réussies</small></button>`).join('')}</div>
     ${[1, 2, 3].map(l => `<details class="natd" ${l === 1 ? 'open' : ''}><summary>${LBL[l]} · ${lvN(l).length}</summary>${lvN(l).map(it => `<div class="natr">${spkBtn(it, 'sm')}<div><div>${M(it)}</div><div class="mut">${esc(it.f)}</div><div class="credit">${esc(voiceCredit(it))}</div></div>${heard[it.id] ? `<span class="ok">${I('check')}</span>` : ''}</div>`).join('')}</details>`).join('')}
-    <p class="credit" style="margin-top:14px">Enregistrements et traductions : tatoeba.org, licences Creative Commons indiquées sous chaque phrase.</p>`,
+    <p class="credit" style="margin-top:14px">Enregistrements et traductions : tatoeba.org, licences Creative Commons indiquées sous chaque phrase. D’autres voix viennent de Mozilla Common Voice (domaine public).</p>`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-natq]'); if (!b) return; closeSheet(); startNat(+b.dataset.natq); }));
 }
 function natStep(it, all) {

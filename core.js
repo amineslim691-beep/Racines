@@ -159,8 +159,11 @@ if (HAS_TTS) { findVoice(); try { speechSynthesis.onvoiceschanged = findVoice; }
 function ttsText(it) { return it.lang === 'msa' ? it.t : it.lang === 'souf' ? it.ar : ''; }
 const knorm = s => String(s).normalize('NFC').toLowerCase().replace(/ε/g, 'ɛ').replace(/ţ/g, 'tt').replace(/[’'`]/g, '').replace(/[.,!?;:«»"…()\u00a0]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
 /* Voix réelles de locuteurs kabyles (Tatoeba) */
+const anorm = s => String(s).normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[؟?!.,،؛:«»"'()\-…]/g, ' ').replace(/\s+/g, ' ').trim();
+function arKey(it) { return anorm(it.lang === 'souf' ? it.ar || '' : it.t || ''); }
 function natAudio(it) {
-  if (!it || it.lang !== 'kab') return null;
+  if (!it) return null;
+  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARAUDIO || {})[it.lang]; return A ? A[arKey(it)] || null : null; }
   if (it.au) return it.au;
   const A = window.KABAUDIO; if (!A) return null;
   if (it._na !== undefined) return it._na;
@@ -168,9 +171,11 @@ function natAudio(it) {
   try { it._na = r; } catch (e) { } return r;
 }
 function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : null); }
-function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); return a ? `Voix : ${a.u} · Tatoeba · ${a.lic}` : ''; }
+function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
 function ctxAudio(it) {
-  if (!it || it.lang !== 'kab' || audioSrc(it) || !window.KABCTX) return null;
+  if (!it || audioSrc(it)) return null;
+  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARCTX || {})[it.lang]; return A ? A[arKey(it)] || null : null; }
+  if (!window.KABCTX) return null;
   for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
   return null;
 }
