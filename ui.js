@@ -22,11 +22,13 @@ const BADGE_IC = { story: 'book', gram: 'gram', plume: 'abc', first: 'star', per
 
 /* ---------- Emblèmes et frises ---------- */
 const EMB = {
+  qur: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1d4b3a"/><path d="M14 16c5-3 10-3 14 1 4-4 9-4 14-1v24c-5-3-10-3-14 1-4-4-9-4-14-1z" fill="#f4e7c3"/><path d="M28 17v24" stroke="#c9a227" stroke-width="2"/><path d="M18 21h6M18 25h6M18 29h6M32 21h6M32 25h6M32 29h6" stroke="#1d4b3a" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>`,
   kab: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1f5fa8"/><path d="M28 7 49 43H7z" fill="#f2b705"/><path d="M28 19 40 40H16z" fill="#d8442b"/><path d="M28 29 33 38H23z" fill="#1f5fa8"/><circle cx="12" cy="49" r="3" fill="#f6f0e2"/><circle cx="28" cy="49" r="3" fill="#f6f0e2"/><circle cx="44" cy="49" r="3" fill="#f6f0e2"/></svg>`,
   souf: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#f6dfb4"/><circle cx="42" cy="14" r="6" fill="#f2b705"/><path d="M0 44c10-8 22-8 30-3s18 5 26-2v17H0z" fill="#d99a4e"/><path d="M8 44a12 12 0 0 1 24 0z" fill="#fff8ec" stroke="#b85c1c" stroke-width="2"/><rect x="8" y="43" width="24" height="9" fill="#fff8ec" stroke="#b85c1c" stroke-width="2"/><path d="M44 52V30" stroke="#6b4423" stroke-width="2.5"/><path d="M44 30c-6-4-11-2-13 1M44 30c6-4 11-2 13 1M44 30c-3-6-8-8-11-7M44 30c3-6 8-8 11-7" stroke="#2e6b3f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
   msa: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#0d6b62"/><g transform="translate(28 28)"><rect x="-15" y="-15" width="30" height="30" fill="#d9b44a"/><rect x="-15" y="-15" width="30" height="30" fill="#d9b44a" transform="rotate(45)"/><circle r="9" fill="#0d6b62"/><circle r="4" fill="#d9b44a"/></g></svg>`
 };
 const FRIEZE = {
+  qur: `<defs><pattern id="fz" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#1d4b3a"/><path d="M7 1 9 5 13 7 9 9 7 13 5 9 1 7 5 5Z" fill="#c9a227"/></pattern></defs><rect width="100%" height="100%" fill="url(#fz)"/>`,
   kab: `<defs><pattern id="fz" width="24" height="14" patternUnits="userSpaceOnUse"><rect width="24" height="14" fill="#f6f0e2"/><path d="M0 14 12 2 24 14Z" fill="#d8442b"/><path d="M6 14 12 8 18 14Z" fill="#f2b705"/><path d="M12 0H24L18 5ZM0 0H12L6 5Z" fill="#1f5fa8"/></pattern></defs><rect width="240" height="14" fill="url(#fz)"/>`,
   souf: `<defs><pattern id="fz" width="20" height="14" patternUnits="userSpaceOnUse"><rect width="20" height="14" fill="#f6dfb4"/><path d="M3 14V9a7 7 0 0 1 14 0v5z" fill="#fff8ec" stroke="#b85c1c" stroke-width="1.2"/><circle cx="10" cy="3" r="1" fill="#2e6b3f"/></pattern></defs><rect width="240" height="14" fill="url(#fz)"/>`,
   msa: `<defs><pattern id="fz" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#0d6b62"/><path d="M7 1 9 5 13 7 9 9 7 13 5 9 1 7 5 5Z" fill="#d9b44a"/></pattern></defs><rect width="240" height="14" fill="url(#fz)"/>`
@@ -220,6 +222,7 @@ function wordOfDay() {
 
 /* ---------- Écran Parler (situations) ---------- */
 function renderTalk() {
+  if (ST.lang === 'qur' && window.QURAN) { $('#v-talk').innerHTML = `<h2 style="font-size:26px">Réciter</h2><p class="mut" style="margin:4px 0 18px">Les sourates courtes, mot à mot : lis, écoute, puis fais le quiz de chaque sourate.</p><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>`; $('#v-talk').onclick = e => { const b = e.target.closest('[data-qs]'); if (b) suraSheet(+b.dataset.qs); }; return; }
   const dl = L().dialogues;
   $('#v-talk').innerHTML = `<h2 style="font-size:26px">Parler</h2><p class="mut" style="margin:4px 0 18px">Des petites scènes de la vie : à toi de choisir la bonne réplique, puis de la dire à voix haute.</p>
   ${(() => { const sd = P().sitDone || {}; const ss = sitList(); return ss.length ? `<div class="lhead">Situations réelles</div><div class="sitg">${ss.map(s => `<button class="sitc" data-sit="${s.id}"><span class="ic">${I(s.ic)}</span><b>${esc(s.title)}</b><small>${esc(s.sub)}</small>${sd[s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}</div><h3 class="sec-t" style="margin-top:22px">Dialogues</h3>` : ''; })()}
@@ -314,16 +317,16 @@ function gramGuide() {
 }
 function mineGuide() {
   const lbl = ST.lang === 'kab' ? 'En kabyle' : ST.lang === 'souf' ? 'En lettres latines (ex. wech7alek)' : 'En arabe ou en translittération';
-  const sl = ST.lang === 'souf' ? 'En écriture arabe (facultatif)' : ST.lang === 'msa' ? 'Translittération (facultatif)' : '';
+  const sl = ST.lang === 'souf' ? 'En écriture arabe (facultatif)' : MSAF(ST.lang) ? 'Translittération (facultatif)' : '';
   const list = () => P().mine.map(m => `<li><span><b class="tm">${esc(m.t)}</b>${m.s ? `<span class="ts">${esc(m.s)}</span>` : ''}<div class="fr">${esc(m.f)}</div>${m.n ? `<div class="nt">${esc(m.n)}</div>` : ''}</span><span class="acts"><button class="mini" data-del="${esc(m.id)}">${I('trash')}</button></span></li>`).join('') || '<li class="mut">Aucun mot pour l’instant.</li>';
   openSheet(`<h2>Mes mots · ${esc(L().name)}</h2><p class="mut" style="font-size:14px;margin-top:-4px">Les mots entendus en famille, ou une correction d'un proche. Ils entrent tout de suite dans tes révisions et tes jeux.</p>
-  <form id="mf"><label class="field">En français<input id="m-f" required></label><label class="field">${esc(lbl)}<input id="m-t" required autocapitalize="off" spellcheck="false" ${ST.lang === 'msa' ? 'dir="auto"' : ''}></label>
+  <form id="mf"><label class="field">En français<input id="m-f" required></label><label class="field">${esc(lbl)}<input id="m-t" required autocapitalize="off" spellcheck="false" ${MSAF(ST.lang) ? 'dir="auto"' : ''}></label>
   ${sl ? `<label class="field">${esc(sl)}<input id="m-s" autocapitalize="off" spellcheck="false" ${ST.lang === 'souf' ? 'dir="rtl"' : ''}></label>` : ''}<label class="field">Note (facultatif)<input id="m-n"></label>
   <button class="btn wide">${I('plus')}Ajouter</button></form><ul class="wl" id="m-l" style="margin-top:14px">${list()}</ul>`,
   r => {
     $('#mf', r).onsubmit = e => {
       e.preventDefault(); const m = { id: 'm' + Date.now(), t: $('#m-t', r).value.trim(), f: $('#m-f', r).value.trim(), n: $('#m-n', r).value.trim(), s: ($('#m-s', r) || { value: '' }).value.trim() };
-      if (ST.lang === 'msa' && !/[؀-ۿ]/.test(m.t) && !m.s) { m.s = m.t; }
+      if (MSAF(ST.lang) && !/[؀-ۿ]/.test(m.t) && !m.s) { m.s = m.t; }
       P().mine.unshift(m); P().srs[m.id] = { b: 1, due: Date.now(), ok: 0, ko: 0 }; save(); e.target.reset(); $('#m-l', r).innerHTML = list(); toast(`${I('check')} Ajouté`); renderTop();
     };
     $('#m-l', r).onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; if (b.dataset.sure) { P().mine = P().mine.filter(x => x.id !== b.dataset.del); delete P().srs[b.dataset.del]; save(); $('#m-l', r).innerHTML = list(); } else { b.dataset.sure = 1; b.textContent = 'Supprimer ?'; b.classList.add('f'); } };
@@ -431,7 +434,7 @@ function renderStep() {
   ({ intro: rIntro, t2f: rT2F, f2t: rF2T, listen: rListen, pairs: rPairs, write: rWrite, build: rBuild, speak: rSpeak, gq: rGQ, gtype: rGQ })[s.type](s);
 }
 function nextStep() { SES.i++; if (SES.i >= SES.steps.length) finish(); else renderStep(); }
-const GOOD = { kab: ['Ayuz !', 'Bravo !', 'Excellent !', 'Parfait !', 'Tu gères !'], souf: ['Sa77a !', 'Bravo !', 'Excellent !', 'Parfait !', 'Bel7ag, bravo !'], msa: ['أَحْسَنْتَ ! Bravo !', 'Excellent !', 'Parfait !', 'Bravo !', 'Tu gères !'] };
+const GOOD = { qur: ['مَا شَاءَ اللّٰه !', 'Bravo !', 'Excellent !', 'بَارَكَ اللّٰهُ فِيكَ !', 'Parfait !'], kab: ['Ayuz !', 'Bravo !', 'Excellent !', 'Parfait !', 'Tu gères !'], souf: ['Sa77a !', 'Bravo !', 'Excellent !', 'Parfait !', 'Bel7ag, bravo !'], msa: ['أَحْسَنْتَ ! Bravo !', 'Excellent !', 'Parfait !', 'Bravo !', 'Tu gères !'] };
 function answer(ok, it, extra = '') {
   if (SES.answered) return; SES.answered = true;
   const s = SES.steps[SES.i]; if (s.res == null) s.res = ok;
@@ -558,7 +561,7 @@ function finish() {
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
   else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
-  else if (SES.kind === 'sura') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
+  else if (SES.kind === 'sura') { bonus = 5; if (acc >= 80) qBump('dialog'); title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'today') { bonus = 15; P().todayDone = today(); title = 'Séance du jour terminée !'; sub = 'À demain pour la suivante.'; }
   else if (SES.kind === 'sons') { bonus = 5; title = acc >= 80 ? 'Belle oreille !' : 'Ça viendra !'; sub = `${SES.ok} sons reconnus sur ${SES.steps.length}`; }
   else if (SES.kind === 'prov') { bonus = 5; title = acc >= 80 ? 'Tu parles comme les anciens !' : 'Quiz terminé !'; sub = SES.title; }
@@ -566,7 +569,7 @@ function finish() {
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'review' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -624,7 +627,7 @@ function gameConj() {
     if (!SES || SES.ended) return;
     if (!pool.length) pool = gramSteps('conj', lang, 30).filter(s => s.type === 'gq');
     const s = pool.pop(), ci = s.opts.indexOf(s.ans);
-    sBody.innerHTML = `<div class="timer"><i id="g-t" style="width:${left / T * 100}%"></i></div><div class="gscore"><span class="big">${score}</span><span class="combo">${SES.combo >= 3 ? I('flame') + SES.combo : ''}</span></div>${s.q}${optsHTML(s.opts, x => `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
+    sBody.innerHTML = `<div class="timer"><i id="g-t" style="width:${left / T * 100}%"></i></div><div class="gscore"><span class="big">${score}</span><span class="combo">${SES.combo >= 3 ? I('flame') + SES.combo : ''}</span></div>${s.q}${optsHTML(s.opts, x => `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
     sBody.querySelector('.opts').onclick = e => {
       const b = e.target.closest('.opt'); if (!b || b.dataset.lock) return; $$('.opt', sBody).forEach(o => o.dataset.lock = 1);
       if (+b.dataset.o === ci) { score++; SES.ok++; SES.combo++; SES.best = Math.max(SES.best, SES.combo); b.classList.add('ok'); sfx('ok'); setTimeout(q, 200); }
@@ -779,8 +782,9 @@ function qBump(k) {
   if (!s.done && questsToday().every(q => { const [a, b] = qProg(q); return a >= b; })) { s.done = true; addXP(15); setTimeout(() => { toast(`${I('trophy')} Défis du jour réussis : +15 XP !`, 3500); sfx('win'); }, 1200); }
   save();
 }
+const QLAB_QUR = { gram: 'Faire un quiz de sourate', story: 'Lire une sourate', dialog: 'Réussir un quiz de sourate (80 %)' };
 function questsHTML() {
-  const qs = questsToday(), s = qState();
+  const qs = questsToday().map(q => ST.lang === 'qur' && QLAB_QUR[q[0]] ? [q[0], q[1], QLAB_QUR[q[0]]] : q), s = qState();
   return `<div class="quests"><div class="qt"><b>${I('trophy')}Défis du jour</b><span class="mut">${s.done ? 'Réussis !' : '+15 XP en bonus'}</span></div>${qs.map(q => { const [a, b] = qProg(q), ok = a >= b; return `<div class="qr ${ok ? 'ok' : ''}"><span class="qc">${ok ? I('check') : ''}</span><span>${esc(q[2])}</span><span class="qn">${q[0] === 'xp' ? `${a}/${b} XP` : `${a}/${b}`}</span></div>`; }).join('')}</div>`;
 }
 
@@ -796,6 +800,7 @@ function dicoSearch(q) {
 
 function toolsHTML() {
   const Lg = L(), ns = (Lg.stories || []).length, sd = (Lg.stories || []).filter(s => P().dlg['story:' + s.id]).length;
+  if (ST.lang === 'qur') { const tq = [['sur', 'book', 'Sourates', '12 sourates courtes mot à mot'], ['roots', 'scale', 'Racines', 'Les familles de mots'], ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'], ['sons', 'ear', 'Sons difficiles', 'ع ء, ح ه, ق ك…'], ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'], ['rec', 'mic', 'Ta voix', 'Enregistre une récitation']]; return `<div class="tools">${tq.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`; }
   const t = [
     ['gram', 'gram', 'Grammaire', 'Conjugaison, féminin, pluriel, phrases'],
     ['story', 'book', 'Histoires', `${sd}/${ns} lues`],
@@ -809,7 +814,7 @@ function toolsHTML() {
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, sur: quranHub, roots: rootsSheet })[k](); }
 
 
 /* ======================================================================
@@ -926,7 +931,7 @@ function famHTML() {
 /* --- Séance du jour --- */
 function todayHTML() {
   const done = P().todayDone === today();
-  return `<button class="today ${done ? 'ok' : ''}" data-act="today"><span class="ic">${I(done ? 'check' : 'target')}</span><span><b>Ma séance du jour</b><small>${done ? 'Faite aujourd’hui. Tu peux la refaire.' : '7 minutes : révisions, situation, sons et oral'}</small></span>${I('chev')}</button>`;
+  return `<button class="today ${done ? 'ok' : ''}" data-act="today"><span class="ic">${I(done ? 'check' : 'target')}</span><span><b>Ma séance du jour</b><small>${done ? 'Faite aujourd’hui. Tu peux la refaire.' : (ST.lang === 'qur' ? '7 minutes : révisions, sons et écoute' : '7 minutes : révisions, situation, sons et oral')}</small></span>${I('chev')}</button>`;
 }
 function startToday() {
   const lr = learned().filter(i => !i.letter), due = shuf(dueItems().filter(i => !i.letter)).slice(0, 5);
@@ -995,29 +1000,27 @@ function recMode(list) {
 
 /* ======================= Section Coran (arabe littéraire) ======================= */
 const QCLEAN = s => String(s).replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭۥۦ]/g, '').replace(/ۥ|ۦ/g, '');
-function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = 'ar-SA'; if (VOICE.msa) u.voice = VOICE.msa; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
+function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
 function qStats() {
   const Q = window.QURAN; if (!Q) return { n: 0, pct: 0 };
-  const srs = P('msa').srs, fq = {}; Q.words.forEach(w => fq[w.ar] = w.n);
-  const its = DB.msa.units.filter(u => u.kind === 'quran').flatMap(u => u.items).filter(i => srs[i.id]);
+  const srs = P('qur').srs, fq = {}; Q.words.forEach(w => fq[w.ar] = w.n);
+  const its = DB.qur.units.flatMap(u => u.items).filter(i => srs[i.id]);
   return { n: its.length, pct: Math.round(its.reduce((a, i) => a + (fq[i.t] || 0), 0) / Q.total * 100) };
 }
 function quranCard() {
-  if (ST.lang !== 'msa' || !window.QURAN) return '';
+  if (ST.lang !== 'qur' || !window.QURAN) return '';
   const s = qStats();
-  return `<button class="today qcard" data-act="quran"><span class="ic">${I('book')}</span><span><b>Le Coran</b><small>${s.n ? `${s.n} mots fréquents appris : environ ${s.pct} % des mots du Coran` : 'Ses mots les plus fréquents, les sourates courtes mot à mot'}</small></span>${I('chev')}</button>`;
+  return `<button class="today qcard" data-act="quran"><span class="ic">${I('book')}</span><span><b>${s.pct} % des mots du Coran</b><small>${s.n ? `Tu reconnais ${s.n} des 220 mots les plus fréquents. Touche pour les sourates.` : 'Apprends les mots les plus fréquents, puis lis les sourates courtes mot à mot.'}</small></span>${I('chev')}</button>`;
 }
 function quranHub() {
-  const Q = window.QURAN, s = qStats(), us = DB.msa.units.filter(u => u.kind === 'quran');
+  const Q = window.QURAN, s = qStats();
   const pc = Math.round(Q.words.reduce((a, w) => a + w.n, 0) / Q.total * 100);
-  openSheet(`<h2>Le Coran</h2>
-    <p class="mut" style="margin-top:-4px;font-size:14px">Les 220 mots les plus fréquents représentent à eux seuls environ ${pc} % des mots du Coran. Apprends-les, puis lis les sourates courtes mot à mot.</p>
+  openSheet(`<h2>Sourates et racines</h2>
+    <p class="mut" style="margin-top:-4px;font-size:14px">Les 220 mots les plus fréquents représentent à eux seuls environ ${pc} % des mots du Coran. Tu les apprends dans le parcours (onglet Apprendre) ; ici, lis les sourates courtes mot à mot.</p>
     <div class="qstat"><div><b>${s.n}</b><span>mots appris sur 220</span></div><div><b>${s.pct} %</b><span>des mots du Coran que tu reconnais</span></div></div>
     <div class="bar" style="margin:4px 0 16px"><i style="width:${Math.min(100, s.pct / pc * 100)}%"></i></div>
     <h3 class="sec-t">Sourates courtes</h3>
     <div class="qsur">${Q.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>
-    <h3 class="sec-t" style="margin-top:18px">Les mots les plus fréquents</h3>
-    ${us.map(u => { const p = unitProgress('msa', u), nx = lessonsOf(u).findIndex((_, i) => !P('msa').done[u.id + ':' + i]); return `<div class="qunit"><div><b>${esc(u.title)}</b><small>${esc(u.sub)} · ${p.d}/${p.n} leçons</small><div class="qw" lang="ar" dir="rtl">${u.items.slice(0, 5).map(i => esc(i.t.split(' / ')[0])).join(' · ')}…</div></div><div class="qbtn"><button class="mini f" data-qu="${u.id}" data-qi="${nx < 0 ? 0 : nx}">${I('play')}${nx < 0 ? 'Refaire' : p.d ? 'Continuer' : 'Commencer'}</button><button class="mini" data-qg="${u.id}">${I('book')}Liste</button></div></div>`; }).join('')}
     <h3 class="sec-t" style="margin-top:18px">Les racines</h3>
     <button class="btn ghost wide" id="q-roots">${I('scale')}Comprendre les racines (ك ت ب, ع ل م…)</button>
     <p class="credit" style="margin-top:14px">Texte et analyse mot à mot : Quranic Arabic Corpus. Les sens en français sont des aides à la compréhension, pas une traduction officielle. La voix est celle de ton iPhone, pas une récitation.</p>`,
@@ -1030,7 +1033,7 @@ function quranHub() {
     }));
 }
 function suraSheet(k) {
-  const x = QURAN.suras[k];
+  const x = QURAN.suras[k]; qBump('story');
   openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre.</p>
     <div style="display:flex;gap:8px;margin:8px 0 14px"><button class="btn" id="qs-quiz">${I('target')}Quiz mot à mot</button><button class="btn ghost" id="qs-all">${I('speak')}Tout écouter</button></div>
     ${x.v.map((v, i) => `<div class="qv"><div class="qvh"><span class="qn">${i + 1}</span><button class="mini" data-qv="${i}">${I('speak')}</button></div>
@@ -1100,7 +1103,7 @@ function gi(lang, str, f = '') {
 function conjForms(C, v, t) { const x = C.verbs[v][t]; return Array.isArray(x) ? x : x.split(' '); }
 function conjTable(C, v, t, hi, lang) {
   const f = conjForms(C, v, t);
-  return `<table class="g" style="margin-top:8px">${C.persons.map((p, i) => { const it = gi(lang, f[i]); return `<tr ${i === hi ? 'style="background:var(--okb)"' : ''}><td>${esc(lang === 'kab' ? simp(p) : p)}</td><td class="t">${M(it)}${lang === 'msa' ? `<span class="ts">${esc(it.tr)}</span>` : ''}</td></tr>`; }).join('')}</table>`;
+  return `<table class="g" style="margin-top:8px">${C.persons.map((p, i) => { const it = gi(lang, f[i]); return `<tr ${i === hi ? 'style="background:var(--okb)"' : ''}><td>${esc(lang === 'kab' ? simp(p) : p)}</td><td class="t">${M(it)}${MSAF(lang) ? `<span class="ts">${esc(it.tr)}</span>` : ''}</td></tr>`; }).join('')}</table>`;
 }
 function gramSteps(kind, lang, n = 12) {
   const D0 = LANGS[lang].drills, st = [];
@@ -1111,20 +1114,20 @@ function gramSteps(kind, lang, n = 12) {
       const ans = gi(lang, f[pi], `${C.persons[pi]} · ${v} · ${C.tenses[t]}`);
       const ds = shuf([...new Set(f.filter(x => x !== f[pi]))]).slice(0, 3).map(x => gi(lang, x));
       const [vn, vf] = v.split(' – ');
-      st.push({ type: k % 3 === 2 && lang !== 'msa' ? 'gtype' : 'gq', head: 'Conjugue', q: `<div class="qbig"><span class="fr"><span>${lang === 'msa' ? `<span class="ar" lang="ar">${esc(C.persons[pi].split(' ')[0])}</span> (${esc(C.persons[pi].split(' ')[1])})` : esc(lang === 'kab' ? simp(C.persons[pi]) : C.persons[pi])}</span> + ${esc(lang === 'kab' ? simp(vn) : vn)} <span class="mut" style="font-weight:400;font-size:17px">(${esc(vf)}) · ${esc(C.tenses[t].split(' (')[0].toLowerCase())}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: conjTable(C, v, t, pi, lang) });
+      st.push({ type: k % 3 === 2 && !MSAF(lang) ? 'gtype' : 'gq', head: 'Conjugue', q: `<div class="qbig"><span class="fr"><span>${MSAF(lang) ? `<span class="ar" lang="ar">${esc(C.persons[pi].split(' ')[0])}</span> (${esc(C.persons[pi].split(' ')[1])})` : esc(lang === 'kab' ? simp(C.persons[pi]) : C.persons[pi])}</span> + ${esc(lang === 'kab' ? simp(vn) : vn)} <span class="mut" style="font-weight:400;font-size:17px">(${esc(vf)}) · ${esc(C.tenses[t].split(' (')[0].toLowerCase())}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: conjTable(C, v, t, pi, lang) });
     }
   } else if (kind === 'gender' || kind === 'plural') {
     const list = D0[kind], rule = D0[kind + 'Rule'], lab = kind === 'gender' ? ['masculin', 'féminin'] : ['singulier', 'pluriel'];
     shuf(list).slice(0, n).forEach((p, k) => {
       const rev = kind === 'gender' && k % 4 === 3, from = gi(lang, p[rev ? 1 : 0]), ans = gi(lang, p[rev ? 0 : 1], p[2]);
       const ds = shuf(list.filter(x => x !== p)).slice(0, 3).map(x => gi(lang, x[rev ? 0 : 1]));
-      st.push({ type: k % 3 === 2 && lang !== 'msa' ? 'gtype' : 'gq', head: `Mets au ${rev ? lab[0] : lab[1]}`, q: `<div class="qbig"><span>${M(from)}${lang === 'msa' ? `<span class="ts">${esc(from.tr)}</span>` : ''}<span class="ts">${esc(p[2].split(' / ')[rev ? 1 : 0])}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: `<p>${esc(rule)}</p>` });
+      st.push({ type: k % 3 === 2 && !MSAF(lang) ? 'gtype' : 'gq', head: `Mets au ${rev ? lab[0] : lab[1]}`, q: `<div class="qbig"><span>${M(from)}${MSAF(lang) ? `<span class="ts">${esc(from.tr)}</span>` : ''}<span class="ts">${esc(p[2].split(' / ')[rev ? 1 : 0])}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: `<p>${esc(rule)}</p>` });
     });
   } else if (kind === 'neg') {
     shuf(D0.neg).slice(0, n).forEach((p, k) => {
       const from = gi(lang, p[0]), ans = gi(lang, p[1], p[2]);
       if (k % 2 === 1 && ans.sent) st.push({ type: 'build', it: ans, head: 'Mets à la forme négative', pre: `${M(from)} <span class="mut">(${esc(p[2])})</span>`, why: D0.negRule });
-      else { const ds = shuf(D0.neg.filter(x => x !== p)).slice(0, 3).map(x => gi(lang, x[1])); st.push({ type: 'gq', head: 'Mets à la forme négative', q: `<div class="qbig"><span>${M(from)}${lang === 'msa' ? `<span class="ts">${esc(from.tr)}</span>` : ''}<span class="ts">${esc(p[2])}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: `<p>${esc(D0.negRule)}</p>` }); }
+      else { const ds = shuf(D0.neg.filter(x => x !== p)).slice(0, 3).map(x => gi(lang, x[1])); st.push({ type: 'gq', head: 'Mets à la forme négative', q: `<div class="qbig"><span>${M(from)}${MSAF(lang) ? `<span class="ts">${esc(from.tr)}</span>` : ''}<span class="ts">${esc(p[2])}</span></span></div>`, ans, opts: shuf([ans, ...ds]), why: `<p>${esc(D0.negRule)}</p>` }); }
     });
   } else if (kind === 'order') {
     shuf(D0.order).slice(0, n).forEach(p => { const it = gi(lang, p[0], p[1]); st.push({ type: 'build', it, head: 'Construis la phrase', why: p[2] }); });
@@ -1153,7 +1156,7 @@ function rGQ(s) {
   const ci = s.opts.indexOf(s.ans);
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
   if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) qSay(s.qsay); }, 250);
-  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
+  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
   sBody.querySelector('.opts').onclick = e => {
     const b = e.target.closest('.opt'); if (!b || SES.answered) return; const i = +b.dataset.o, ok = i === ci;
@@ -1167,7 +1170,7 @@ function rGQ(s) {
 function storyList() {
   const st = L().stories || [];
   openSheet(`<h2>Histoires</h2><p class="mut" style="margin-top:-4px;font-size:14px">Lis, écoute, touche une phrase pour voir sa traduction, puis réponds aux questions.</p>
-    ${st.slice().sort((a, b) => (a.lvl || 1) - (b.lvl || 1)).map(s => `<button class="dlg" data-st="${s.id}"><span class="av">${I('book')}</span><span><b ${ST.lang === 'msa' ? 'class="ar" dir="rtl" style="font-size:20px"' : ''}>${esc(s.title)}</b><span>Niveau ${s.lvl || 1} · ${esc(s.sub)} · ${s.lines.length} phrases</span></span>${P().dlg['story:' + s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}`,
+    ${st.slice().sort((a, b) => (a.lvl || 1) - (b.lvl || 1)).map(s => `<button class="dlg" data-st="${s.id}"><span class="av">${I('book')}</span><span><b ${MSAF(ST.lang) ? 'class="ar" dir="rtl" style="font-size:20px"' : ''}>${esc(s.title)}</b><span>Niveau ${s.lvl || 1} · ${esc(s.sub)} · ${s.lines.length} phrases</span></span>${P().dlg['story:' + s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}`,
   r => r.addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; closeSheet(); startStory(st.find(x => x.id === b.dataset.st)); }));
 }
 function startStory(story) {
@@ -1175,7 +1178,7 @@ function startStory(story) {
   const its = story.lines.map((l, i) => dItem(lang, l, 'st' + i));
   SES = { kind: 'story', i: 0, steps: [1], ok: 0, ko: 0, xp: 0, combo: 0, best: 0, t0: Date.now(), story, retried: new Set(), wrong: [], strong: false };
   openSes(); $('#ses-prog').style.width = '0'; $('#ses-combo').innerHTML = '';
-  sBody.innerHTML = `<h2 style="font-size:22px;margin:4px 0 2px" ${lang === 'msa' ? 'class="ar" dir="rtl"' : ''}>${esc(story.title)}</h2><p class="mut" style="margin:0 0 14px;font-size:14px">${esc(story.sub)}</p>
+  sBody.innerHTML = `<h2 style="font-size:22px;margin:4px 0 2px" ${MSAF(lang) ? 'class="ar" dir="rtl"' : ''}>${esc(story.title)}</h2><p class="mut" style="margin:0 0 14px;font-size:14px">${esc(story.sub)}</p>
     ${canHear(its[0]) ? `<button class="mini f" id="st-all" style="margin-bottom:12px">${I('play')}Tout écouter</button>` : ''}
     <div class="story">${its.map((it, i) => `<div class="sl" data-i="${i}"><div class="slt">${M(it)}${Sx(it)}</div><div class="tr" hidden>${esc(it.f)}</div><span class="sla">${spkBtn(it, 'sm')}</span></div>`).join('')}</div>
     <p class="mut" style="font-size:13px">Touche une phrase pour afficher sa traduction.</p>`;

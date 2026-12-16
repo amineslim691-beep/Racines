@@ -8,7 +8,8 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const DAY = 864e5, IV = [0, 1, 2, 4, 8, 16, 35];
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return today(d); };
-const ORDER = ['kab', 'souf', 'msa'];
+const ORDER = ['kab', 'souf', 'msa', 'qur'];
+const MSAF = l => l === 'msa' || l === 'qur';
 
 /* ---------- Écriture kabyle : simplifiée + aide de prononciation ---------- */
 const KMAP = [['čč', 'tch'], ['č', 'tch'], ['Č', 'Tch'], ['cc', 'ch'], ['c', 'ch'], ['C', 'Ch'], ['ǧ', 'dj'], ['ɣɣ', 'gh'], ['ɣ', 'gh'], ['Ɣ', 'Gh'], ['ɛɛ', '3'], ['ɛ', '3'], ['Ɛ', '3'], ['xx', 'kh'], ['x', 'kh'], ['ḥ', 'h'], ['Ḥ', 'H'], ['ḍ', 'd'], ['Ḍ', 'D'], ['ṭ', 't'], ['Ṭ', 'T'], ['ẓ', 'z'], ['Ẓ', 'Z'], ['ṣ', 's'], ['Ṣ', 'S'], ['ṛ', 'r']];
@@ -55,7 +56,7 @@ function checkTyped(input, answers) {
 const KEY = 'racines-v1';
 const blankLang = () => ({ done: {}, srs: {}, games: {}, dlg: {}, mine: [], set: {}, lvlMax: 1, lvlView: 1 });
 const LVL = ['', 'Survie', 'Quotidien', 'Conversation'];
-let ST = { lang: 'kab', goal: 30, sfx: true, xp: {}, streak: { last: '', n: 0, best: 0 }, badges: {}, per: { kab: blankLang(), souf: blankLang(), msa: blankLang() }, welcomed: false };
+let ST = { lang: 'kab', goal: 30, sfx: true, xp: {}, streak: { last: '', n: 0, best: 0 }, badges: {}, per: { kab: blankLang(), souf: blankLang(), msa: blankLang(), qur: blankLang() }, welcomed: false };
 try {
   const r = localStorage.getItem(KEY);
   if (r) { const o = JSON.parse(r); ST = Object.assign(ST, o); for (const k of ORDER) ST.per[k] = Object.assign(blankLang(), ST.per[k] || {}); }
@@ -87,7 +88,7 @@ function prepLang(id) {
   DB[id] = { L, units, items, byId: Object.fromEntries(items.map(i => [i.id, i])) };
 }
 function mineItems(id) {
-  return P(id).mine.map(m => ({ id: m.id, t: m.t, ar: id === 'souf' ? m.s || '' : undefined, tr: id === 'msa' ? m.s || '' : undefined, f: m.f, n: m.n || '', u: 'mine', lang: id, letter: false, sent: String(m.t).trim().split(/\s+/).length >= 2 }));
+  return P(id).mine.map(m => ({ id: m.id, t: m.t, ar: id === 'souf' ? m.s || '' : undefined, tr: MSAF(id) ? m.s || '' : undefined, f: m.f, n: m.n || '', u: 'mine', lang: id, letter: false, sent: String(m.t).trim().split(/\s+/).length >= 2 }));
 }
 function allItems(id = ST.lang) { return DB[id].items.concat(mineItems(id)); }
 function itemById(id, lang = ST.lang) { return DB[lang].byId[id] || mineItems(lang).find(m => m.id === id); }
@@ -96,7 +97,7 @@ function itemById(id, lang = ST.lang) { return DB[lang].byId[id] || mineItems(la
 function mainText(it) {
   const s = SET(it.lang);
   if (it.lang === 'kab') return s.std ? it.t : simp(it.t);
-  if (it.lang === 'msa') return s.harakat ? it.t : noHarakat(it.t);
+  if (MSAF(it.lang)) return s.harakat ? it.t : noHarakat(it.t);
   return it.t;
 }
 function subText(it) {
@@ -106,12 +107,12 @@ function subText(it) {
   return s.tr ? (it.tr || '') : '';
 }
 function mainTok(it) {
-  const raw = String(it.lang === 'kab' ? (SET('kab').std ? it.t : simp(it.t)) : it.lang === 'msa' ? mainText(it) : it.t).trim().split(/\s+/).filter(Boolean), out = [];
+  const raw = String(it.lang === 'kab' ? (SET('kab').std ? it.t : simp(it.t)) : MSAF(it.lang) ? mainText(it) : it.t).trim().split(/\s+/).filter(Boolean), out = [];
   for (const w of raw) { if (!/[\p{L}\p{N}]/u.test(w) && out.length) out[out.length - 1] += ' ' + w; else out.push(w); }
   return out;
 }
 function answers(it) { return [it.t, it.lang === 'kab' ? simp(it.t) : '', it.ar || '', it.tr || ''].filter(Boolean); }
-const isAr = it => it.lang === 'msa';
+const isAr = it => MSAF(it.lang);
 function M(it, cls = '') {
   const ar = isAr(it);
   return `<span class="tm ${ar ? 'ar' : ''} ${cls}" ${ar ? 'dir="rtl" lang="ar"' : it.lang === 'kab' ? 'lang="kab"' : ''}>${esc(mainText(it))}</span>`;
@@ -156,14 +157,14 @@ function findVoice() {
   try { const v = speechSynthesis.getVoices(); VOICE = v.find(x => /^ar(-|_)SA/i.test(x.lang)) || v.find(x => /^ar/i.test(x.lang)) || null; } catch (e) { }
 }
 if (HAS_TTS) { findVoice(); try { speechSynthesis.onvoiceschanged = findVoice; } catch (e) { } }
-function ttsText(it) { return it.lang === 'msa' ? it.t : it.lang === 'souf' ? it.ar : ''; }
+function ttsText(it) { return MSAF(it.lang) ? it.t : it.lang === 'souf' ? it.ar : ''; }
 const knorm = s => String(s).normalize('NFC').toLowerCase().replace(/ε/g, 'ɛ').replace(/ţ/g, 'tt').replace(/[’'`]/g, '').replace(/[.,!?;:«»"…()\u00a0]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
 /* Voix réelles de locuteurs kabyles (Tatoeba) */
 const anorm = s => String(s).normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[؟?!.,،؛:«»"'()\-…]/g, ' ').replace(/\s+/g, ' ').trim();
 function arKey(it) { return anorm(it.lang === 'souf' ? it.ar || '' : it.t || ''); }
 function natAudio(it) {
   if (!it) return null;
-  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARAUDIO || {})[it.lang]; return A ? A[arKey(it)] || null : null; }
+  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARAUDIO || {})[it.lang === 'qur' ? 'msa' : it.lang]; return A ? A[arKey(it)] || null : null; }
   if (it.au) return it.au;
   const A = window.KABAUDIO; if (!A) return null;
   if (it._na !== undefined) return it._na;
@@ -175,7 +176,7 @@ function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : 
 function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); if (a && a.tts) return 'Voix de synthèse (Meta MMS) : prononciation approximative'; return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
 function ctxAudio(it) {
   if (!it || AU[akey(it)] || (natAudio(it) && !natAudio(it).tts)) return null;
-  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARCTX || {})[it.lang]; return A ? A[arKey(it)] || null : null; }
+  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARCTX || {})[it.lang === 'qur' ? 'msa' : it.lang]; return A ? A[arKey(it)] || null : null; }
   if (!window.KABCTX) return null;
   for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
   return null;
@@ -258,7 +259,7 @@ function checkBadges(ctx = {}) {
   if ((ctx.combo || 0) >= 10) u('combo10');
   const s = streakNow(); if (s >= 3) u('streak3'); if (s >= 7) u('streak7'); if (s >= 30) u('streak30');
   const w = ORDER.reduce((a, l) => a + learned(l).length, 0); if (w >= 50) u('w50'); if (w >= 150) u('w150'); if (w >= 300) u('w300');
-  if (ORDER.every(anyDone)) u('tri');
+  if (['kab', 'souf', 'msa'].every(anyDone)) u('tri');
   if (ORDER.some(l => Object.keys(P(l).dlg).length)) u('dialog');
   if ((P('kab').games.eclair || 0) >= 20 || (P('souf').games.eclair || 0) >= 20 || (P('msa').games.eclair || 0) >= 20) u('eclair');
   const letterUnits = DB.msa.units.filter(x => x.kind === 'letters');
@@ -304,7 +305,7 @@ function ctxOf(it) {
   for (const x of allItems(it.lang)) {
     if (!x.sent || x.id === it.id) continue;
     const rt = String(x.t).split(/[\s\-]+/);
-    const hit = (amb || it.lang === 'msa') ? rt.some(t => exact(t) === exact(raw)) : rt.map(norm).some(t => t === w || t === 'ال' + w);
+    const hit = (amb || MSAF(it.lang)) ? rt.some(t => exact(t) === exact(raw)) : rt.map(norm).some(t => t === w || t === 'ال' + w);
     if (hit) { out.push(x); if (out.length >= 2) break; }
   }
   return (CTX[k] = out);
