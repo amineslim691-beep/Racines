@@ -1000,6 +1000,11 @@ function recMode(list) {
 
 /* ======================= Section Coran (arabe littéraire) ======================= */
 const QCLEAN = s => String(s).replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭۥۦ]/g, '').replace(/ۥ|ۦ/g, '');
+const QPAD = (n, k = 3) => String(n).padStart(k, '0');
+let QSEQ = null;
+function qPlay(f, onend) { try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } speechSynthesis && speechSynthesis.cancel(); curAudio = new Audio(f); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
+function qWordFile(s, a, w) { return window.QAUDIO ? `audio/qur/w/${QPAD(s)}_${QPAD(a)}_${QPAD(w)}.mp3` : null; }
+function qVerseFile(s, a) { return window.QAUDIO ? `audio/qur/v/${QPAD(s)}${QPAD(a)}.mp3` : null; }
 function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
 function qStats() {
   const Q = window.QURAN; if (!Q) return { n: 0, pct: 0 };
@@ -1023,7 +1028,7 @@ function quranHub() {
     <div class="qsur">${Q.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>
     <h3 class="sec-t" style="margin-top:18px">Les racines</h3>
     <button class="btn ghost wide" id="q-roots">${I('scale')}Comprendre les racines (ك ت ب, ع ل م…)</button>
-    <p class="credit" style="margin-top:14px">Texte et analyse mot à mot : Quranic Arabic Corpus. Les sens en français sont des aides à la compréhension, pas une traduction officielle. La voix est celle de ton iPhone, pas une récitation.</p>`,
+    <p class="credit" style="margin-top:14px">Texte et analyse mot à mot : Quranic Arabic Corpus. Les sens en français sont des aides à la compréhension, pas une traduction officielle. Récitation verset par verset : Mahmoud Khalil Al-Ḥuṣarî (everyayah.com) ; mot par mot : quran.com.</p>`,
     r => r.addEventListener('click', e => {
       const a = e.target.closest('[data-qs]'), b = e.target.closest('[data-qu]'), g = e.target.closest('[data-qg]');
       if (a) { suraSheet(+a.dataset.qs); return; }
@@ -1034,7 +1039,7 @@ function quranHub() {
 }
 function suraSheet(k) {
   const x = QURAN.suras[k]; qBump('story');
-  openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre.</p>
+  openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre récité, ou le haut-parleur pour tout le verset.</p>
     <div style="display:flex;gap:8px;margin:8px 0 14px"><button class="btn" id="qs-quiz">${I('target')}Quiz mot à mot</button><button class="btn ghost" id="qs-all">${I('speak')}Tout écouter</button></div>
     ${x.v.map((v, i) => `<div class="qv"><div class="qvh"><span class="qn">${i + 1}</span><button class="mini" data-qv="${i}">${I('speak')}</button></div>
       <div class="qwords" dir="rtl">${v.w.map((w, j) => `<button class="qword" data-qw="${i}:${j}"><span lang="ar">${w}</span><small dir="ltr">${esc(v.g[j])}</small></button>`).join('')}</div>
@@ -1043,10 +1048,10 @@ function suraSheet(k) {
     r => {
       r.addEventListener('click', e => {
         const w = e.target.closest('[data-qw]'), v = e.target.closest('[data-qv]');
-        if (w) { const [i, j] = w.dataset.qw.split(':').map(Number); qSay(x.v[i].w[j]); }
-        else if (v) qSay(x.v[+v.dataset.qv].w.join(' '));
+        if (w) { const [i, j] = w.dataset.qw.split(':').map(Number); const f = qWordFile(x.n, i + 1, j + 1); f ? qPlay(f) : qSay(x.v[i].w[j]); }
+        else if (v) { const i = +v.dataset.qv, f = qVerseFile(x.n, i + 1); f ? qPlay(f) : qSay(x.v[i].w.join(' ')); }
       });
-      $('#qs-all', r).onclick = () => qSay(x.v.map(v => v.w.join(' ')).join('، '));
+      $('#qs-all', r).onclick = () => { if (!window.QAUDIO) { qSay(x.v.map(v => v.w.join(' ')).join('، ')); return; } const go = i => { if (i >= x.v.length || $('#sheet').hidden) return; $$('.qv', r).forEach((el, k) => el.classList.toggle('play', k === i)); qPlay(qVerseFile(x.n, i + 1), () => go(i + 1)); }; go(0); };
       $('#qs-quiz', r).onclick = () => { closeSheet(); startSuraQuiz(k); };
     });
 }
@@ -1058,7 +1063,7 @@ function startSuraQuiz(k) {
   const steps = shuf(uniq).slice(0, 12).map(p => {
     const o = shuf([p, ...shuf(pool.filter(q => q.g !== p.g)).slice(0, 3)]).map(q => ({ txt: q.g }));
     const v = x.v[p.i], ctx = v.w.map((w, j) => j === p.j ? `<mark>${w}</mark>` : w).join(' ');
-    return { type: 'gq', head: `Que veut dire ce mot ? (verset ${p.i + 1})`, q: `<div class="qbig" style="flex-direction:column"><span class="ar qbw" lang="ar" dir="rtl">${p.w}</span><span class="ar qctx" lang="ar" dir="rtl">${ctx}</span></div>`, ans: o.find(q => q.txt === p.g), opts: o, why: `<p class="mut">${esc(v.s)}</p>`, qsay: p.w };
+    return { type: 'gq', head: `Que veut dire ce mot ? (verset ${p.i + 1})`, q: `<div class="qbig" style="flex-direction:column"><span class="ar qbw" lang="ar" dir="rtl">${p.w}</span><span class="ar qctx" lang="ar" dir="rtl">${ctx}</span></div>`, ans: o.find(q => q.txt === p.g), opts: o, why: `<p class="mut">${esc(v.s)}</p>`, qsay: p.w, qfile: qWordFile(x.n, p.i + 1, p.j + 1) };
   });
   startSes('sura', steps, { title: x.name, strong: false, noRetry: true, sura: k });
 }
@@ -1155,7 +1160,7 @@ function rGQ(s) {
   }
   const ci = s.opts.indexOf(s.ans);
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
-  if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) qSay(s.qsay); }, 250);
+  if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) { s.qfile ? qPlay(s.qfile) : qSay(s.qsay); } }, 250);
   sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
   sBody.querySelector('.opts').onclick = e => {
