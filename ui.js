@@ -46,7 +46,7 @@ function openSheet(html, bind) {
   const s = $('#sheet'), old = $('#sheet-in'), fresh = old.cloneNode(false); old.replaceWith(fresh); $('#sheet-in').innerHTML = `<button class="close" data-close aria-label="Fermer">${I('x')}</button><div class="grab"></div>` + html; s.hidden = false;
   s.querySelector('.pane').scrollTop = 0; bind && bind($('#sheet-in'));
 }
-function closeSheet() { $('#sheet').hidden = true; }
+function closeSheet() { try { if (typeof qStop === 'function' && QSEQ !== undefined) qStop(); } catch (e) { } $('#sheet').hidden = true; }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) closeSheet(); });
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1001,7 +1001,8 @@ function recMode(list) {
 /* ======================= Section Coran (arabe littéraire) ======================= */
 const QCLEAN = s => String(s).replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭۥۦ]/g, '').replace(/ۥ|ۦ/g, '');
 const QPAD = (n, k = 3) => String(n).padStart(k, '0');
-let QSEQ = null;
+let QSEQ = 0;
+function qStop() { QSEQ++; try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } $$('.qv.play').forEach(el => el.classList.remove('play')); }
 function qPlay(f, onend) { try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } speechSynthesis && speechSynthesis.cancel(); curAudio = new Audio(f); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
 function qWordFile(s, a, w) { return window.QAUDIO ? `audio/qur/w/${QPAD(s)}_${QPAD(a)}_${QPAD(w)}.mp3` : null; }
 function qVerseFile(s, a) { return window.QAUDIO ? `audio/qur/v/${QPAD(s)}${QPAD(a)}.mp3` : null; }
@@ -1040,7 +1041,7 @@ function quranHub() {
 function suraSheet(k) {
   const x = QURAN.suras[k]; qBump('story');
   openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre récité, ou le haut-parleur pour tout le verset.</p>
-    <div style="display:flex;gap:8px;margin:8px 0 14px"><button class="btn" id="qs-quiz">${I('target')}Quiz mot à mot</button><button class="btn ghost" id="qs-all">${I('speak')}Tout écouter</button></div>
+    <div class="qsbar"><button class="btn" id="qs-quiz">${I('target')}Quiz</button><button class="btn ghost" id="qs-all">${I('speak')}Écouter</button><button class="btn ghost" id="qs-stop" aria-label="Arrêter">${I('x')}Stop</button></div>
     ${x.v.map((v, i) => `<div class="qv"><div class="qvh"><span class="qn">${i + 1}</span><button class="mini" data-qv="${i}">${I('speak')}</button></div>
       <div class="qwords" dir="rtl">${v.w.map((w, j) => `<button class="qword" data-qw="${i}:${j}"><span lang="ar">${w}</span><small dir="ltr">${esc(v.g[j])}</small></button>`).join('')}</div>
       <p class="qtr">${esc(v.tr)}</p><p class="qsens">${esc(v.s)}</p></div>`).join('')}
@@ -1051,8 +1052,9 @@ function suraSheet(k) {
         if (w) { const [i, j] = w.dataset.qw.split(':').map(Number); const f = qWordFile(x.n, i + 1, j + 1); f ? qPlay(f) : qSay(x.v[i].w[j]); }
         else if (v) { const i = +v.dataset.qv, f = qVerseFile(x.n, i + 1); f ? qPlay(f) : qSay(x.v[i].w.join(' ')); }
       });
-      $('#qs-all', r).onclick = () => { if (!window.QAUDIO) { qSay(x.v.map(v => v.w.join(' ')).join('، ')); return; } const go = i => { if (i >= x.v.length || $('#sheet').hidden) return; $$('.qv', r).forEach((el, k) => el.classList.toggle('play', k === i)); qPlay(qVerseFile(x.n, i + 1), () => go(i + 1)); }; go(0); };
-      $('#qs-quiz', r).onclick = () => { closeSheet(); startSuraQuiz(k); };
+      $('#qs-all', r).onclick = () => { if (!window.QAUDIO) { qSay(x.v.map(v => v.w.join(' ')).join('، ')); return; } qStop(); const tk = QSEQ; const go = i => { if (tk !== QSEQ || i >= x.v.length || $('#sheet').hidden) { if (i >= x.v.length) $$('.qv.play', r).forEach(el => el.classList.remove('play')); return; } $$('.qv', r).forEach((el, k) => el.classList.toggle('play', k === i)); qPlay(qVerseFile(x.n, i + 1), () => go(i + 1)); }; go(0); };
+      $('#qs-quiz', r).onclick = () => { qStop(); closeSheet(); startSuraQuiz(k); };
+      $('#qs-stop', r).onclick = () => qStop();
     });
 }
 function startSuraQuiz(k) {
