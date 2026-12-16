@@ -106,7 +106,7 @@ function renderLearn() {
   let h = `<div class="hero"><svg class="deco" viewBox="0 0 56 56">${EMB[ST.lang].replace(/<svg[^>]*>|<\/svg>/g, '').replace(/<rect width="56" height="56"[^>]*\/>/, '')}</svg>
     <h2>${esc(heroTitle)}</h2><p>${esc(heroSub)}</p><div class="row">
     ${nx ? `<button class="btn" data-go="${nx.u.id}:${nx.i}">${I('play')}Continuer</button>` : ''}
-    ${due ? `<button class="btn sec" data-act="review">${I('scale')}${due} à revoir</button>` : ''}</div></div>` + todayHTML() + questsHTML() + famHTML() + toolsHTML();
+    ${due ? `<button class="btn sec" data-act="review">${I('scale')}${due} à revoir</button>` : ''}</div></div>` + todayHTML() + quranCard() + questsHTML() + famHTML() + toolsHTML();
   h += `<div class="lvls">${[1, 2, 3].map(l => { const pc = Math.round(levelPct(ST.lang, l) * 100), lk = l > lmax; return `<button class="lvl ${l === lv ? 'on' : ''} ${lk ? 'lock' : ''}" data-lv="${l}"><b>${lk ? I('lock') : ''}Niveau ${l}</b><small>${LVL[l]}</small><span class="bar"><i style="width:${pc}%"></i></span></button>`; }).join('')}</div>
     ${lmax < 3 ? `<button class="placel" data-act="place">${I('target', '')} Tu connais déjà un peu ? Passe le test de niveau</button>` : '<div style="height:12px"></div>'}`;
   if (lv > lmax) {
@@ -142,6 +142,7 @@ $('#v-learn').addEventListener('click', e => {
   else if (a && a.dataset.act === 'mine') startPractice(mineItems(ST.lang), 'Mes mots');
   else if (a && a.dataset.act === 'place') startPlacement();
   else if (a && a.dataset.act === 'today') startToday();
+  else if (a && a.dataset.act === 'quran') quranHub();
   else if (a && a.dataset.act === 'fam') { const p = P(); p.fam = p.fam || {}; if (!p.fam[today()]) { p.fam[today()] = 1; addXP(10); save(); toast(`${I('check')} +10 XP, bravo !`); confetti(); } render(); }
   else if (a && a.dataset.act === 'unlock') { P().lvlMax = Math.max(P().lvlMax || 1, P().lvlView); save(); render(); }
   const lb = e.target.closest('[data-lv]'); if (lb) { P().lvlView = +lb.dataset.lv; save(); renderLearn(); }
@@ -348,7 +349,7 @@ function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'
 let REC_STOP = null;
 function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
-  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
+  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
 };
@@ -557,6 +558,7 @@ function finish() {
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
   else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
+  else if (SES.kind === 'sura') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'today') { bonus = 15; P().todayDone = today(); title = 'Séance du jour terminée !'; sub = 'À demain pour la suivante.'; }
   else if (SES.kind === 'sons') { bonus = 5; title = acc >= 80 ? 'Belle oreille !' : 'Ça viendra !'; sub = `${SES.ok} sons reconnus sur ${SES.steps.length}`; }
   else if (SES.kind === 'prov') { bonus = 5; title = acc >= 80 ? 'Tu parles comme les anciens !' : 'Quiz terminé !'; sub = SES.title; }
@@ -564,7 +566,7 @@ function finish() {
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'review' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -990,6 +992,79 @@ function recMode(list) {
   draw();
 }
 
+
+/* ======================= Section Coran (arabe littéraire) ======================= */
+const QCLEAN = s => String(s).replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭۥۦ]/g, '').replace(/ۥ|ۦ/g, '');
+function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = 'ar-SA'; if (VOICE.msa) u.voice = VOICE.msa; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
+function qStats() {
+  const Q = window.QURAN; if (!Q) return { n: 0, pct: 0 };
+  const srs = P('msa').srs, fq = {}; Q.words.forEach(w => fq[w.ar] = w.n);
+  const its = DB.msa.units.filter(u => u.kind === 'quran').flatMap(u => u.items).filter(i => srs[i.id]);
+  return { n: its.length, pct: Math.round(its.reduce((a, i) => a + (fq[i.t] || 0), 0) / Q.total * 100) };
+}
+function quranCard() {
+  if (ST.lang !== 'msa' || !window.QURAN) return '';
+  const s = qStats();
+  return `<button class="today qcard" data-act="quran"><span class="ic">${I('book')}</span><span><b>Le Coran</b><small>${s.n ? `${s.n} mots fréquents appris : environ ${s.pct} % des mots du Coran` : 'Ses mots les plus fréquents, les sourates courtes mot à mot'}</small></span>${I('chev')}</button>`;
+}
+function quranHub() {
+  const Q = window.QURAN, s = qStats(), us = DB.msa.units.filter(u => u.kind === 'quran');
+  const pc = Math.round(Q.words.reduce((a, w) => a + w.n, 0) / Q.total * 100);
+  openSheet(`<h2>Le Coran</h2>
+    <p class="mut" style="margin-top:-4px;font-size:14px">Les 220 mots les plus fréquents représentent à eux seuls environ ${pc} % des mots du Coran. Apprends-les, puis lis les sourates courtes mot à mot.</p>
+    <div class="qstat"><div><b>${s.n}</b><span>mots appris sur 220</span></div><div><b>${s.pct} %</b><span>des mots du Coran que tu reconnais</span></div></div>
+    <div class="bar" style="margin:4px 0 16px"><i style="width:${Math.min(100, s.pct / pc * 100)}%"></i></div>
+    <h3 class="sec-t">Sourates courtes</h3>
+    <div class="qsur">${Q.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>
+    <h3 class="sec-t" style="margin-top:18px">Les mots les plus fréquents</h3>
+    ${us.map(u => { const p = unitProgress('msa', u), nx = lessonsOf(u).findIndex((_, i) => !P('msa').done[u.id + ':' + i]); return `<div class="qunit"><div><b>${esc(u.title)}</b><small>${esc(u.sub)} · ${p.d}/${p.n} leçons</small><div class="qw" lang="ar" dir="rtl">${u.items.slice(0, 5).map(i => esc(i.t.split(' / ')[0])).join(' · ')}…</div></div><div class="qbtn"><button class="mini f" data-qu="${u.id}" data-qi="${nx < 0 ? 0 : nx}">${I('play')}${nx < 0 ? 'Refaire' : p.d ? 'Continuer' : 'Commencer'}</button><button class="mini" data-qg="${u.id}">${I('book')}Liste</button></div></div>`; }).join('')}
+    <h3 class="sec-t" style="margin-top:18px">Les racines</h3>
+    <button class="btn ghost wide" id="q-roots">${I('scale')}Comprendre les racines (ك ت ب, ع ل م…)</button>
+    <p class="credit" style="margin-top:14px">Texte et analyse mot à mot : Quranic Arabic Corpus. Les sens en français sont des aides à la compréhension, pas une traduction officielle. La voix est celle de ton iPhone, pas une récitation.</p>`,
+    r => r.addEventListener('click', e => {
+      const a = e.target.closest('[data-qs]'), b = e.target.closest('[data-qu]'), g = e.target.closest('[data-qg]');
+      if (a) { suraSheet(+a.dataset.qs); return; }
+      if (b) { closeSheet(); startLesson(DB.msa.units.find(u => u.id === b.dataset.qu), +b.dataset.qi); return; }
+      if (g) { unitGuide(DB.msa.units.find(u => u.id === g.dataset.qg)); return; }
+      if (e.target.closest('#q-roots')) rootsSheet();
+    }));
+}
+function suraSheet(k) {
+  const x = QURAN.suras[k];
+  openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre.</p>
+    <div style="display:flex;gap:8px;margin:8px 0 14px"><button class="btn" id="qs-quiz">${I('target')}Quiz mot à mot</button><button class="btn ghost" id="qs-all">${I('speak')}Tout écouter</button></div>
+    ${x.v.map((v, i) => `<div class="qv"><div class="qvh"><span class="qn">${i + 1}</span><button class="mini" data-qv="${i}">${I('speak')}</button></div>
+      <div class="qwords" dir="rtl">${v.w.map((w, j) => `<button class="qword" data-qw="${i}:${j}"><span lang="ar">${w}</span><small dir="ltr">${esc(v.g[j])}</small></button>`).join('')}</div>
+      <p class="qtr">${esc(v.tr)}</p><p class="qsens">${esc(v.s)}</p></div>`).join('')}
+    <p class="credit">Sens rédigé pour t’aider à comprendre, pas une traduction officielle.</p>`,
+    r => {
+      r.addEventListener('click', e => {
+        const w = e.target.closest('[data-qw]'), v = e.target.closest('[data-qv]');
+        if (w) { const [i, j] = w.dataset.qw.split(':').map(Number); qSay(x.v[i].w[j]); }
+        else if (v) qSay(x.v[+v.dataset.qv].w.join(' '));
+      });
+      $('#qs-all', r).onclick = () => qSay(x.v.map(v => v.w.join(' ')).join('، '));
+      $('#qs-quiz', r).onclick = () => { closeSheet(); startSuraQuiz(k); };
+    });
+}
+function startSuraQuiz(k) {
+  const x = QURAN.suras[k], pairs = [];
+  x.v.forEach((v, i) => v.w.forEach((w, j) => pairs.push({ w, g: v.g[j], i, j })));
+  const uniq = [], seen = new Set(); for (const p of pairs) { if (seen.has(p.g)) continue; seen.add(p.g); uniq.push(p); }
+  const pool = uniq.length >= 4 ? uniq : pairs;
+  const steps = shuf(uniq).slice(0, 12).map(p => {
+    const o = shuf([p, ...shuf(pool.filter(q => q.g !== p.g)).slice(0, 3)]).map(q => ({ txt: q.g }));
+    const v = x.v[p.i], ctx = v.w.map((w, j) => j === p.j ? `<mark>${w}</mark>` : w).join(' ');
+    return { type: 'gq', head: `Que veut dire ce mot ? (verset ${p.i + 1})`, q: `<div class="qbig" style="flex-direction:column"><span class="ar qbw" lang="ar" dir="rtl">${p.w}</span><span class="ar qctx" lang="ar" dir="rtl">${ctx}</span></div>`, ans: o.find(q => q.txt === p.g), opts: o, why: `<p class="mut">${esc(v.s)}</p>`, qsay: p.w };
+  });
+  startSes('sura', steps, { title: x.name, strong: false, noRetry: true, sura: k });
+}
+function rootsSheet() {
+  openSheet(`<h2>Les racines</h2><p class="mut" style="margin-top:-4px;font-size:14px">En arabe, la plupart des mots sont construits sur une racine de trois consonnes qui porte une idée. Par exemple ع ل م (savoir) donne ‘alima (il a su), ‘ilm (la science), ‘alîm (Omniscient). Reconnaître la racine aide à deviner le sens d’un mot nouveau.</p>
+    ${QURAN.roots.map(r => `<div class="qroot"><div class="qrh"><span lang="ar" dir="rtl">${r.r}</span><small>${r.n} fois dans le Coran</small></div>${r.w.map(s => { const [ar, tr, fr] = s.split('|'); return `<div class="qrw"><button class="mini" data-qsay="${esc(ar)}">${I('speak')}</button><span lang="ar" dir="rtl">${ar}</span><span><b>${esc(tr)}</b> · ${esc(fr)}</span></div>`; }).join('')}</div>`).join('')}`,
+    r => r.addEventListener('click', e => { const b = e.target.closest('[data-qsay]'); if (b) qSay(b.dataset.qsay); }));
+}
+
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */
 function natItems() {
   return (window.KABNAT || []).map(([sid, t, f, u, lic, lv]) => { const id = 'nat' + sid; return TMP[id] = TMP[id] || { t, f, lang: 'kab', id, u: 'nat', lvl: lv, sent: true, letter: false, n: '', pseudo: true, au: { f: 'audio/kab/' + sid + '.mp3', u, lic } }; });
@@ -1077,6 +1152,7 @@ function rGQ(s) {
   }
   const ci = s.opts.indexOf(s.ans);
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
+  if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) qSay(s.qsay); }, 250);
   sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${x.lang === 'msa' && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
   sBody.querySelector('.opts').onclick = e => {
