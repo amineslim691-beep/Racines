@@ -351,9 +351,9 @@ let SES = null;
 const ses = $('#ses'), sBody = $('#ses-body'), sFoot = $('#ses-foot'), sFin = $('#ses-fin');
 function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'; }
 let REC_STOP = null;
-function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
+function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } try { vrecStop(true); } catch (e) { } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
-  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
+  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj', 'pron'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
 };
@@ -529,16 +529,52 @@ function rBuild(s) {
   $('#b-out').onclick = e => { const b = e.target.closest('.wt'); if (!b || SES.answered) return; out.splice(out.indexOf(+b.dataset.r), 1); draw(); };
   go.onclick = () => { const ok = out.map(k => bank[k].w).join(' ') === toks.join(' '); answer(ok, it, s.why ? `<p>${esc(s.why)}</p>` : ''); if (!it.pseudo) hear(it); };
 }
+/* Enregistreur simple pour « compare ta voix » */
+const VREC = { rec: null, stream: null, url: null };
+async function vrecStart() {
+  vrecStop(true);
+  VREC.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const ch = []; VREC.rec = new MediaRecorder(VREC.stream);
+  VREC.rec.ondataavailable = e => e.data.size && ch.push(e.data);
+  return new Promise(res => { VREC.rec.onstop = () => { try { VREC.stream.getTracks().forEach(t => t.stop()); } catch (e) { } VREC.stream = null; const b = new Blob(ch, { type: VREC.rec.mimeType || 'audio/mp4' }); if (VREC.url) URL.revokeObjectURL(VREC.url); VREC.url = URL.createObjectURL(b); VREC.blob = b; res(b); }; VREC.rec.start(); });
+}
+function vrecStop(silent) { try { if (VREC.rec && VREC.rec.state === 'recording') { if (silent) VREC.rec.onstop = null; VREC.rec.stop(); } } catch (e) { } if (silent) { try { VREC.stream && VREC.stream.getTracks().forEach(t => t.stop()); } catch (e) { } VREC.stream = null; } }
+function vrecPlayMine(onend) { if (!VREC.url) return; try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } curAudio = new Audio(VREC.url); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
+function hearThen(it, cb) {
+  const src = audioSrc(it);
+  if (src) { qStop(); curAudio = new Audio(src); curAudio.onended = cb; curAudio.play().catch(() => cb && cb()); return; }
+  if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ttsText(it)); if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } u.rate = .85; u.onend = () => setTimeout(cb, 250); speechSynthesis.speak(u); return; } catch (e) { } }
+  cb && cb();
+}
+function compareVoices(it) { hearThen(it, () => setTimeout(() => vrecPlayMine(), 350)); }
+const MIC_OK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 function rSpeak(s) {
-  const it = s.it;
-  sBody.innerHTML = `<div class="qh">Dis-le à voix haute en ${langName()}</div><div class="qbig"><span class="fr">${esc(it.f)}</span></div><div class="spkbox"><div class="mic">${I('mic')}</div><p class="mut">Prononce la phrase, puis compare avec la réponse.</p><div id="sp-rev"></div></div>`;
+  const it = s.it; let recording = false; VREC.url = null; VREC.blob = null;
+  sBody.innerHTML = `<div class="qh">Dis-le à voix haute en ${langName()}</div><div class="qbig"><span class="fr">${esc(it.f)}</span></div><div class="spkbox">${MIC_OK() ? `<button class="recb" id="sp-mic" aria-label="M’enregistrer">${I('mic')}</button><p class="mut" id="sp-msg">Touche le micro, dis la phrase, puis touche à nouveau. Tu pourras comparer ta voix avec le modèle.</p>` : `<div class="mic">${I('mic')}</div><p class="mut">Prononce la phrase, puis compare avec la réponse.</p>`}<div id="sp-rev"></div><div id="sp-cmp"></div></div>`;
+  const showCmp = () => { const c = $('#sp-cmp'); if (!c || !VREC.url) return; c.innerHTML = `<div class="cmpbar"><button class="mini f" id="sp-c">${I('scale')}Comparer (modèle puis toi)</button><button class="mini" id="sp-me">${I('play')}Ma voix</button></div>`; $('#sp-c').onclick = () => compareVoices(it); $('#sp-me').onclick = () => vrecPlayMine(); };
+  if ($('#sp-mic')) $('#sp-mic').onclick = async () => {
+    if (recording) { recording = false; vrecStop(); return; }
+    try { recording = true; $('#sp-mic').classList.add('on'); $('#sp-mic').innerHTML = I('x'); $('#sp-msg').textContent = 'J’écoute… touche pour arrêter';
+      await vrecStart(); $('#sp-mic').classList.remove('on'); $('#sp-mic').innerHTML = I('mic'); $('#sp-msg').textContent = 'Enregistré ! Touche « Voir la réponse » puis compare.'; showCmp(); if ($('#sp-rev').innerHTML) compareVoices(it);
+    } catch (e) { recording = false; toast('Micro refusé : autorise-le dans Réglages › Safari'); }
+  };
   setFoot(footBtn('Voir la réponse', '', 'fb-go'));
   $('#fb-go').onclick = () => {
+    if (recording) { recording = false; vrecStop(); }
     $('#sp-rev').innerHTML = `<div class="reveal">${M(it)}${Sx(it)}<div style="display:flex;gap:10px;justify-content:center;margin-top:12px">${spkBtn(it)}${canHear(it) ? spkBtn(it, '', true) : ''}</div></div>`;
-    hear(it);
+    if (VREC.url) { showCmp(); compareVoices(it); } else hear(it);
     setFoot(`<p style="text-align:center;margin:0 0 10px;font-weight:500">Tu l'as bien dit ?</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Pas encore', 'ghost', 'sp-n')}${footBtn('Oui !', '', 'sp-y')}</div>`);
-    $('#sp-y').onclick = () => answer(true, it); $('#sp-n').onclick = () => answer(false, it);
+    $('#sp-y').onclick = () => { vrecStop(true); answer(true, it); }; $('#sp-n').onclick = () => { vrecStop(true); answer(false, it); };
   };
+}
+
+/* --- Atelier de prononciation : compare ta voix, mot par mot --- */
+function pronWorkshop() {
+  let pool = learned().filter(i => !i.letter && canHear(i));
+  if (pool.length < 5) pool = allItems().filter(i => !i.letter && canHear(i) && (i.lvl || 1) === 1);
+  const steps = shuf(pool).slice(0, 8).map(it => ({ type: 'speak', it }));
+  if (!steps.length) { toast('Pas encore de mots à travailler'); return; }
+  startSes('pron', steps, { title: 'Atelier prononciation', strong: false, noRetry: true });
 }
 
 /* --- Fin de séance --- */
@@ -562,6 +598,7 @@ function finish() {
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
   else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
+  else if (SES.kind === 'pron') { bonus = 5; title = 'Bel entraînement !'; sub = 'Réécoute-toi souvent : c’est en comparant qu’on progresse.'; }
   else if (SES.kind === 'tj') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Bon entraînement !'; sub = `${SES.ok} bonnes réponses sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'sura') { bonus = 5; if (acc >= 80) qBump('dialog'); title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'today') { bonus = 15; P().todayDone = today(); title = 'Séance du jour terminée !'; sub = 'À demain pour la suivante.'; }
@@ -571,7 +608,7 @@ function finish() {
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram', tj: 'gram' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram', tj: 'gram', pron: 'review' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -809,6 +846,7 @@ function toolsHTML() {
     ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'],
     ST.lang === 'kab' && (window.KABNAT || []).length ? ['nat', 'ear', 'Vraies voix', `${KABNAT.length} phrases dites par des Kabyles`] : null,
     ST.lang !== 'kab' ? ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'] : null,
+    ['pron', 'mic', 'Ma prononciation', 'Enregistre-toi et compare avec le modèle'],
     ['rec', 'mic', 'Voix de la famille', 'Un proche enregistre les mots'],
     ['sons', 'ear', 'Sons difficiles', 'Entraîner l’oreille aux sons pièges'],
     ['prov', 'star', 'Expressions', 'Formules et proverbes de famille'],
@@ -816,7 +854,7 @@ function toolsHTML() {
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, sur: quranHub, roots: rootsSheet, tj: tjHub, mus: mushafIndex, rc: reciteIndex })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, pron: pronWorkshop, sur: quranHub, roots: rootsSheet, tj: tjHub, mus: mushafIndex, rc: reciteIndex })[k](); }
 
 
 /* ======================================================================

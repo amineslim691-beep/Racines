@@ -33,20 +33,20 @@
     }
     return { st, heard, extra: extra.reverse(), score: st.filter(x => x === 'ok').length / Math.max(1, n) };
   }
-  let ASR = null, loading = null;
-  async function getASR(onProgress) {
-    if (ASR) return ASR;
-    if (loading) return loading;
-    loading = (async () => {
+  const ASRS = {}, LOADING = {};
+  async function getASR(onProgress, model = 'tiny') {
+    if (ASRS[model]) return ASRS[model];
+    if (LOADING[model]) return LOADING[model];
+    LOADING[model] = (async () => {
       const T = await import(new URL('lib/transformers.min.js', location.href).href);
       T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('models/', location.href).href;
       T.env.backends.onnx.wasm.wasmPaths = new URL('lib/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
       const files = {};
-      ASR = await T.pipeline('automatic-speech-recognition', 'tiny', { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
+      ASRS[model] = await T.pipeline('automatic-speech-recognition', model, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
         progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } onProgress && onProgress(a / b); } } });
-      return ASR;
+      return ASRS[model];
     })();
-    try { return await loading; } finally { loading = null; }
+    try { return await LOADING[model]; } finally { delete LOADING[model]; }
   }
   async function toPCM(blob) {
     const buf = await blob.arrayBuffer(), AC = W.AudioContext || W.webkitAudioContext, ctx = new AC();
@@ -55,10 +55,11 @@
     const s = oc.createBufferSource(); s.buffer = ab; s.connect(oc.destination); s.start(); const r = await oc.startRendering();
     return r.getChannelData(0);
   }
-  async function transcribe(pcm) {
-    const asr = await getASR();
-    const r = await asr(pcm, { language: 'arabic', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 });
+  async function transcribe(pcm, model = 'tiny', language = 'arabic') {
+    const asr = await getASR(null, model);
+    const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (language) o.language = language;
+    const r = await asr(pcm, o);
     return String(r.text || '').trim();
   }
-  W.RECITE = { rnorm, align, getASR, toPCM, transcribe, ready: () => !!ASR };
+  W.RECITE = { rnorm, align, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!ASRS[m] };
 })();
