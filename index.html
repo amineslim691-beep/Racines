@@ -78,6 +78,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .mushaf{font-size:27px;line-height:2.3;text-align:justify;background:var(--card);border-radius:18px;padding:14px 16px;margin-top:8px}.mbas{text-align:center;font-size:26px;margin-bottom:6px;color:var(--pd)}.mv{border-radius:8px;transition:background .2s}.mv.play{background:light-dark(#fff3c4,#3a3313)}.mvn{color:var(--pd);font-size:22px}
 .tjleg{display:flex;flex-wrap:wrap;gap:6px 12px;background:var(--card);border-radius:14px;padding:10px 12px;font-size:12.5px;margin:4px 0}.tjleg span{display:flex;align-items:center;gap:5px}.tjleg .tjsw{width:12px;height:12px;border-radius:4px}
 .qbw .tj{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.rcv{font-size:30px;line-height:2.2;background:var(--card);border-radius:18px;padding:14px;margin:6px 0 12px;text-align:center}.rcw{border-radius:8px;padding:0 3px;transition:background .3s}.rc-ok{color:light-dark(#1b7a3a,#7ee2a0);background:light-dark(#e3f5e8,#143322)}.rc-wrong{color:light-dark(#c62828,#ff8a80);background:light-dark(#fde7e7,#3a1717)}.rc-missing{color:light-dark(#c62828,#ff8a80);text-decoration:line-through;opacity:.8}.rc-pend{color:inherit}
+.rcres{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;border-left:5px solid var(--ko)}.rcres.good{border-left-color:var(--ok)}.rcres p{margin:6px 0 0;font-size:14px}
+.rcmic{display:grid;place-items:center;text-align:center;margin-top:8px}.rcmic p{margin:10px 0 0}.rcspin{width:54px;height:54px;border-radius:50%;border:5px solid var(--pt);border-top-color:var(--p);animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -400,6 +403,7 @@ table.g td.t{font-weight:700;color:var(--pd)}
 <script src="data-quran.js"></script>
 <script src="data-qaudio.js"></script>
 <script src="data-tajweed.js"></script>
+<script src="recite.js"></script>
 <script src="core.js"></script>
 <script src="ui.js"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
