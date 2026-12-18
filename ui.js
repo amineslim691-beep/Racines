@@ -1153,7 +1153,7 @@ function tjWords(text, anns) {
 const tjOn = () => SET('qur').tj !== false;
 const MUSH = {};
 function loadSura(n) { if (MUSH[n]) return Promise.resolve(MUSH[n]); return fetch(`mushaf/s${QPAD(n)}.json`).then(r => r.json()).then(j => MUSH[n] = j); }
-const TJGROUPS = [['Les prolongations (madd)', ['madd_2', 'madd_246', 'madd_munfasil', 'madd_muttasil', 'madd_6']], ['Le n et le m nasalisés', ['ghunnah', 'ikhfa', 'ikhfa_shafawi', 'idghaam_ghunnah', 'idghaam_shafawi', 'iqlab']], ['Le rebond', ['qalqalah']], ['Ce qui ne se prononce pas', ['hamzat_wasl', 'lam_shamsiyyah', 'silent', 'idghaam_no_ghunnah', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn']]];
+const TJGROUPS = [['Les prolongations (madd)', ['madd_2', 'madd_246', 'madd_munfasil', 'madd_muttasil', 'madd_6']], ['Le n et le m nasalisés', ['ghunnah', 'ikhfa', 'ikhfa_shafawi', 'idghaam_ghunnah', 'idghaam_shafawi', 'iqlab']], ['Le rebond', ['qalqalah']], ['Les lettres lourdes', ['tafkhim']], ['Ce qui ne se prononce pas', ['hamzat_wasl', 'lam_shamsiyyah', 'silent', 'idghaam_no_ghunnah', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn']]];
 const tjIdx = id => TAJWEED.rules.findIndex(r => r.id === id);
 function tjRow(i) { const r = TAJWEED.rules[i]; return `<button class="tjrow" data-tjr="${i}"><span class="tjsw tj${i}bg"></span><span><b>${esc(r.fr)}</b> <span class="ar" dir="rtl" lang="ar">${r.ar}</span><small>${esc(r.short)}</small></span>${I('chev')}</button>`; }
 function tjExPlay(e) {
@@ -1163,7 +1163,7 @@ function tjExPlay(e) {
 function tjExHTML(e, i) { return `<button class="tjex" data-tje="${i}"><span class="ar" dir="rtl" lang="ar">${tjColor(e.t, e.sp)}</span><small>${I('speak')} sourate ${e.loc[0]}:${e.loc[1]}</small></button>`; }
 function tjHub() {
   const T = window.TAJWEED; if (!T) return;
-  openSheet(`<h2>Tajwid</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les règles pour réciter le Coran correctement (lecture de Ḥafs ‘an ‘Âṣim). Chaque règle a sa couleur : tu les retrouves dans les sourates et dans tout le Coran.</p>
+  openSheet(`<h2>Tajwid</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les règles pour réciter le Coran correctement (lecture de Ḥafs ‘an ‘Âṣim). Chaque règle a sa couleur, selon le code des moushafs de tajwid Dar al-Ma‘rifah : rouge pour les prolongations (plus c’est foncé, plus c’est long), vert pour les nasalisations, bleu ciel pour la qalqala, bleu marine pour les lettres lourdes, gris pour ce qui ne se prononce pas.</p>
     <div class="qsbar"><button class="btn" id="tj-quiz">${I('target')}Quiz des règles</button><button class="btn ghost" id="tj-madd">${I('ear')}Quiz des madd</button></div>
     <button class="today qcard" id="tj-read" style="margin:4px 0 14px"><span class="ic">${I('book')}</span><span><b>Lire tout le Coran en couleurs</b><small>Les 114 sourates avec le tajwid colorié et la récitation d’Al-Ḥuṣarî</small></span>${I('chev')}</button>
     <label class="tjtog"><input type="checkbox" id="tj-on" ${tjOn() ? 'checked' : ''}> Afficher les couleurs du tajwid dans les sourates</label>
