@@ -145,6 +145,7 @@ $('#v-learn').addEventListener('click', e => {
   else if (a && a.dataset.act === 'place') startPlacement();
   else if (a && a.dataset.act === 'today') startToday();
   else if (a && a.dataset.act === 'quran') quranHub();
+  else if (a && a.dataset.act === 'tajwid') tjHub();
   else if (a && a.dataset.act === 'fam') { const p = P(); p.fam = p.fam || {}; if (!p.fam[today()]) { p.fam[today()] = 1; addXP(10); save(); toast(`${I('check')} +10 XP, bravo !`); confetti(); } render(); }
   else if (a && a.dataset.act === 'unlock') { P().lvlMax = Math.max(P().lvlMax || 1, P().lvlView); save(); render(); }
   const lb = e.target.closest('[data-lv]'); if (lb) { P().lvlView = +lb.dataset.lv; save(); renderLearn(); }
@@ -222,7 +223,7 @@ function wordOfDay() {
 
 /* ---------- Écran Parler (situations) ---------- */
 function renderTalk() {
-  if (ST.lang === 'qur' && window.QURAN) { $('#v-talk').innerHTML = `<h2 style="font-size:26px">Réciter</h2><p class="mut" style="margin:4px 0 18px">Les sourates courtes, mot à mot : lis, écoute, puis fais le quiz de chaque sourate.</p><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>`; $('#v-talk').onclick = e => { const b = e.target.closest('[data-qs]'); if (b) suraSheet(+b.dataset.qs); }; return; }
+  if (ST.lang === 'qur' && window.QURAN) { $('#v-talk').innerHTML = `<h2 style="font-size:26px">Réciter</h2><p class="mut" style="margin:4px 0 14px">Les sourates courtes, mot à mot : lis, écoute, puis fais le quiz de chaque sourate.</p><div class="qsbar" style="position:static"><button class="btn" data-tjhub>${I('star')}Tajwid</button><button class="btn ghost" data-mush>${I('book')}Tout le Coran</button></div><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>`; $('#v-talk').onclick = e => { if (e.target.closest('[data-tjhub]')) { tjHub(); return; } if (e.target.closest('[data-mush]')) { mushafIndex(); return; } const b = e.target.closest('[data-qs]'); if (b) suraSheet(+b.dataset.qs); }; return; }
   const dl = L().dialogues;
   $('#v-talk').innerHTML = `<h2 style="font-size:26px">Parler</h2><p class="mut" style="margin:4px 0 18px">Des petites scènes de la vie : à toi de choisir la bonne réplique, puis de la dire à voix haute.</p>
   ${(() => { const sd = P().sitDone || {}; const ss = sitList(); return ss.length ? `<div class="lhead">Situations réelles</div><div class="sitg">${ss.map(s => `<button class="sitc" data-sit="${s.id}"><span class="ic">${I(s.ic)}</span><b>${esc(s.title)}</b><small>${esc(s.sub)}</small>${sd[s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}</div><h3 class="sec-t" style="margin-top:22px">Dialogues</h3>` : ''; })()}
@@ -352,7 +353,7 @@ function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'
 let REC_STOP = null;
 function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
-  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
+  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
 };
@@ -561,6 +562,7 @@ function finish() {
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
   else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
+  else if (SES.kind === 'tj') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Bon entraînement !'; sub = `${SES.ok} bonnes réponses sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'sura') { bonus = 5; if (acc >= 80) qBump('dialog'); title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'today') { bonus = 15; P().todayDone = today(); title = 'Séance du jour terminée !'; sub = 'À demain pour la suivante.'; }
   else if (SES.kind === 'sons') { bonus = 5; title = acc >= 80 ? 'Belle oreille !' : 'Ça viendra !'; sub = `${SES.ok} sons reconnus sur ${SES.steps.length}`; }
@@ -569,7 +571,7 @@ function finish() {
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram', tj: 'gram' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -800,7 +802,7 @@ function dicoSearch(q) {
 
 function toolsHTML() {
   const Lg = L(), ns = (Lg.stories || []).length, sd = (Lg.stories || []).filter(s => P().dlg['story:' + s.id]).length;
-  if (ST.lang === 'qur') { const tq = [['sur', 'book', 'Sourates', '12 sourates courtes mot à mot'], ['roots', 'scale', 'Racines', 'Les familles de mots'], ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'], ['sons', 'ear', 'Sons difficiles', 'ع ء, ح ه, ق ك…'], ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'], ['rec', 'mic', 'Ta voix', 'Enregistre une récitation']]; return `<div class="tools">${tq.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`; }
+  if (ST.lang === 'qur') { const tq = [['tj', 'star', 'Tajwid', 'Règles, couleurs, prolongations'], ['mus', 'book', 'Tout le Coran', '114 sourates en couleurs'], ['sur', 'book', 'Sourates', '12 sourates courtes mot à mot'], ['roots', 'scale', 'Racines', 'Les familles de mots'], ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'], ['sons', 'ear', 'Sons difficiles', 'ع ء, ح ه, ق ك…'], ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'], ['rec', 'mic', 'Ta voix', 'Enregistre une récitation']]; return `<div class="tools">${tq.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`; }
   const t = [
     ['gram', 'gram', 'Grammaire', 'Conjugaison, féminin, pluriel, phrases'],
     ['story', 'book', 'Histoires', `${sd}/${ns} lues`],
@@ -814,7 +816,7 @@ function toolsHTML() {
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, sur: quranHub, roots: rootsSheet })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, sur: quranHub, roots: rootsSheet, tj: tjHub, mus: mushafIndex })[k](); }
 
 
 /* ======================================================================
@@ -1016,7 +1018,7 @@ function qStats() {
 function quranCard() {
   if (ST.lang !== 'qur' || !window.QURAN) return '';
   const s = qStats();
-  return `<button class="today qcard" data-act="quran"><span class="ic">${I('book')}</span><span><b>${s.pct} % des mots du Coran</b><small>${s.n ? `Tu reconnais ${s.n} des 220 mots les plus fréquents. Touche pour les sourates.` : 'Apprends les mots les plus fréquents, puis lis les sourates courtes mot à mot.'}</small></span>${I('chev')}</button>`;
+  return (window.TAJWEED ? `<button class="today tjcard" data-act="tajwid"><span class="ic">${I('star')}</span><span><b>Tajwid</b><small>Les règles de récitation, leurs couleurs et les durées des prolongations</small></span>${I('chev')}</button>` : '') + `<button class="today qcard" data-act="quran"><span class="ic">${I('book')}</span><span><b>${s.pct} % des mots du Coran</b><small>${s.n ? `Tu reconnais ${s.n} des 220 mots les plus fréquents. Touche pour les sourates.` : 'Apprends les mots les plus fréquents, puis lis les sourates courtes mot à mot.'}</small></span>${I('chev')}</button>`;
 }
 function quranHub() {
   const Q = window.QURAN, s = qStats();
@@ -1055,6 +1057,7 @@ function suraSheet(k) {
       $('#qs-all', r).onclick = () => { if (!window.QAUDIO) { qSay(x.v.map(v => v.w.join(' ')).join('، ')); return; } qStop(); const tk = QSEQ; const go = i => { if (tk !== QSEQ || i >= x.v.length || $('#sheet').hidden) { if (i >= x.v.length) $$('.qv.play', r).forEach(el => el.classList.remove('play')); return; } $$('.qv', r).forEach((el, k) => el.classList.toggle('play', k === i)); qPlay(qVerseFile(x.n, i + 1), () => go(i + 1)); }; go(0); };
       $('#qs-quiz', r).onclick = () => { qStop(); closeSheet(); startSuraQuiz(k); };
       $('#qs-stop', r).onclick = () => qStop();
+      if (window.TAJWEED && tjOn()) loadSura(x.n).then(m => { if (!r.isConnected) return; x.v.forEach((v, i) => { const ws = tjWords(m.v[i], m.t[i]); if (ws.length !== v.w.length) return; v.w.forEach((_, j) => { const el = $(`[data-qw="${i}:${j}"] [lang=ar]`, r); if (el) el.innerHTML = ws[j]; }); }); }).catch(() => { });
     });
 }
 function startSuraQuiz(k) {
@@ -1073,6 +1076,127 @@ function rootsSheet() {
   openSheet(`<h2>Les racines</h2><p class="mut" style="margin-top:-4px;font-size:14px">En arabe, la plupart des mots sont construits sur une racine de trois consonnes qui porte une idée. Par exemple ع ل م (savoir) donne ‘alima (il a su), ‘ilm (la science), ‘alîm (Omniscient). Reconnaître la racine aide à deviner le sens d’un mot nouveau.</p>
     ${QURAN.roots.map(r => `<div class="qroot"><div class="qrh"><span lang="ar" dir="rtl">${r.r}</span><small>${r.n} fois dans le Coran</small></div>${r.w.map(s => { const [ar, tr, fr] = s.split('|'); return `<div class="qrw"><button class="mini" data-qsay="${esc(ar)}">${I('speak')}</button><span lang="ar" dir="rtl">${ar}</span><span><b>${esc(tr)}</b> · ${esc(fr)}</span></div>`; }).join('')}</div>`).join('')}`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-qsay]'); if (b) qSay(b.dataset.qsay); }));
+}
+
+
+/* ======================= Tajwid ======================= */
+const TJC = /[\u064B-\u065F\u0670\u06D6-\u06ED]/;
+const TJJ = /[\u0626-\u064A\u0671\u06A9\u06AF\u06CC\u0640]/; // lettres qui peuvent se lier
+const ZWJ = '\u200D';
+function tjColor(text, anns, only) {
+  const t = String(text); if (!anns || !anns.length || !tjOn()) return esc(t);
+  const sp = [];
+  for (const [r, s0, e0] of anns) {
+    if (only != null && r !== only) continue;
+    let s = s0, e = e0;
+    while (s > 0 && TJC.test(t[s])) s--;
+    while (e < t.length && TJC.test(t[e])) e++;
+    if (sp.length && s < sp[sp.length - 1][2]) continue;
+    sp.push([r, s, e]);
+  }
+  let out = '', p = 0;
+  const joinL = i => i > 0 && t[i - 1] !== ' ' && t[i] !== ' ' && i < t.length;
+  for (const [r, s, e] of sp) {
+    out += esc(t.slice(p, s));
+    const a = '', b = '';
+    if (a) out += ZWJ;
+    out += `<span class="tj tj${r}">${a}${esc(t.slice(s, e))}${b}</span>`;
+    if (b) out += ZWJ;
+    p = e;
+  }
+  return out + esc(t.slice(p));
+}
+function tjWords(text, anns) {
+  const t = String(text), words = t.split(' '), out = []; let p = 0;
+  for (const w of words) { const s = p, e = p + w.length; out.push(tjColor(w, (anns || []).filter(a => a[1] < e && a[2] > s).map(([r, a1, a2]) => [r, Math.max(0, a1 - s), Math.min(w.length, a2 - s)]))); p = e + 1; }
+  return out;
+}
+const tjOn = () => SET('qur').tj !== false;
+const MUSH = {};
+function loadSura(n) { if (MUSH[n]) return Promise.resolve(MUSH[n]); return fetch(`mushaf/s${QPAD(n)}.json`).then(r => r.json()).then(j => MUSH[n] = j); }
+const TJGROUPS = [['Les prolongations (madd)', ['madd_2', 'madd_246', 'madd_munfasil', 'madd_muttasil', 'madd_6']], ['Le n et le m nasalisés', ['ghunnah', 'ikhfa', 'ikhfa_shafawi', 'idghaam_ghunnah', 'idghaam_shafawi', 'iqlab']], ['Le rebond', ['qalqalah']], ['Ce qui ne se prononce pas', ['hamzat_wasl', 'lam_shamsiyyah', 'silent', 'idghaam_no_ghunnah', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn']]];
+const tjIdx = id => TAJWEED.rules.findIndex(r => r.id === id);
+function tjRow(i) { const r = TAJWEED.rules[i]; return `<button class="tjrow" data-tjr="${i}"><span class="tjsw tj${i}bg"></span><span><b>${esc(r.fr)}</b> <span class="ar" dir="rtl" lang="ar">${r.ar}</span><small>${esc(r.short)}</small></span>${I('chev')}</button>`; }
+function tjExPlay(e) {
+  const [s, a, w0, w1] = e.loc; const fs = []; for (let w = w0; w <= w1; w++) fs.push(qWordFile(s, a, w));
+  qStop(); const tk = QSEQ; const go = k => { if (tk !== QSEQ || k >= fs.length) return; qPlay(fs[k], () => go(k + 1)); }; go(0);
+}
+function tjExHTML(e, i) { return `<button class="tjex" data-tje="${i}"><span class="ar" dir="rtl" lang="ar">${tjColor(e.t, e.sp)}</span><small>${I('speak')} sourate ${e.loc[0]}:${e.loc[1]}</small></button>`; }
+function tjHub() {
+  const T = window.TAJWEED; if (!T) return;
+  openSheet(`<h2>Tajwid</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les règles pour réciter le Coran correctement (lecture de Ḥafs ‘an ‘Âṣim). Chaque règle a sa couleur : tu les retrouves dans les sourates et dans tout le Coran.</p>
+    <div class="qsbar"><button class="btn" id="tj-quiz">${I('target')}Quiz des règles</button><button class="btn ghost" id="tj-madd">${I('ear')}Quiz des madd</button></div>
+    <button class="today qcard" id="tj-read" style="margin:4px 0 14px"><span class="ic">${I('book')}</span><span><b>Lire tout le Coran en couleurs</b><small>Les 114 sourates avec le tajwid colorié et la récitation d’Al-Ḥuṣarî</small></span>${I('chev')}</button>
+    <label class="tjtog"><input type="checkbox" id="tj-on" ${tjOn() ? 'checked' : ''}> Afficher les couleurs du tajwid dans les sourates</label>
+    ${TJGROUPS.map(([g, ids]) => `<h3 class="sec-t" style="margin-top:16px">${esc(g)}</h3><div class="tjlist">${ids.map(id => tjRow(tjIdx(id))).join('')}</div>`).join('')}
+    <h3 class="sec-t" style="margin-top:16px">Les bases</h3><div class="tjlist">${T.bases.map((b, i) => `<button class="tjrow" data-tjb="${i}"><span class="tjsw" style="background:var(--pt)"></span><span><b>${esc(b.t)}</b></span>${I('chev')}</button>`).join('')}</div>
+    <p class="credit" style="margin-top:14px">Annotations du tajwid : projet quran-tajweed (CC BY 4.0). Explications rédigées pour t’aider : pour une récitation parfaite, rien ne remplace un professeur qui t’écoute.</p>`,
+    r => {
+      r.addEventListener('click', e => { const a = e.target.closest('[data-tjr]'), b = e.target.closest('[data-tjb]'); if (a) tjRule(+a.dataset.tjr); else if (b) tjBase(+b.dataset.tjb); });
+      $('#tj-quiz', r).onclick = () => { closeSheet(); tjQuiz(null); };
+      $('#tj-madd', r).onclick = () => { closeSheet(); tjQuiz('madd'); };
+      $('#tj-read', r).onclick = () => mushafIndex();
+      $('#tj-on', r).onchange = e => { P('qur').set.tj = e.target.checked; save(); };
+    });
+}
+function tjRule(i) {
+  const r = TAJWEED.rules[i];
+  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les règles</button><h2 style="margin-top:10px"><span class="tjsw tj${i}bg" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>${esc(r.fr)}</h2><p class="ar" dir="rtl" lang="ar" style="font-size:22px;margin:-4px 0 6px">${r.ar}</p><p class="tjdur">${esc(r.short)}</p>
+    <div class="tjbody">${r.html}</div>
+    ${r.ex.length ? `<h3 class="sec-t">Exemples dans le Coran</h3><p class="mut" style="font-size:13px;margin:-4px 0 8px">Touche un exemple pour l’entendre récité.</p><div class="tjexs">${r.ex.map(tjExHTML).join('')}</div>` : ''}
+    ${r.ex.length >= 2 ? `<button class="btn wide" id="tj-rq" style="margin-top:14px">${I('target')}S’entraîner sur toutes les règles</button>` : ''}`,
+    rt => {
+      $('#tj-back', rt).onclick = () => tjHub();
+      rt.addEventListener('click', e => { const b = e.target.closest('[data-tje]'); if (b) tjExPlay(r.ex[+b.dataset.tje]); });
+      if ($('#tj-rq', rt)) $('#tj-rq', rt).onclick = () => { closeSheet(); tjQuiz(null); };
+    });
+}
+function tjBase(i) { const b = TAJWEED.bases[i]; openSheet(`<button class="mini" id="tj-back">${I('chev')}Tajwid</button><h2 style="margin-top:10px">${esc(b.t)}</h2><div class="tjbody">${b.h}</div>`, r => { $('#tj-back', r).onclick = () => tjHub(); }); }
+const MADD_D = { madd_2: '2 temps', madd_246: '2, 4 ou 6 temps', madd_munfasil: '4 ou 5 temps', madd_muttasil: '4 ou 5 temps', madd_6: '6 temps', ghunnah: '2 temps' };
+function tjQuiz(mode) {
+  const R0 = TAJWEED.rules, steps = [];
+  const usable = R0.map((r, i) => i).filter(i => R0[i].ex.length && (mode !== 'madd' || MADD_D[R0[i].id]));
+  for (let k = 0; k < 12; k++) {
+    const i = usable[k % usable.length], r = R0[i], e = pick(r.ex), tgt = e.k;
+    const word = `<span class="ar qbw" dir="rtl" lang="ar">${tjColor(e.t, [[tgt[0], tgt[1], tgt[2]]])}</span>`;
+    if (mode === 'madd') {
+      const ds = [...new Set(Object.values(MADD_D))], o = ds.map(txt => ({ txt })), ans = o.find(x => x.txt === MADD_D[r.id]);
+      steps.push({ type: 'gq', head: 'Combien de temps faut-il tenir la partie colorée ?', q: `<div class="qbig" style="flex-direction:column">${word}<small class="mut">${esc(r.fr)}</small></div>`, ans, opts: shuf(o), why: `<p>${esc(r.fr)} : ${esc(r.short)}.</p>`, tjex: e });
+    } else {
+      const others = shuf(usable.filter(j => j !== i && R0[j].c !== r.c)).slice(0, 3), o = shuf([i, ...others]).map(j => ({ txt: R0[j].fr, j }));
+      steps.push({ type: 'gq', head: 'Quelle règle s’applique sur la partie colorée ?', q: `<div class="qbig" style="flex-direction:column">${word}</div>`, ans: o.find(x => x.j === i), opts: o, why: `<p><b>${esc(r.fr)}</b> : ${esc(r.short)}.</p>`, tjex: e });
+    }
+  }
+  startSes('tj', shuf(steps), { title: mode === 'madd' ? 'Quiz des madd' : 'Quiz du tajwid', strong: false, noRetry: true });
+}
+function mushafIndex() {
+  const S = TAJWEED.suras;
+  openSheet(`<button class="mini" id="tj-back">${I('chev')}Tajwid</button><h2 style="margin-top:10px">Le Coran en couleurs</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une sourate. La récitation des sourates longues demande une connexion internet.</p>
+    <input class="mfind" id="mf-q" placeholder="Chercher une sourate (nom ou numéro)">
+    <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-ms="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets</small></span><span class="ar" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
+    r => {
+      $('#tj-back', r).onclick = () => tjHub();
+      $('#mf-q', r).oninput = e => { const q = norm(e.target.value); $$('[data-ms]', r).forEach(b => b.hidden = q && !norm(b.dataset.k).includes(q)); };
+      r.addEventListener('click', e => { const b = e.target.closest('[data-ms]'); if (b) mushafRead(+b.dataset.ms); });
+    });
+}
+function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVerseFile(s, a) : `https://everyayah.com/data/Husary_64kbps/${QPAD(s)}${QPAD(a)}.mp3`; }
+function mushafRead(n) {
+  const [ar, tr, fr] = TAJWEED.suras[n - 1];
+  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
+    <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button></div>
+    <div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
+    r => {
+      $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
+      $('#mr-stop', r).onclick = () => qStop();
+      $('#mr-leg', r).onclick = () => { const L = $('#mr-legend', r); L.hidden = !L.hidden; if (!L.innerHTML) L.innerHTML = `<div class="tjleg">${TAJWEED.rules.filter(x => x.ex.length).map(x => `<span><i class="tjsw tj${tjIdx(x.id)}bg"></i>${esc(x.fr)}</span>`).join('')}</div>`; };
+      loadSura(n).then(m => {
+        const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` : '';
+        $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
+        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv; qStop(); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
+        $('#mr-all', r).onclick = () => { qStop(); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) return; const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; go(0); };
+      }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
+    });
 }
 
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */
@@ -1162,6 +1286,7 @@ function rGQ(s) {
   }
   const ci = s.opts.indexOf(s.ans);
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
+  if (s.tjex) setTimeout(() => { if (SES && SES.steps[SES.i] === s) tjExPlay(s.tjex); }, 250);
   if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) { s.qfile ? qPlay(s.qfile) : qSay(s.qsay); } }, 250);
   sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
