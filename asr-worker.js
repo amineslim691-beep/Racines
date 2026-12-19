@@ -1,5 +1,41 @@
-/* Reconnaissance vocale dans un fil séparé : l'interface et le micro ne sont jamais bloqués. */
+/* Reconnaissance vocale dans un fil séparé : l'interface et le micro ne sont jamais bloqués.
+   Décodage guidé : on connaît le verset attendu, on aide donc légèrement le modèle à reconnaître
+   les mots attendus quand l'audio les rend plausibles (sans les imposer). */
 let T = null, ASR = {}, base = '';
+function rnorm(w) {
+  return String(w).replace(/ىٰ/g, 'ى').replace(/وٰ/g, 'ا').replace(/\u0670/g, 'ا')
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u0640ۥۦ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ءا/g, 'ا')
+    .replace(/[ىی]/g, 'ي').replace(/ة/g, 'ه').replace(/[ؤئ]/g, 'ء').replace(/[^\u0621-\u064A\uFFFD ]/g, '');
+}
+function makeBias(tok, ref, beta, K) {
+  const R = ref.map(rnorm).filter(Boolean);
+  class RefBias extends T.LogitsProcessor {
+    constructor() { super(); this.init = null; }
+    _call(input_ids, logits) {
+      for (let b = 0; b < input_ids.length; b++) {
+        const all = input_ids[b].map(Number);
+        if (this.init == null) this.init = all.length;
+        const ids = all.slice(this.init), data = logits[b].data;
+        // meilleurs candidats
+        const top = []; for (let v = 0; v < data.length; v++) { const x = data[v]; if (top.length < K) { top.push(v); if (top.length === K) top.sort((a, c) => data[c] - data[a]); } else if (x > data[top[K - 1]]) { let k = K - 1; while (k > 0 && data[top[k - 1]] < x) { top[k] = top[k - 1]; k--; } top[k] = v; } }
+        // position attendue d'après les mots déjà décodés
+        for (const c of top) {
+          if (c >= 50257) continue;
+          const txt = rnorm(tok.decode(ids.concat([c]), { skip_special_tokens: true })).replace(/\uFFFD+$/, '');
+          const ws = txt.trim().split(/\s+/).filter(Boolean); if (!ws.length) continue;
+          const done = txt.endsWith(' ') ? ws : ws.slice(0, -1), part = txt.endsWith(' ') ? '' : ws[ws.length - 1];
+          let p = 0; for (const w of done) { if (R[p] === w) p++; else if (R[p + 1] === w) p += 2; else if (R[p] && (R[p] + (R[p + 1] || '')).startsWith(w) && w.length > R[p].length) p += 2; else p++; }
+          let ok = false;
+          if (part) { for (let k = p; k < Math.min(R.length, p + 3); k++) if (R[k].startsWith(part)) { ok = true; break; } }
+          else ok = done.length && R.slice(Math.max(0, p - 1), p + 1).length > 0 && (R[p - 1] === done[done.length - 1] || R[p - 2] === done[done.length - 1]);
+          if (ok) data[c] += beta;
+        }
+      }
+      return logits;
+    }
+  }
+  return new RefBias();
+}
 self.onmessage = async e => {
   const d = e.data;
   try {
@@ -15,9 +51,18 @@ self.onmessage = async e => {
       });
       self.postMessage({ type: 'ready', model: d.model });
     } else if (d.type === 'run') {
-      const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (d.language) o.language = d.language;
-      const r = await ASR[d.model](d.pcm, o);
-      self.postMessage({ type: 'result', id: d.id, text: String(r.text || '').trim() });
+      const P = ASR[d.model];
+      if (d.ref && d.ref.length && d.beta > 0) {
+        const { input_features } = await P.processor(d.pcm);
+        const lp = new T.LogitsProcessorList(); lp.push(makeBias(P.tokenizer, d.ref, d.beta, 12));
+        const out = await P.model.generate({ inputs: input_features, language: d.language || 'arabic', task: 'transcribe', logits_processor: lp, max_new_tokens: 200 });
+        const text = P.tokenizer.batch_decode(out, { skip_special_tokens: true })[0];
+        self.postMessage({ type: 'result', id: d.id, text: String(text || '').trim() });
+      } else {
+        const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (d.language) o.language = d.language;
+        const r = await P(d.pcm, o);
+        self.postMessage({ type: 'result', id: d.id, text: String(r.text || '').trim() });
+      }
     }
   } catch (err) { self.postMessage({ type: 'error', id: d.id, model: d.model, msg: String(err && err.message || err) }); }
 };

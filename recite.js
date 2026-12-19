@@ -65,7 +65,7 @@
   }
   /* Capture micro en continu, échantillonnée à 16 kHz, avec détection des silences */
   async function liveMic(onLevel) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
     const AC = W.AudioContext || W.webkitAudioContext, ctx = new AC(); try { await ctx.resume(); } catch (e) { }
     const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), ratio = ctx.sampleRate / 16000;
     let buf = new Float32Array(16000 * 60), len = 0;
@@ -125,10 +125,10 @@
     const s = oc.createBufferSource(); s.buffer = ab; s.connect(oc.destination); s.start(); const r = await oc.startRendering();
     return r.getChannelData(0);
   }
-  async function transcribe(pcm, model = 'tiny', language = 'arabic') {
+  async function transcribe(pcm, model = 'tiny', language = 'arabic', ref = null, beta = 0) {
     await getASR(null, model);
     const id = ++wid, copy = new Float32Array(pcm);
-    return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy }, [copy.buffer]); });
+    return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy, ref, beta }, [copy.buffer]); });
   }
   W.RECITE = { rnorm, align, alignPrefix, liveMic, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!READY[m] };
 })();

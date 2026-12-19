@@ -1373,13 +1373,15 @@ function reciteIndex() {
       $('#rc-quiz', r).onclick = () => { QUIZPICK = true; toast('Choisis la sourate du quiz'); $('#rc-q', r).focus(); };
     });
 }
+const RC_BETA = 6;
 function reciteMode(n, i0) {
   if (!window.RECITE) return;
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
   let M0 = null, V = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
-  let cur = i0 || 0, ptr = 0, anchor = 0, lastLen = 0, refStart = 0, done = false, peeks = 0, level = 0, blockedAt = -1, lastPassMs = 0;
+  let cur = i0 || 0, ptr = 0, anchor = 0, lastLen = 0, refStart = 0, done = false, peeks = 0, level = 0, blockedAt = -1, lastPassMs = 0, vStart = 0, checking = false;
+  const BETA = RC_BETA;
   const S = []; // statuts par verset : tableau de 'pend' | 'ok' | 'wrong' | 'missing' | 'peek'
   const H = []; // mots entendus à la place
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
@@ -1418,6 +1420,7 @@ function reciteMode(n, i0) {
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
     if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
     if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~60 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (checking) { el.innerHTML = `<p class="mut">${I('scale')} Vérification du verset…</p>`; return; }
     if (blockedAt >= 0) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[cur][blockedAt])}</span> » : reprends à partir de ce mot.</p>`; return; }
     el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i style="transform:scaleY(${Math.min(1, level * 12).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 9).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 15).toFixed(2)})"></i></span> J’écoute… verset ${cur + 1}${busy ? ' · analyse' : ''}</div>`
       : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Les mots s’affichent au fur et à mesure.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
@@ -1427,7 +1430,7 @@ function reciteMode(n, i0) {
     qStop();
     try { mic = await RECITE.liveMic(l => { level = l; if (!busy) { const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); } }); }
     catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari › Micro'); return; }
-    running = true; anchor = 0; lastLen = 0; refStart = ptr; blockedAt = -1; paint(); loop();
+    running = true; anchor = 0; lastLen = 0; vStart = 0; refStart = ptr; blockedAt = -1; paint(); loop();
   }
   function stopRec() { running = false; const m = mic; mic = null; if (m) { finalPass(m).finally(() => { m.stop(); paint(); }); } else paint(); }
   async function loop() {
@@ -1445,7 +1448,7 @@ function reciteMode(n, i0) {
     let a = anchor; if (L - a > 16000 * 28) { const pz = m.lastPause(L - 16000 * 20, L - 16000 * 4); a = anchor = pz > 0 ? pz : L - 16000 * 20; refStart = Math.max(0, ptr - 2); }
     const t0 = performance.now();
     let text = '';
-    try { text = await RECITE.transcribe(m.slice(a, L)); } catch (e) { busy = false; return; }
+    try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', wordsOf(cur).slice(refStart), BETA); } catch (e) { busy = false; return; }
     lastPassMs = performance.now() - t0;
     busy = false; if (!SES || SES.kind !== 'rc' || cur >= V.length) return;
     const ws = wordsOf(cur), sub = ws.slice(refStart), res = RECITE.alignPrefix(sub, text.split(/\s+/).filter(Boolean));
@@ -1454,26 +1457,41 @@ function reciteMode(n, i0) {
       const K = refStart + k, old = S[cur][K] || 'pend';
       if (old === 'peek' && res.st[k] === 'pend') continue;
       let nw = res.st[k]; if (old === 'peek' && nw === 'ok') nw = 'peek';
+      if (old === 'ok' && nw !== 'ok') continue; // un mot reconnu juste le reste
+      if (!final && (nw === 'wrong' || nw === 'missing')) nw = 'pend';
       if (final && nw === 'pend') continue;
       if (nw !== old) { S[cur][K] = nw; H[cur][K] = res.heard[k]; changed = true; }
     }
     const np = refStart + res.p;
     if (np !== ptr) { ptr = np; changed = true; }
-    if (strict) { const bad = S[cur].findIndex((s, k) => k < ptr && (s === 'wrong' || s === 'missing')); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
+    if (strict && final) { const bad = S[cur].findIndex((s, k) => k < ptr && (s === 'wrong' || s === 'missing')); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
     blockedAt = -1;
     if (changed) paintVerse(cur);
-    if (ptr >= ws.length) verseDone(m);
+    if (ptr >= ws.length) { busy = true; try { await verseDone(m); } finally { busy = false; } }
     paintStatus();
   }
   async function finalPass(m) { if (cur < V.length && m.length - anchor > 16000 * 0.5) { await pass(m, true); } }
-  function verseDone(m) {
+  /* Vérification du verset entier : relu d'un bloc ; un mot n'est compté faux que si cette relecture le confirme */
+  async function checkVerse(m, i, a, b) {
+    const ws = wordsOf(i); if (S[i].every(s => s === 'ok' || s === 'peek')) return;
+    checking = true; paintStatus();
+    try {
+      const pcm = m.slice(Math.max(0, a - 3200), b), r1 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA)).split(/\s+/).filter(Boolean));
+      const r2 = null;
+      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek') return; if (r1.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { const r = r2 || r1; S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
+    } catch (e) { }
+    checking = false;
+  }
+  async function verseDone(m) {
+    const L0 = m.length; await checkVerse(m, cur, vStart, L0);
+    if (strict) { const bad = S[cur].findIndex(s => s === 'wrong' || s === 'missing'); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
     const bad = S[cur].filter(s => s === 'wrong' || s === 'missing').length, key = n + ':' + (cur + 1);
     pq.mist = pq.mist || {};
     if (bad) { pq.mist[key] = { n: ((pq.mist[key] || {}).n || 0) + 1, d: today() }; SES.ko++; sfx('ko'); }
     else { SES.ok++; addXP(1); sfx('ok'); if (pq.mist[key]) pq.mist[key].fixed = today(); }
     save();
     const L = m.length, pz = m.lastPause(anchor, L, 300);
-    anchor = pz > anchor ? pz : L; lastLen = anchor; refStart = 0; ptr = 0;
+    anchor = pz > anchor ? pz : L; lastLen = anchor; refStart = 0; ptr = 0; vStart = anchor;
     const prev = cur; cur++; paintVerse(prev);
     if (cur < V.length) { paintVerse(cur); scrollCur(); } else { done = true; }
   }
