@@ -108,6 +108,7 @@ const IS_APP = () => matchMedia('(display-mode: standalone)').matches || matchMe
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if ($('#v-learn.on, #v-me.on')) render(); });
 window.addEventListener('appinstalled', () => { INSTALL_EVT = null; toast('Racines est installée : ouvre-la depuis son icône'); render(); });
 function installHTML(force) {
+  return ''; // retiré à la demande (app installée)
   if (!IS_ANDROID || IS_APP() || (!force && ST.hideInstall)) return '';
   const how = IS_SAMSUNG ? 'Dans Samsung Internet : touche l’icône <b>⬇ Installer</b> dans la barre d’adresse, ou le menu <b>☰</b> → <b>Ajouter la page à</b> → <b>Écran d’accueil</b>.' : 'Dans Chrome : menu <b>⋮</b> → <b>Installer l’application</b> (si Chrome propose « Ajouter à l’écran d’accueil », choisis ensuite <b>Installer</b> et non « Créer un raccourci »).';
   return `<div class="card instcard"><b>${I('save')} Installer Racines comme une vraie application</b><p style="font-size:14px;margin:6px 0">Tu l’utilises dans le navigateur. Une fois installée, elle s’ouvre en plein écran, sans barre d’adresse, et marche hors connexion.</p>
