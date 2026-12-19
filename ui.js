@@ -100,6 +100,25 @@ function langPicker() {
 
 /* ---------- Écran Apprendre ---------- */
 const ZIG = [0, 52, 78, 52, 0, -52, -78, -52];
+/* ---------- Installation sur Android (Samsung, Chrome) ---------- */
+let INSTALL_EVT = null;
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const IS_SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);
+const IS_APP = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if ($('#v-learn.on, #v-me.on')) render(); });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; toast('Racines est installée : ouvre-la depuis son icône'); render(); });
+function installHTML(force) {
+  if (!IS_ANDROID || IS_APP() || (!force && ST.hideInstall)) return '';
+  const how = IS_SAMSUNG ? 'Dans Samsung Internet : touche l’icône <b>⬇ Installer</b> dans la barre d’adresse, ou le menu <b>☰</b> → <b>Ajouter la page à</b> → <b>Écran d’accueil</b>.' : 'Dans Chrome : menu <b>⋮</b> → <b>Installer l’application</b> (si Chrome propose « Ajouter à l’écran d’accueil », choisis ensuite <b>Installer</b> et non « Créer un raccourci »).';
+  return `<div class="card instcard"><b>${I('save')} Installer Racines comme une vraie application</b><p style="font-size:14px;margin:6px 0">Tu l’utilises dans le navigateur. Une fois installée, elle s’ouvre en plein écran, sans barre d’adresse, et marche hors connexion.</p>
+    ${INSTALL_EVT ? `<button class="btn wide" id="inst-go">${I('check')}Installer maintenant</button>` : `<p class="mut" style="font-size:13.5px;margin:0">${how}</p>`}
+    <p class="mut" style="font-size:12.5px;margin:8px 0 0">Si tu as déjà une icône Racines qui ouvre le navigateur, supprime-la d’abord : c’est un simple raccourci. Ta progression est gardée tant que tu restes sur ${IS_SAMSUNG ? 'Samsung Internet' : 'le même navigateur'}.</p>
+    ${force ? '' : `<button class="mini" id="inst-x" style="margin-top:8px">Plus tard</button>`}</div>`;
+}
+function installWire(root) {
+  const g = $('#inst-go', root); if (g) g.onclick = async () => { const ev = INSTALL_EVT; if (!ev) return; ev.prompt(); try { const r = await ev.userChoice; if (r.outcome === 'accepted') INSTALL_EVT = null; } catch (e) { } render(); };
+  const x = $('#inst-x', root); if (x) x.onclick = () => { ST.hideInstall = 1; save(); render(); };
+}
 function renderLearn() {
   const Lg = L(), nx = nextLesson(), due = dueItems().length;
   const heroTitle = nx ? (Object.keys(P().done).length ? 'On continue ?' : `${Lg.greet} !`) : 'Tout est fini, bravo !';
@@ -115,7 +134,7 @@ function renderLearn() {
     h += `<div class="lockcard"><span class="ic" style="display:inline-grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--pt);color:var(--pd)">${I('crown')}</span><h3>Niveau ${lv} · ${LVL[lv]}</h3>
       <p class="mut">Il s'ouvre quand tu as fini 70 % du niveau ${lv - 1} (${Math.round(levelPct(ST.lang, lv - 1) * 100)} % pour l'instant). Tu peux aussi passer le test de niveau.</p>
       <div class="row"><button class="btn" data-act="place">${I('target')}Passer le test de niveau</button><button class="btn ghost" data-act="unlock">Ouvrir quand même</button></div></div>`;
-    $('#v-learn').innerHTML = h; return;
+    $('#v-learn').innerHTML = installHTML() + h; installWire($('#v-learn')); return;
   }
   const units = D().units.filter(u => (u.lvl || 1) === lv);
   if (P().mine.length) units.push({ id: 'mine', title: 'Mes mots', sub: 'Ajoutés par toi', items: mineItems(ST.lang), mine: true });
@@ -132,7 +151,7 @@ function renderLearn() {
     h += `</div></div>`;
   });
   h += `<p class="mut" style="font-size:13px;text-align:center;margin-top:20px">Contenu préparé par Claude. Fais vérifier les tournures par un proche qui parle la langue, et ajoute tes propres mots dans « Moi ».</p>`;
-  $('#v-learn').innerHTML = h;
+  $('#v-learn').innerHTML = installHTML() + h; installWire($('#v-learn'));
 }
 $('#v-learn').addEventListener('click', e => {
   const tl = e.target.closest('[data-tool]'); if (tl) { openTool(tl.dataset.tool); return; }
@@ -276,7 +295,7 @@ function renderMe() {
   const s = SET(), Lg = L();
   const togs = ST.lang === 'kab' ? [['std', 'Orthographe standard (ɣ, ɛ, č…) au lieu de la simplifiée'], ['pron', 'Afficher l’aide « se dit »']]
     : ST.lang === 'souf' ? [['ar', 'Afficher l’écriture arabe']] : [['tr', 'Afficher la translittération'], ['harakat', 'Afficher les voyelles (harakat)']];
-  $('#v-me').innerHTML = `<h2 style="font-size:26px;margin-bottom:16px">Moi</h2>
+  $('#v-me').innerHTML = `<h2 style="font-size:26px;margin-bottom:16px">Moi</h2>${installHTML(true)}
   <div class="tiles" style="margin-bottom:14px">
     <div class="card"><div class="big" style="color:#f08a00">${streakNow()}</div><div class="mut">jours de suite · record ${ST.streak.best || 0}</div></div>
     <div class="card"><div class="big">${xpTotal()}</div><div class="mut">XP au total</div></div>
@@ -305,7 +324,7 @@ function renderMe() {
   </div>
   <div class="menu" style="margin-top:14px"><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button></div>
   <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste dans ce navigateur, sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
-  const v = $('#v-me');
+  const v = $('#v-me'); installWire(v);
   v.onclick = e => {
     const g = e.target.closest('[data-goal]'), m = e.target.closest('[data-m]');
     if (e.target.closest('#goal-add')) { goalSheet(); return; }
@@ -1202,9 +1221,15 @@ function loadSura(n) { if (MUSH[n]) return Promise.resolve(MUSH[n]); return fetc
 const TJGROUPS = [['Les prolongations (madd)', ['madd_2', 'madd_246', 'madd_munfasil', 'madd_muttasil', 'madd_6']], ['Le n et le m nasalisés', ['ghunnah', 'ikhfa', 'ikhfa_shafawi', 'idghaam_ghunnah', 'idghaam_shafawi', 'iqlab']], ['Le rebond', ['qalqalah']], ['Les lettres lourdes', ['tafkhim']], ['Ce qui ne se prononce pas', ['hamzat_wasl', 'lam_shamsiyyah', 'silent', 'idghaam_no_ghunnah', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn']]];
 const tjIdx = id => TAJWEED.rules.findIndex(r => r.id === id);
 function tjRow(i) { const r = TAJWEED.rules[i]; return `<button class="tjrow" data-tjr="${i}"><span class="tjsw tj${i}bg"></span><span><b>${esc(r.fr)}</b> <span class="ar" dir="rtl" lang="ar">${r.ar}</span><small>${esc(r.short)}</small></span>${I('chev')}</button>`; }
-function tjExPlay(e) {
-  const [s, a, w0, w1] = e.loc; const fs = []; for (let w = w0; w <= w1; w++) fs.push(qWordFile(s, a, w));
-  qStop(); const tk = QSEQ; const go = k => { if (tk !== QSEQ || k >= fs.length) return; qPlay(fs[k], () => go(k + 1)); }; go(0);
+/* Exemple de tajwid : on fait entendre le verset ENTIER récité d’une traite par al-Ḥuṣarî.
+   (Les mots isolés ne montrent pas les règles entre deux mots : iqlab, idgham, ikhfa…) */
+function tjExFile(e) { return `audio/qur/tj/${QPAD(e.loc[0])}${QPAD(e.loc[1])}.mp3`; }
+function tjExPlay(e, box) {
+  const [s, a, w0, w1] = e.loc; qStop();
+  if (box) { box.hidden = false; box.innerHTML = `<p class="mut" style="font-size:13px;margin:0 0 6px">${I('speak')} Verset entier récité par al-Ḥuṣarî (sourate ${s}, verset ${a}). L’exemple est encadré.</p><div class="ar tjvv" dir="rtl" lang="ar">…</div>`;
+    loadSura(s).then(m => { const ws = tjWords(m.v[a - 1], m.t[a - 1]); const el = $('.tjvv', box); if (el) el.innerHTML = ws.map((w, k) => k + 1 >= w0 && k + 1 <= w1 ? `<mark class="tjmk">${w}</mark>` : w).join(' '); }).catch(() => { }); }
+  qPlay(tjExFile(e), () => { if (box) $$('.tjvv', box).forEach(x => x.classList.remove('on')); });
+  if (box) setTimeout(() => $$('.tjvv', box).forEach(x => x.classList.add('on')), 50);
 }
 function tjExHTML(e, i) { return `<button class="tjex" data-tje="${i}"><span class="ar" dir="rtl" lang="ar">${tjColor(e.t, e.sp)}</span><small>${I('speak')} sourate ${e.loc[0]}:${e.loc[1]}</small></button>`; }
 function tjHub() {
@@ -1228,11 +1253,11 @@ function tjRule(i) {
   const r = TAJWEED.rules[i];
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les règles</button><h2 style="margin-top:10px"><span class="tjsw tj${i}bg" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>${esc(r.fr)}</h2><p class="ar" dir="rtl" lang="ar" style="font-size:22px;margin:-4px 0 6px">${r.ar}</p><p class="tjdur">${esc(r.short)}</p>
     <div class="tjbody">${r.html}</div>
-    ${r.ex.length ? `<h3 class="sec-t">Exemples dans le Coran</h3><p class="mut" style="font-size:13px;margin:-4px 0 8px">Touche un exemple pour l’entendre récité.</p><div class="tjexs">${r.ex.map(tjExHTML).join('')}</div>` : ''}
+    ${r.ex.length ? `<h3 class="sec-t">Exemples dans le Coran</h3><p class="mut" style="font-size:13px;margin:-4px 0 8px">Touche un exemple : tu entends le verset entier récité par al-Ḥuṣarî, pour que la règle s’applique comme dans une vraie récitation.</p><div class="tjexs">${r.ex.map(tjExHTML).join('')}</div><div class="tjvbox" id="tj-vbox" hidden></div>` : ''}
     ${r.ex.length >= 2 ? `<button class="btn wide" id="tj-rq" style="margin-top:14px">${I('target')}S’entraîner sur toutes les règles</button>` : ''}`,
     rt => {
       $('#tj-back', rt).onclick = () => tjHub();
-      rt.addEventListener('click', e => { const b = e.target.closest('[data-tje]'); if (b) tjExPlay(r.ex[+b.dataset.tje]); });
+      rt.addEventListener('click', e => { const b = e.target.closest('[data-tje]'); if (b) { $$('.tjex', rt).forEach(x => x.classList.toggle('on', x === b)); tjExPlay(r.ex[+b.dataset.tje], $('#tj-vbox', rt)); } });
       if ($('#tj-rq', rt)) $('#tj-rq', rt).onclick = () => { closeSheet(); tjQuiz(null); };
     });
 }
@@ -1882,6 +1907,6 @@ ORDER.forEach(prepLang);
 if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
-window.RACINES = { render, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
+window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 if (!ST.welcomed) welcome();
 }
