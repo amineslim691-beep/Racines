@@ -30,11 +30,11 @@ const pron = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\s\-
   }
   return o;
 });
-const noHarakat = s => String(s ?? '').replace(/[ً-ْٰـ]/g, '');
+const noHarakat = s => String(s ?? '').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
 
 /* ---------- Normalisation pour vérifier les réponses écrites ---------- */
 const norm = s => simp(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[ً-ْٰـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+  .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
   .replace(/[’'`´ʿʾ.,;:!?¿؟،«»…"()\-\s]/g, '');
 function lev(a, b) {
   if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;

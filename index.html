@@ -105,6 +105,23 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .loopf{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border-radius:14px;padding:10px;margin:4px 0 8px}.loopf label{display:grid;gap:3px;font-size:12.5px;font-weight:600}.loopf select{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font-size:15px}.loopf .btn{grid-column:1/-1}
 .tjvbox{background:var(--card);border-radius:16px;padding:12px 14px;margin-top:10px}.tjvv{font-size:26px;line-height:2.1;text-align:right}.tjmk{background:light-dark(#fff1b8,#4a3f12);color:inherit;border-radius:8px;padding:0 4px;box-shadow:0 0 0 2px var(--gold)}.tjex.on{box-shadow:0 0 0 2px var(--p)}
 .instcard{margin-bottom:14px;border:2px solid var(--p)}.instcard b .i{width:18px;height:18px;vertical-align:-3px}
+.qhero{background:linear-gradient(135deg,#1d4b3a,#2e6b54);color:#fff;border-radius:22px;padding:18px;position:relative;overflow:hidden}.qhero h2{font-size:26px;margin:0}.qhero p{margin:4px 0 0;opacity:.85;font-size:14px}.qhero .qbis{font-family:QHafs,"Noto Naskh Arabic",serif;font-size:30px;text-align:center;margin:4px 0 10px;color:#f5d98b}
+.qcont{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:rgba(255,255,255,.12);border-radius:16px;padding:12px;margin-top:12px;color:#fff;text-align:left;width:100%}.qcont .ar{font-size:24px;color:#f5d98b}
+.qtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.qtile{background:var(--card);border-radius:18px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:6px;box-shadow:0 3px 0 var(--line);position:relative}.qtile .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#1d4b3a;color:#f5d98b}.qtile b{font-size:15.5px}.qtile small{font-size:12.5px;color:var(--mut)}.qtile .bdg{position:absolute;top:10px;right:10px;background:var(--gold);color:#3a2a00;border-radius:10px;font-size:12px;font-weight:800;padding:2px 7px}
+.talkcard{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:14px;margin-bottom:14px;width:100%;text-align:left;box-shadow:0 3px 0 var(--line)}.talkcard .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--p);color:#fff}.talkcard small{display:block;color:var(--mut);font-size:13px}
+@font-face{font-family:QHafs;src:url(fonts/hafs.18.woff2) format("woff2");font-display:swap}
+.qf,html[data-lang=qur] .ar,#mr-txt,.mbas,.arop,.tjvv,.rcpage,.qsur [lang=ar]{font-family:QHafs,"Noto Naskh Arabic",serif!important}
+#intro{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(120% 90% at 50% 40%,#22407a 0%,#101a33 60%,#0a0f1f 100%);color:#fff;transition:opacity .35s ease,transform .35s ease;overflow:hidden}
+#intro.out{opacity:0;transform:scale(1.06)}
+.ir-glow{position:absolute;width:420px;height:420px;border-radius:50%;left:50%;top:44%;translate:-50% -50%;background:conic-gradient(from 0deg,#e8a33d,#1f5fae,#0d6b62,#1d4b3a,#e8a33d);filter:blur(60px);opacity:.35;animation:irspin 1.2s linear}
+.ir-row{display:flex;gap:14px;position:relative}
+.ir-it{display:grid;justify-items:center;gap:8px;opacity:0;transform:translateY(26px) scale(.4) rotate(-14deg);animation:irpop .5s cubic-bezier(.2,1.5,.4,1) forwards;animation-delay:calc(var(--i)*90ms)}
+.ir-em{width:62px;height:62px;border-radius:18px;overflow:hidden;display:block;box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.15)}.ir-em svg{width:100%;height:100%;display:block}
+.ir-w{font-size:14px;font-weight:700;letter-spacing:.02em;opacity:0;animation:irfade .35s ease forwards;animation-delay:calc(240ms + var(--i)*90ms);white-space:nowrap}
+.ir-w[lang=ar]{font-size:17px;font-family:"Noto Naskh Arabic",serif}.ir-w.qf{font-family:QHafs,serif;color:#f5d98b}
+.ir-t{font-size:40px;font-weight:800;letter-spacing:.04em;position:relative;opacity:0;transform:translateY(12px);animation:irup .4s ease forwards;animation-delay:.45s;background:linear-gradient(90deg,#fff,#f5d98b,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%}
+.ir-line{width:0;height:3px;border-radius:3px;background:linear-gradient(90deg,#e8a33d,#5ec8ff);animation:irline .45s ease forwards;animation-delay:.5s;position:relative}
+@keyframes irpop{to{opacity:1;transform:none}}@keyframes irfade{to{opacity:.9}}@keyframes irup{to{opacity:1;transform:none;background-position:100% 0}}@keyframes irline{to{width:150px}}@keyframes irspin{to{transform:rotate(200deg)}}
 </style>
 </head>
 <body>
@@ -161,6 +178,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <section class="view wrap" id="v-review"></section>
 <section class="view wrap" id="v-play"></section>
 <section class="view wrap" id="v-talk"></section>
+<section class="view wrap" id="v-quran"></section>
 <section class="view wrap" id="v-me"></section>
 </main>
 
@@ -215,7 +233,7 @@ nav.tabs .dot{position:absolute;top:3px;right:calc(50% - 20px);min-width:18px;he
   <a href="#apprendre" data-v="learn"><svg class="i" viewBox="0 0 24 24"><path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2z"/><path d="M8 8h6"/></svg>Apprendre</a>
   <a href="#reviser" data-v="review"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Réviser<span class="dot" id="due-dot" hidden></span></a>
   <a href="#jouer" data-v="play"><svg class="i" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Jouer</a>
-  <a href="#parler" data-v="talk"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>Parler</a>
+  <a href="#coran" data-v="quran"><svg class="i" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg>Coran</a>
   <a href="#moi" data-v="me"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Moi</a>
 </div></nav>
 

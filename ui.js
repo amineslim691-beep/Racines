@@ -224,6 +224,7 @@ function gamePool() {
 function renderPlay() {
   const g = P().games;
   $('#v-play').innerHTML = `<h2 style="font-size:26px">Jouer</h2><p class="mut" style="margin:4px 0 18px">Des parties courtes avec les mots que tu as appris.${learned().length < 8 ? ' Pour l’instant, on joue avec les premiers mots de la langue.' : ''}</p>
+  ${ST.lang !== 'qur' ? `<a class="talkcard" href="#parler"><span class="ic">${I('chat')}</span><span><b>Parler</b><small>Situations réelles et dialogues : choisis la réplique et dis-la à voix haute</small></span>${I('chev')}</a>` : ''}
   <div class="tiles">
     <button class="tile" data-g="eclair"><span class="ic">${I('bolt')}</span><b>Éclair</b><span>60 secondes, un maximum de bonnes réponses. Les séries multiplient les points.</span><span class="best">${g.eclair ? `Record : ${g.eclair} pts` : 'Pas encore de record'}</span></button>
     <button class="tile" data-g="paires"><span class="ic">${I('cards')}</span><b>Paires chrono</b><span>Associe 15 paires le plus vite possible.</span><span class="best">${g.paires ? `Record : ${g.paires.toFixed(1)} s` : 'Pas encore de record'}</span></button>
@@ -245,10 +246,39 @@ function wordOfDay() {
 function renderTalk() {
   if (ST.lang === 'qur' && window.QURAN) { $('#v-talk').innerHTML = `<h2 style="font-size:26px">Réciter</h2><p class="mut" style="margin:4px 0 14px">Les sourates courtes, mot à mot : lis, écoute, puis fais le quiz de chaque sourate.</p><div class="qsbar" style="position:static"><button class="btn" data-rchub>${I('mic')}Me vérifier</button><button class="btn ghost" data-tjhub>${I('star')}Tajwid</button><button class="btn ghost" data-mush>${I('book')}Coran</button></div><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>`; $('#v-talk').onclick = e => { if (e.target.closest('[data-rchub]')) { reciteIndex(); return; } if (e.target.closest('[data-tjhub]')) { tjHub(); return; } if (e.target.closest('[data-mush]')) { mushafIndex(); return; } const b = e.target.closest('[data-qs]'); if (b) suraSheet(+b.dataset.qs); }; return; }
   const dl = L().dialogues;
-  $('#v-talk').innerHTML = `<h2 style="font-size:26px">Parler</h2><p class="mut" style="margin:4px 0 18px">Des petites scènes de la vie : à toi de choisir la bonne réplique, puis de la dire à voix haute.</p>
+  $('#v-talk').innerHTML = `<a class="mini" href="#jouer" style="display:inline-flex">${I('chev')}Jouer</a><h2 style="font-size:26px;margin-top:10px">Parler</h2><p class="mut" style="margin:4px 0 18px">Des petites scènes de la vie : à toi de choisir la bonne réplique, puis de la dire à voix haute.</p>
   ${(() => { const sd = P().sitDone || {}; const ss = sitList(); return ss.length ? `<div class="lhead">Situations réelles</div><div class="sitg">${ss.map(s => `<button class="sitc" data-sit="${s.id}"><span class="ic">${I(s.ic)}</span><b>${esc(s.title)}</b><small>${esc(s.sub)}</small>${sd[s.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('')}</div><h3 class="sec-t" style="margin-top:22px">Dialogues</h3>` : ''; })()}
   ${[1, 2, 3].map(l => { const g = dl.filter(d => (d.lvl || 1) === l); return g.length ? `<div class="lhead">Niveau ${l} · ${LVL[l]}</div>` + g.map(d => `<button class="dlg" data-d="${d.id}"><span class="av">${I('chat')}</span><span><b>${esc(d.title)}</b><span>${esc(d.sub)} · ${d.lines.filter(x => x.me).length} répliques</span></span>${P().dlg[d.id] ? `<span class="ok">${I('check')}</span>` : ''}</button>`).join('') : ''; }).join('')}`;
   $('#v-talk').onclick = e => { const s = e.target.closest('[data-sit]'); if (s) { sitSheet(s.dataset.sit); return; } const b = e.target.closest('[data-d]'); if (b) startDialogue(dl.find(d => d.id === b.dataset.d)); };
+}
+
+/* ---------- Onglet Coran ---------- */
+function renderQuran() {
+  const V = $('#v-quran');
+  if (!window.TAJWEED) { V.innerHTML = '<h2>Coran</h2><p class="mut">Chargement…</p>'; return; }
+  const pq = P('qur'), H = pq.hifz || {}, t = today(), due = Object.keys(H).filter(s => H[s].next <= t).length, mem = Object.keys(H).length;
+  const last = pq.lastRead, S = TAJWEED.suras;
+  const tile = (k, ic, title, sub, bdg) => `<button class="qtile" data-q="${k}"><span class="ic">${I(ic)}</span><b>${title}</b><small>${sub}</small>${bdg ? `<span class="bdg">${bdg}</span>` : ''}</button>`;
+  V.innerHTML = `<div class="qhero"><div class="qbis" dir="rtl" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div><h2>Le Coran</h2><p>Lire, écouter, réciter et apprendre le tajwid.</p>
+    ${last ? `<button class="qcont" data-q="cont"><span class="ar" dir="rtl" lang="ar">${S[last.s - 1][0]}</span><span><b>Reprendre la lecture</b><small style="display:block;opacity:.8">${esc(S[last.s - 1][1])} · verset ${last.a || 1}</small></span>${I('chev')}</button>` : ''}</div>
+    <div class="qtiles">
+      ${tile('read', 'book', 'Lire le Coran', 'Les 114 sourates en couleurs, récitées par al-Ḥuṣarî')}
+      ${tile('rc', 'mic', 'Réciter et me vérifier', 'L’appli t’écoute mot par mot')}
+      ${tile('tj', 'star', 'Tajwid', 'Les règles, les couleurs et des quiz')}
+      ${tile('map', 'target', 'Ma carte du Coran', `${mem} sourate${mem > 1 ? 's' : ''} mémorisée${mem > 1 ? 's' : ''}`, due ? `${due} à réviser` : '')}
+      ${tile('find', 'ear', 'Trouver un verset', 'Récite, l’appli retrouve la sourate')}
+      ${tile('vocab', 'cards', 'Vocabulaire du Coran', 'Les mots les plus fréquents, en leçons')}
+      ${tile('roots', 'gram', 'Les racines', 'Comprendre les familles de mots')}
+      ${tile('quiz', 'trophy', 'Quiz de mémorisation', 'La suite du verset, le mot manquant')}
+    </div>
+    ${window.QURAN ? `<h3 class="sec-t">Sourates courtes mot à mot</h3><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>` : ''}`;
+  V.onclick = e => {
+    const s = e.target.closest('[data-qs]'); if (s) { suraSheet(+s.dataset.qs); return; }
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    ({ cont: () => mushafRead(last.s, last.a ? last.a - 1 : undefined), read: mushafIndex, rc: reciteIndex, tj: tjHub, map: hifzMap, find: verseFinder, roots: rootsSheet,
+       vocab: () => { if (ST.lang !== 'qur') { ST.lang = 'qur'; save(); } location.hash = 'apprendre'; render(); toast('Vocabulaire du Coran'); },
+       quiz: () => { reciteIndex(); setTimeout(() => { const q = $('#rc-quiz'); q && q.click(); }, 50); } })[b.dataset.q]();
+  };
 }
 
 /* ---------- Écran Moi ---------- */
@@ -981,7 +1011,7 @@ function provSheet() {
 /* --- Sons difficiles --- */
 function soundTxt(it) {
   if (it.lang === 'kab') return String(it.t).toLowerCase().normalize('NFC');
-  return String(it.lang === 'souf' ? it.ar : it.t).replace(/[ً-ْٰ]/g, '').replace(/[أإآؤئ]/g, 'ء');
+  return String(it.lang === 'souf' ? it.ar : it.t).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/[أإآؤئ]/g, 'ء');
 }
 function soundPool(lang = ST.lang) {
   let p = allItems(lang).filter(i => !i.letter);
@@ -1132,7 +1162,7 @@ function quranHub() {
     <div class="qstat"><div><b>${s.n}</b><span>mots appris sur 220</span></div><div><b>${s.pct} %</b><span>des mots du Coran que tu reconnais</span></div></div>
     <div class="bar" style="margin:4px 0 16px"><i style="width:${Math.min(100, s.pct / pc * 100)}%"></i></div>
     <h3 class="sec-t">Sourates courtes</h3>
-    <div class="qsur">${Q.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>
+    <div class="qsur">${Q.suras.map((x, i) => `<button data-qs="${i}"><span class="qf" lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>
     <h3 class="sec-t" style="margin-top:18px">Les racines</h3>
     <button class="btn ghost wide" id="q-roots">${I('scale')}Comprendre les racines (ك ت ب, ع ل م…)</button>
     <p class="credit" style="margin-top:14px">Texte et analyse mot à mot : Quranic Arabic Corpus. Les sens en français sont des aides à la compréhension, pas une traduction officielle. Récitation verset par verset : Mahmoud Khalil Al-Ḥuṣarî (everyayah.com) ; mot par mot : quran.com.</p>`,
@@ -1146,10 +1176,10 @@ function quranHub() {
 }
 function suraSheet(k) {
   const x = QURAN.suras[k]; qBump('story');
-  openSheet(`<h2><span lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre récité, ou le haut-parleur pour tout le verset.</p>
+  openSheet(`<h2><span class="qf" lang="ar" dir="rtl">${x.ar}</span> · ${esc(x.name)}</h2><p class="mut" style="margin-top:-4px">${esc(x.fr)} · sourate ${x.n}. Touche un mot pour l’entendre récité, ou le haut-parleur pour tout le verset.</p>
     <div class="qsbar"><button class="btn" id="qs-rc">${I('mic')}Me vérifier</button><button class="btn ghost" id="qs-quiz">${I('target')}Quiz</button><button class="btn ghost" id="qs-all">${I('speak')}Écouter</button><button class="btn ghost" id="qs-stop" aria-label="Arrêter">${I('x')}Stop</button></div>
     ${x.v.map((v, i) => `<div class="qv"><div class="qvh"><span class="qn">${i + 1}</span><button class="mini" data-qv="${i}">${I('speak')}</button></div>
-      <div class="qwords" dir="rtl">${v.w.map((w, j) => `<button class="qword" data-qw="${i}:${j}"><span lang="ar">${w}</span><small dir="ltr">${esc(v.g[j])}</small></button>`).join('')}</div>
+      <div class="qwords" dir="rtl">${v.w.map((w, j) => `<button class="qword" data-qw="${i}:${j}"><span class="qf" lang="ar">${w}</span><small dir="ltr">${esc(v.g[j])}</small></button>`).join('')}</div>
       <p class="qtr">${esc(v.tr)}</p><p class="qsens">${esc(v.s)}</p></div>`).join('')}
     <p class="credit">Sens rédigé pour t’aider à comprendre, pas une traduction officielle.</p>`,
     r => {
@@ -1173,13 +1203,13 @@ function startSuraQuiz(k) {
   const steps = shuf(uniq).slice(0, 12).map(p => {
     const o = shuf([p, ...shuf(pool.filter(q => q.g !== p.g)).slice(0, 3)]).map(q => ({ txt: q.g }));
     const v = x.v[p.i], ctx = v.w.map((w, j) => j === p.j ? `<mark>${w}</mark>` : w).join(' ');
-    return { type: 'gq', head: `Que veut dire ce mot ? (verset ${p.i + 1})`, q: `<div class="qbig" style="flex-direction:column"><span class="ar qbw" lang="ar" dir="rtl">${p.w}</span><span class="ar qctx" lang="ar" dir="rtl">${ctx}</span></div>`, ans: o.find(q => q.txt === p.g), opts: o, why: `<p class="mut">${esc(v.s)}</p>`, qsay: p.w, qfile: qWordFile(x.n, p.i + 1, p.j + 1) };
+    return { type: 'gq', head: `Que veut dire ce mot ? (verset ${p.i + 1})`, q: `<div class="qbig" style="flex-direction:column"><span class="ar qf qbw" lang="ar" dir="rtl">${p.w}</span><span class="ar qf qctx" lang="ar" dir="rtl">${ctx}</span></div>`, ans: o.find(q => q.txt === p.g), opts: o, why: `<p class="mut">${esc(v.s)}</p>`, qsay: p.w, qfile: qWordFile(x.n, p.i + 1, p.j + 1) };
   });
   startSes('sura', steps, { title: x.name, strong: false, noRetry: true, sura: k });
 }
 function rootsSheet() {
   openSheet(`<h2>Les racines</h2><p class="mut" style="margin-top:-4px;font-size:14px">En arabe, la plupart des mots sont construits sur une racine de trois consonnes qui porte une idée. Par exemple ع ل م (savoir) donne ‘alima (il a su), ‘ilm (la science), ‘alîm (Omniscient). Reconnaître la racine aide à deviner le sens d’un mot nouveau.</p>
-    ${QURAN.roots.map(r => `<div class="qroot"><div class="qrh"><span lang="ar" dir="rtl">${r.r}</span><small>${r.n} fois dans le Coran</small></div>${r.w.map(s => { const [ar, tr, fr] = s.split('|'); return `<div class="qrw"><button class="mini" data-qsay="${esc(ar)}">${I('speak')}</button><span lang="ar" dir="rtl">${ar}</span><span><b>${esc(tr)}</b> · ${esc(fr)}</span></div>`; }).join('')}</div>`).join('')}`,
+    ${QURAN.roots.map(r => `<div class="qroot"><div class="qrh"><span class="qf" lang="ar" dir="rtl">${r.r}</span><small>${r.n} fois dans le Coran</small></div>${r.w.map(s => { const [ar, tr, fr] = s.split('|'); return `<div class="qrw"><button class="mini" data-qsay="${esc(ar)}">${I('speak')}</button><span class="qf" lang="ar" dir="rtl">${ar}</span><span><b>${esc(tr)}</b> · ${esc(fr)}</span></div>`; }).join('')}</div>`).join('')}`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-qsay]'); if (b) qSay(b.dataset.qsay); }));
 }
 
@@ -1221,18 +1251,18 @@ const MUSH = {};
 function loadSura(n) { if (MUSH[n]) return Promise.resolve(MUSH[n]); return fetch(`mushaf/s${QPAD(n)}.json`).then(r => r.json()).then(j => MUSH[n] = j); }
 const TJGROUPS = [['Les prolongations (madd)', ['madd_2', 'madd_246', 'madd_munfasil', 'madd_muttasil', 'madd_6']], ['Le n et le m nasalisés', ['ghunnah', 'ikhfa', 'ikhfa_shafawi', 'idghaam_ghunnah', 'idghaam_shafawi', 'iqlab']], ['Le rebond', ['qalqalah']], ['Les lettres lourdes', ['tafkhim']], ['Ce qui ne se prononce pas', ['hamzat_wasl', 'lam_shamsiyyah', 'silent', 'idghaam_no_ghunnah', 'idghaam_mutajanisayn', 'idghaam_mutaqaribayn']]];
 const tjIdx = id => TAJWEED.rules.findIndex(r => r.id === id);
-function tjRow(i) { const r = TAJWEED.rules[i]; return `<button class="tjrow" data-tjr="${i}"><span class="tjsw tj${i}bg"></span><span><b>${esc(r.fr)}</b> <span class="ar" dir="rtl" lang="ar">${r.ar}</span><small>${esc(r.short)}</small></span>${I('chev')}</button>`; }
+function tjRow(i) { const r = TAJWEED.rules[i]; return `<button class="tjrow" data-tjr="${i}"><span class="tjsw tj${i}bg"></span><span><b>${esc(r.fr)}</b> <span class="ar qf" dir="rtl" lang="ar">${r.ar}</span><small>${esc(r.short)}</small></span>${I('chev')}</button>`; }
 /* Exemple de tajwid : on fait entendre le verset ENTIER récité d’une traite par al-Ḥuṣarî.
    (Les mots isolés ne montrent pas les règles entre deux mots : iqlab, idgham, ikhfa…) */
 function tjExFile(e) { return `audio/qur/tj/${QPAD(e.loc[0])}${QPAD(e.loc[1])}.mp3`; }
 function tjExPlay(e, box) {
   const [s, a, w0, w1] = e.loc; qStop();
-  if (box) { box.hidden = false; box.innerHTML = `<p class="mut" style="font-size:13px;margin:0 0 6px">${I('speak')} Verset entier récité par al-Ḥuṣarî (sourate ${s}, verset ${a}). L’exemple est encadré.</p><div class="ar tjvv" dir="rtl" lang="ar">…</div>`;
+  if (box) { box.hidden = false; box.innerHTML = `<p class="mut" style="font-size:13px;margin:0 0 6px">${I('speak')} Verset entier récité par al-Ḥuṣarî (sourate ${s}, verset ${a}). L’exemple est encadré.</p><div class="ar qf tjvv" dir="rtl" lang="ar">…</div>`;
     loadSura(s).then(m => { const ws = tjWords(m.v[a - 1], m.t[a - 1]); const el = $('.tjvv', box); if (el) el.innerHTML = ws.map((w, k) => k + 1 >= w0 && k + 1 <= w1 ? `<mark class="tjmk">${w}</mark>` : w).join(' '); }).catch(() => { }); }
   qPlay(tjExFile(e), () => { if (box) $$('.tjvv', box).forEach(x => x.classList.remove('on')); });
   if (box) setTimeout(() => $$('.tjvv', box).forEach(x => x.classList.add('on')), 50);
 }
-function tjExHTML(e, i) { return `<button class="tjex" data-tje="${i}"><span class="ar" dir="rtl" lang="ar">${tjColor(e.t, e.sp)}</span><small>${I('speak')} sourate ${e.loc[0]}:${e.loc[1]}</small></button>`; }
+function tjExHTML(e, i) { return `<button class="tjex" data-tje="${i}"><span class="ar qf" dir="rtl" lang="ar">${tjColor(e.t, e.sp)}</span><small>${I('speak')} sourate ${e.loc[0]}:${e.loc[1]}</small></button>`; }
 function tjHub() {
   const T = window.TAJWEED; if (!T) return;
   openSheet(`<h2>Tajwid</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les règles pour réciter le Coran correctement (lecture de Ḥafs ‘an ‘Âṣim). Chaque règle a sa couleur, selon le code des moushafs de tajwid Dar al-Ma‘rifah : rouge pour les prolongations (plus c’est foncé, plus c’est long), vert pour les nasalisations, bleu ciel pour la qalqala, bleu marine pour les lettres lourdes, gris pour ce qui ne se prononce pas.</p>
@@ -1252,7 +1282,7 @@ function tjHub() {
 }
 function tjRule(i) {
   const r = TAJWEED.rules[i];
-  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les règles</button><h2 style="margin-top:10px"><span class="tjsw tj${i}bg" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>${esc(r.fr)}</h2><p class="ar" dir="rtl" lang="ar" style="font-size:22px;margin:-4px 0 6px">${r.ar}</p><p class="tjdur">${esc(r.short)}</p>
+  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les règles</button><h2 style="margin-top:10px"><span class="tjsw tj${i}bg" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>${esc(r.fr)}</h2><p class="ar qf" dir="rtl" lang="ar" style="font-size:22px;margin:-4px 0 6px">${r.ar}</p><p class="tjdur">${esc(r.short)}</p>
     <div class="tjbody">${r.html}</div>
     ${r.ex.length ? `<h3 class="sec-t">Exemples dans le Coran</h3><p class="mut" style="font-size:13px;margin:-4px 0 8px">Touche un exemple : tu entends le verset entier récité par al-Ḥuṣarî, pour que la règle s’applique comme dans une vraie récitation.</p><div class="tjexs">${r.ex.map(tjExHTML).join('')}</div><div class="tjvbox" id="tj-vbox" hidden></div>` : ''}
     ${r.ex.length >= 2 ? `<button class="btn wide" id="tj-rq" style="margin-top:14px">${I('target')}S’entraîner sur toutes les règles</button>` : ''}`,
@@ -1269,7 +1299,7 @@ function tjQuiz(mode) {
   const usable = R0.map((r, i) => i).filter(i => R0[i].ex.length && (mode !== 'madd' || MADD_D[R0[i].id]));
   for (let k = 0; k < 12; k++) {
     const i = usable[k % usable.length], r = R0[i], e = pick(r.ex), tgt = e.k;
-    const word = `<span class="ar qbw" dir="rtl" lang="ar">${tjColor(e.t, [[tgt[0], tgt[1], tgt[2]]])}</span>`;
+    const word = `<span class="ar qf qbw" dir="rtl" lang="ar">${tjColor(e.t, [[tgt[0], tgt[1], tgt[2]]])}</span>`;
     if (mode === 'madd') {
       const ds = [...new Set(Object.values(MADD_D))], o = ds.map(txt => ({ txt })), ans = o.find(x => x.txt === MADD_D[r.id]);
       steps.push({ type: 'gq', head: 'Combien de temps faut-il tenir la partie colorée ?', q: `<div class="qbig" style="flex-direction:column">${word}<small class="mut">${esc(r.fr)}</small></div>`, ans, opts: shuf(o), why: `<p>${esc(r.fr)} : ${esc(r.short)}.</p>`, tjex: e });
@@ -1284,7 +1314,7 @@ function mushafIndex() {
   const S = TAJWEED.suras;
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Tajwid</button><h2 style="margin-top:10px">Le Coran en couleurs</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une sourate. La récitation des sourates longues demande une connexion internet.</p>
     <input class="mfind" id="mf-q" placeholder="Chercher une sourate (nom ou numéro)">
-    <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-ms="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets</small></span><span class="ar" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
+    <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-ms="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets</small></span><span class="ar qf" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
     r => {
       $('#tj-back', r).onclick = () => tjHub();
       $('#mf-q', r).oninput = e => { const q = norm(e.target.value); $$('[data-ms]', r).forEach(b => b.hidden = q && !norm(b.dataset.k).includes(q)); };
@@ -1294,7 +1324,8 @@ function mushafIndex() {
 function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVerseFile(s, a) : `https://everyayah.com/data/Husary_64kbps/${QPAD(s)}${QPAD(a)}.mp3`; }
 function mushafRead(n, focus) {
   const [ar, tr, fr] = TAJWEED.suras[n - 1];
-  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
+  { const pq = P('qur'); pq.lastRead = { s: n, a: (focus || 0) + 1 }; save(); }
+  openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
     <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
     <div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
@@ -1308,7 +1339,7 @@ function mushafRead(n, focus) {
       $('#mr-rc', r).onclick = () => { qStop(); closeSheet(); reciteMode(n, 0); };
       $('#mr-leg', r).onclick = () => { const L = $('#mr-legend', r); L.hidden = !L.hidden; if (!L.innerHTML) L.innerHTML = `<div class="tjleg">${TAJWEED.rules.filter(x => x.ex.length).map(x => `<span><i class="tjsw tj${tjIdx(x.id)}bg"></i>${esc(x.fr)}</span>`).join('')}</div>`; };
       loadSura(n).then(m => {
-        const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` : '';
+        const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>` : '';
         $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
         if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => fv.scrollIntoView({ block: 'center' }), 60); } }
         r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv; qStop(); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
@@ -1333,7 +1364,7 @@ function reciteIndex() {
   openSheet(`<h2>Réciter et vérifier</h2><p class="mut" style="margin-top:-4px;font-size:14px">Récite un verset : l’appli t’écoute et te montre les mots justes, faux ou oubliés. Elle vérifie les mots, pas encore le tajwid (durées, ghounna…). La reconnaissance se fait sur ton iPhone, sans internet, après un premier téléchargement d’environ 60 Mo.</p>
     ${rcTop()}
     <input class="mfind" id="rc-q" placeholder="Chercher une sourate (nom ou numéro)">
-    <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-rs="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets${(P('qur').rc || {})[i + 1] ? ` · ${(P('qur').rc)[i + 1]} validés` : ''}</small></span><span class="ar" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
+    <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-rs="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets${(P('qur').rc || {})[i + 1] ? ` · ${(P('qur').rc)[i + 1]} validés` : ''}</small></span><span class="ar qf" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
     r => {
       $('#rc-q', r).oninput = e => { const q = norm(e.target.value); $$('[data-rs]', r).forEach(b => b.hidden = q && !norm(b.dataset.k).includes(q)); };
       r.addEventListener('click', e => { const b = e.target.closest('[data-rs]'); if (b) { closeSheet(); if (QUIZPICK) { QUIZPICK = false; hifzQuiz(+b.dataset.rs); } else reciteMode(+b.dataset.rs, b.dataset.ra ? +b.dataset.ra - 1 : 0); } });
@@ -1357,7 +1388,7 @@ function reciteMode(n, i0) {
   function paint() {
     if (!SES || SES.kind !== 'rc') return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
-    sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar" dir="rtl" lang="ar">${ar}</span></div>
+    sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar qf" dir="rtl" lang="ar">${ar}</span></div>
       <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label></div>
       <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" data-v="${i}">${ws.map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('')}</div>
       <div id="rc-status" class="rcstatus"></div>`;
@@ -1454,7 +1485,7 @@ function reciteMode(n, i0) {
     if (upto === N && perfect === N) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); pq2.hifz[n] = h; }
     save();
     sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
-      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'oublié' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
+      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'oublié' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
     setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Recommencer', 'ghost', 'rc-again')}${footBtn('Fermer', '', 'rc-x')}</div>`);
     sBody.onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { qStop(); qPlay(verseSrc(n, +b.dataset.ev + 1)); } };
     $('#rc-again').onclick = () => { sBody.onclick = null; reciteMode(n, 0); };
@@ -1492,7 +1523,7 @@ function verseFinder() {
     sBody.innerHTML = `<div class="qh">Trouver un verset</div><p class="mut">Récite quelques mots d’un verset (5 à 10 secondes) : l’appli cherche dans tout le Coran, sans internet.</p>
       <div class="rcmic">${state === 'rec' ? `<button class="recb on" id="vf-b">${I('x')}</button><p class="mut">J’écoute… touche pour chercher</p>` : state === 'work' ? `<div class="rcspin"></div><p class="mut">${msg || 'Recherche…'}</p>` : `<button class="recb" id="vf-b">${I('mic')}</button><p class="mut">Touche le micro</p>`}</div>
       ${heard ? `<p class="mut" style="font-size:13px">Entendu : <span dir="rtl" lang="ar">${esc(heard)}</span></p>` : ''}
-      ${results ? (results.length ? `<div class="vfres">${results.map(([sc, v]) => `<button data-vs="${v.s}" data-va="${v.a}"><b>${esc(TAJWEED.suras[v.s - 1][1])} ${v.s}:${v.a}</b><span class="ar" dir="rtl" lang="ar">${esc(MUSH[v.s].v[v.a - 1])}</span></button>`).join('')}</div>` : `<p>Aucun verset trouvé, réessaie en récitant plus de mots.</p>`) : ''}`;
+      ${results ? (results.length ? `<div class="vfres">${results.map(([sc, v]) => `<button data-vs="${v.s}" data-va="${v.a}"><b>${esc(TAJWEED.suras[v.s - 1][1])} ${v.s}:${v.a}</b><span class="ar qf" dir="rtl" lang="ar">${esc(MUSH[v.s].v[v.a - 1])}</span></button>`).join('')}</div>` : `<p>Aucun verset trouvé, réessaie en récitant plus de mots.</p>`) : ''}`;
     setFoot(footBtn('Fermer', 'ghost', 'vf-x')); $('#vf-x').onclick = () => closeSes();
     if ($('#vf-b')) $('#vf-b').onclick = async () => {
       if (state === 'rec') { const m = mic; mic = null; state = 'work'; draw('Analyse…'); const pcm = m.slice(0, m.length); m.stop();
@@ -1514,12 +1545,12 @@ async function hifzQuiz(n) {
     const r = Math.random();
     if (r < 0.4 && i < V.length - 1) {
       const o = shuf([i + 1, ...shuf([...Array(V.length).keys()].filter(j => j !== i + 1 && j !== i)).slice(0, 3)]).map(j => ({ txt: V[j], j }));
-      steps.push({ type: 'gq', head: `Quelle est la suite du verset ${i + 1} ?`, q: `<div class="qbig" dir="rtl"><span class="ar qctx" lang="ar">${esc(V[i])}</span></div>`, ans: o.find(x => x.j === i + 1), opts: o, arOpts: true, play: null, qfile: verseSrc(n, i + 2) });
+      steps.push({ type: 'gq', head: `Quelle est la suite du verset ${i + 1} ?`, q: `<div class="qbig" dir="rtl"><span class="ar qf qctx" lang="ar">${esc(V[i])}</span></div>`, ans: o.find(x => x.j === i + 1), opts: o, arOpts: true, play: null, qfile: verseSrc(n, i + 2) });
     } else {
       const ws = V[i].split(' '); if (ws.length < 3) continue;
       const k = 1 + Math.floor(Math.random() * (ws.length - 1)), pool = [...new Set(V.join(' ').split(' '))].filter(w => RECITE.rnorm(w) !== RECITE.rnorm(ws[k]));
       const o = shuf([ws[k], ...shuf(pool).slice(0, 3)]).map(txt => ({ txt }));
-      steps.push({ type: 'gq', head: `Quel mot manque ? (verset ${i + 1})`, q: `<div class="qbig" dir="rtl"><span class="ar qctx" lang="ar">${ws.map((w, j) => j === k ? '<mark>…</mark>' : esc(w)).join(' ')}</span></div>`, ans: o.find(x => x.txt === ws[k]), opts: o, arOpts: true, qfile: verseSrc(n, i + 1) });
+      steps.push({ type: 'gq', head: `Quel mot manque ? (verset ${i + 1})`, q: `<div class="qbig" dir="rtl"><span class="ar qf qctx" lang="ar">${ws.map((w, j) => j === k ? '<mark>…</mark>' : esc(w)).join(' ')}</span></div>`, ans: o.find(x => x.txt === ws[k]), opts: o, arOpts: true, qfile: verseSrc(n, i + 1) });
     }
   }
   startSes('hq', shuf(steps), { title: TAJWEED.suras[n - 1][1], strong: false, noRetry: true });
@@ -1884,12 +1915,12 @@ function reviewExport() {
 /* ======================================================================
    ROUTAGE, ACCUEIL, DÉMARRAGE
    ====================================================================== */
-const VIEWS = { apprendre: 'learn', reviser: 'review', jouer: 'play', parler: 'talk', moi: 'me' };
+const VIEWS = { apprendre: 'learn', reviser: 'review', jouer: 'play', parler: 'talk', coran: 'quran', moi: 'me' };
 function route() {
   const h = location.hash.slice(1), v = VIEWS[h] || 'learn';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  $$('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
-  ({ learn: renderLearn, review: renderReview, play: renderPlay, talk: renderTalk, me: renderMe })[v]();
+  $$('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === (v === 'talk' ? 'play' : v)));
+  ({ learn: renderLearn, review: renderReview, play: renderPlay, talk: renderTalk, quran: renderQuran, me: renderMe })[v]();
 }
 function render() { renderTop(); route(); }
 window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
@@ -1909,5 +1940,17 @@ if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
 window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
+/* ---------- Animation d’entrée (≈ 1 s) ---------- */
+(function intro() {
+  if (sessionStorage.getItem('rIntro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { sessionStorage.setItem('rIntro', 1); } catch (e) { }
+  const W = [['kab', 'Azul'], ['souf', 'Salam'], ['msa', 'مَرْحَبًا'], ['qur', 'بِسۡمِ ٱللَّهِ']];
+  const el = document.createElement('div'); el.id = 'intro';
+  el.innerHTML = `<div class="ir-glow"></div><div class="ir-row">${W.map(([k, w], i) => `<div class="ir-it" style="--i:${i}"><span class="ir-em">${EMB[k]}</span><span class="ir-w ${k === 'qur' ? 'qf' : ''}" ${/[\u0600-\u06FF]/.test(w) ? 'dir="rtl" lang="ar"' : ''}>${w}</span></div>`).join('')}</div><div class="ir-t">Racines</div><div class="ir-line"></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', () => el.remove());
+  setTimeout(() => el.classList.add('out'), 900);
+  setTimeout(() => el.remove(), 1250);
+})();
 if (!ST.welcomed) welcome();
 }
