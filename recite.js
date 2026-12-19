@@ -33,20 +33,90 @@
     }
     return { st, heard, extra: extra.reverse(), score: st.filter(x => x === 'ok').length / Math.max(1, n) };
   }
-  const ASRS = {}, LOADING = {};
-  async function getASR(onProgress, model = 'tiny') {
-    if (ASRS[model]) return ASRS[model];
-    if (LOADING[model]) return LOADING[model];
-    LOADING[model] = (async () => {
-      const T = await import(new URL('lib/transformers.min.js', location.href).href);
-      T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL('models/', location.href).href;
-      T.env.backends.onnx.wasm.wasmPaths = new URL('lib/', location.href).href; T.env.backends.onnx.wasm.numThreads = 1;
-      const files = {};
-      ASRS[model] = await T.pipeline('automatic-speech-recognition', model, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
-        progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } onProgress && onProgress(a / b); } } });
-      return ASRS[model];
-    })();
-    try { return await LOADING[model]; } finally { delete LOADING[model]; }
+
+  /* Alignement « préfixe » pour le suivi en direct : la fin du verset n'est peut-être pas encore récitée.
+     Renvoie st (ok | wrong | missing | pend), heard, extra et p = nombre de mots attestés (jusqu'au dernier mot juste). */
+  function alignPrefix(refW, hypW) {
+    const R = refW.map(rnorm), H = hypW.map(rnorm), n = R.length, m = H.length, INF = 1e9;
+    const D = Array.from({ length: n + 1 }, () => Array(m + 1).fill(INF)), B = Array.from({ length: n + 1 }, () => Array(m + 1).fill(null));
+    D[0][0] = 0;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const d = D[i][j]; if (d >= INF) continue;
+      const tr = (ii, jj, c, op) => { if (ii <= n && jj <= m && d + c < D[ii][jj]) { D[ii][jj] = d + c; B[ii][jj] = [i, j, op]; } };
+      if (i < n && j < m) { const ok = okSim(R[i], H[j]); tr(i + 1, j + 1, ok ? 0 : 1.1, ok ? 'ok' : 'sub'); }
+      if (i < n && j + 1 < m && okSim(R[i], H[j] + H[j + 1])) tr(i + 1, j + 2, 0, 'ok2');
+      if (i + 1 < n && j < m && okSim(R[i] + R[i + 1], H[j])) tr(i + 2, j + 1, 0, 'ok12');
+      if (i < n) tr(i + 1, j, 1, 'del');
+      if (j < m) tr(i, j + 1, 1, 'ins');
+    }
+    let bi = 0, bc = INF;
+    for (let i = 0; i <= n; i++) { const c = D[i][m] - i * 0.01; if (c <= bc) { bc = c; bi = i; } }
+    const st = Array(n).fill('pend'), heard = Array(n).fill(''), extra = [];
+    let i = bi, j = m;
+    while (i > 0 || j > 0) {
+      const b = B[i][j]; if (!b) break; const [pi, pj, op] = b;
+      if (op === 'ok' || op === 'ok2') st[pi] = 'ok'; else if (op === 'ok12') st[pi] = st[pi + 1] = 'ok';
+      else if (op === 'sub') { st[pi] = 'wrong'; heard[pi] = hypW[pj]; } else if (op === 'del') st[pi] = 'missing'; else if (op === 'ins') extra.push(hypW[pj]);
+      i = pi; j = pj;
+    }
+    let p = 0; for (let k = 0; k < n; k++) if (st[k] === 'ok') p = k + 1;
+    for (let k = p; k < n; k++) { st[k] = 'pend'; heard[k] = ''; }
+    return { st, heard, extra: extra.reverse(), p };
+  }
+  /* Capture micro en continu, échantillonnée à 16 kHz, avec détection des silences */
+  async function liveMic(onLevel) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const AC = W.AudioContext || W.webkitAudioContext, ctx = new AC(); try { await ctx.resume(); } catch (e) { }
+    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), ratio = ctx.sampleRate / 16000;
+    let buf = new Float32Array(16000 * 60), len = 0;
+    const frames = []; // énergie par tranche de 20 ms
+    let fAcc = 0, fN = 0;
+    let pos = 0;
+    proc.onaudioprocess = e => {
+      const x = e.inputBuffer.getChannelData(0), N = x.length;
+      while (pos < N) {
+        const s0 = Math.floor(pos), s1 = Math.min(N, Math.floor(pos + ratio)); let acc = 0, c = 0;
+        for (let q = s0; q < Math.max(s1, s0 + 1); q++) { acc += x[q]; c++; }
+        const v = acc / c;
+        if (len >= buf.length) { const nb = new Float32Array(buf.length * 2); nb.set(buf); buf = nb; }
+        buf[len++] = v; fAcc += v * v; fN++;
+        if (fN === 320) { frames.push(Math.sqrt(fAcc / fN)); fAcc = 0; fN = 0; }
+        pos += ratio;
+      }
+      pos -= N;
+      if (onLevel && frames.length) onLevel(frames[frames.length - 1]);
+    };
+    src.connect(proc); proc.connect(ctx.destination);
+    const floor = () => { const r = frames.slice(-500).slice().sort((a, b) => a - b); return r.length ? r[Math.floor(r.length * 0.1)] : 0.005; };
+    return {
+      get length() { return len; },
+      slice: (a, b) => buf.slice(a, b),
+      /* dernier silence d'au moins minMs entre les échantillons a et b ; renvoie la position du milieu du silence, ou -1 */
+      lastPause(a, b, minMs = 350) { const th = Math.max(0.006, floor() * 2.2), need = Math.ceil(minMs / 20); let run = 0; for (let f = Math.floor(b / 320) - 1; f >= Math.floor(a / 320); f--) { if (frames[f] < th) { run++; if (run >= need) { let g = f; while (g > 0 && frames[g - 1] < th) g--; return Math.floor((f + run / 2) * 320); } } else run = 0; } return -1; },
+      silentFor() { const th = Math.max(0.006, floor() * 2.2); let k = 0; for (let f = frames.length - 1; f >= 0 && frames[f] < th; f--) k++; return k * 20; },
+      stop() { try { proc.disconnect(); src.disconnect(); } catch (e) { } try { stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { ctx.close(); } catch (e) { } }
+    };
+  }
+
+  /* Le modèle tourne dans asr-worker.js ; repli dans la page si les workers ne sont pas disponibles */
+  let WK = null, wid = 0; const PEND = {}, READY = {}, LOADING = {}, PROG = {};
+  function worker() {
+    if (WK) return WK;
+    WK = new Worker(new URL('asr-worker.js', location.href), { type: 'module' });
+    WK.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'progress') { (PROG[d.model] || []).forEach(f => f && f(d.p)); }
+      else if (d.type === 'ready') { READY[d.model] = true; const L = LOADING[d.model]; if (L) { L.res(); delete LOADING[d.model]; } }
+      else if (d.type === 'result') { const P = PEND[d.id]; if (P) { delete PEND[d.id]; P.res(d.text); } }
+      else if (d.type === 'error') { if (d.id != null && PEND[d.id]) { PEND[d.id].rej(new Error(d.msg)); delete PEND[d.id]; } else if (LOADING[d.model]) { LOADING[d.model].rej(new Error(d.msg)); delete LOADING[d.model]; } }
+    };
+    return WK;
+  }
+  function getASR(onProgress, model = 'tiny') {
+    if (READY[model]) return Promise.resolve(true);
+    (PROG[model] = PROG[model] || []).push(onProgress);
+    if (!LOADING[model]) { let res, rej; const pr = new Promise((a, b) => { res = a; rej = b; }); LOADING[model] = { pr, res, rej }; worker().postMessage({ type: 'init', model, base: new URL('./', location.href).href }); }
+    return LOADING[model].pr;
   }
   async function toPCM(blob) {
     const buf = await blob.arrayBuffer(), AC = W.AudioContext || W.webkitAudioContext, ctx = new AC();
@@ -56,10 +126,9 @@
     return r.getChannelData(0);
   }
   async function transcribe(pcm, model = 'tiny', language = 'arabic') {
-    const asr = await getASR(null, model);
-    const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (language) o.language = language;
-    const r = await asr(pcm, o);
-    return String(r.text || '').trim();
+    await getASR(null, model);
+    const id = ++wid, copy = new Float32Array(pcm);
+    return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy }, [copy.buffer]); });
   }
-  W.RECITE = { rnorm, align, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!ASRS[m] };
+  W.RECITE = { rnorm, align, alignPrefix, liveMic, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!READY[m] };
 })();

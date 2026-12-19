@@ -353,7 +353,7 @@ function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'
 let REC_STOP = null;
 function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } try { vrecStop(true); } catch (e) { } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
-  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj', 'pron'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
+  if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj', 'pron', 'hq'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
 };
@@ -598,6 +598,7 @@ function finish() {
     bonus = 10; title = `Niveau conseillé : ${reach}`; sub = `Niveau 1 : ${sc[1]}/5 · niveau 2 : ${sc[2]}/5 · niveau 3 : ${sc[3]}/5. ${reach > 1 ? 'Les niveaux d\u2019avant sont validés et passent en révision.' : 'On commence par les bases.'}`;
   }
   else if (SES.kind === 'sit') { bonus = 10; const p = P(); p.sitDone = p.sitDone || {}; if (acc >= 70) p.sitDone[SES.sit.id] = today(); title = acc >= 70 ? 'Situation maîtrisée !' : 'Bien essayé !'; sub = acc >= 70 ? SES.title : 'Refais le jeu de rôle pour la valider (70 %).'; }
+  else if (SES.kind === 'hq') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Continue la révision !'; sub = `${SES.ok} bonnes réponses sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'pron') { bonus = 5; title = 'Bel entraînement !'; sub = 'Réécoute-toi souvent : c’est en comparant qu’on progresse.'; }
   else if (SES.kind === 'tj') { bonus = 5; title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Bon entraînement !'; sub = `${SES.ok} bonnes réponses sur ${SES.steps.length} · ${SES.title}`; }
   else if (SES.kind === 'sura') { bonus = 5; if (acc >= 80) qBump('dialog'); title = acc >= 80 ? 'Ma châ’ Allâh !' : 'Sourate travaillée !'; sub = `${SES.ok} mots compris sur ${SES.steps.length} · ${SES.title}`; }
@@ -608,7 +609,7 @@ function finish() {
   else if (SES.kind === 'story') { bonus = 10; P().dlg['story:' + SES.story.id] = today(); title = acc >= 75 ? 'Histoire comprise !' : 'Histoire lue !'; sub = SES.story.sub; }
   else { bonus = 5; title = 'Révision terminée !'; sub = 'Tes mots sont reprogrammés.'; }
   const xp = SES.xp + bonus; addXP(xp);
-  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram', tj: 'gram', pron: 'review' }[SES.kind] || 'other');
+  qBump({ lesson: 'lesson', defi: 'lesson', review: 'review', practice: 'review', gram: 'gram', story: 'story', nat: 'review', sit: 'dialog', today: 'review', sons: 'review', prov: 'review', sura: 'gram', tj: 'gram', pron: 'review', hq: 'gram' }[SES.kind] || 'other');
   const newL = SES.kind === 'lesson' || SES.kind === 'defi' ? checkUnlock() : 0; if (newL) { P().lvlView = newL; setTimeout(() => toast(`${I('crown')} Niveau ${newL} débloqué : ${LVL[newL]} !`, 3500), 600); }
   save();
   const got = checkBadges({ perfect: perfect && SES.kind === 'lesson', combo: SES.best, lesson: SES.kind === 'lesson', story: SES.kind === 'story' });
@@ -1220,7 +1221,7 @@ function mushafIndex() {
     });
 }
 function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVerseFile(s, a) : `https://everyayah.com/data/Husary_64kbps/${QPAD(s)}${QPAD(a)}.mp3`; }
-function mushafRead(n) {
+function mushafRead(n, focus) {
   const [ar, tr, fr] = TAJWEED.suras[n - 1];
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
     <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
@@ -1233,6 +1234,7 @@ function mushafRead(n) {
       loadSura(n).then(m => {
         const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>` : '';
         $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
+        if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => fv.scrollIntoView({ block: 'center' }), 60); } }
         r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv; qStop(); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
         $('#mr-all', r).onclick = () => { qStop(); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) return; const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; go(0); };
       }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
@@ -1241,81 +1243,208 @@ function mushafRead(n) {
 
 
 /* ======================= Récitation vérifiée ======================= */
+let QUIZPICK = false;
+function rcTop() {
+  const pq = P('qur'), H = pq.hifz || {}, due = Object.keys(H).filter(s => H[s].next <= today()).map(Number), mist = Object.entries(pq.mist || {}).filter(([k, v]) => !v.fixed).slice(-12);
+  return `<div class="qsbar" style="position:static"><button class="btn ghost" id="rc-find">${I('ear')}Trouver un verset</button><button class="btn ghost" id="rc-quiz">${I('target')}Quiz de mémo</button></div>
+    ${due.length ? `<h3 class="sec-t">Révision du jour</h3><div class="rcchips">${due.map(s => `<button data-rs="${s}">${esc(TAJWEED.suras[s - 1][1])}</button>`).join('')}</div>` : ''}
+    ${mist.length ? `<h3 class="sec-t">Versets à revoir</h3><div class="rcchips">${mist.map(([k]) => { const [s, a] = k.split(':'); return `<button data-rs="${s}" data-ra="${a}">${esc(TAJWEED.suras[s - 1][1])} ${a}</button>`; }).join('')}</div>` : ''}
+    ${Object.keys(H).length ? `<p class="mut" style="font-size:13px">Sourates mémorisées : ${Object.keys(H).map(s => esc(TAJWEED.suras[s - 1][1])).join(', ')}</p>` : ''}
+    <h3 class="sec-t">Choisis une sourate</h3>`;
+}
 function reciteIndex() {
   const S = TAJWEED.suras;
   openSheet(`<h2>Réciter et vérifier</h2><p class="mut" style="margin-top:-4px;font-size:14px">Récite un verset : l’appli t’écoute et te montre les mots justes, faux ou oubliés. Elle vérifie les mots, pas encore le tajwid (durées, ghounna…). La reconnaissance se fait sur ton iPhone, sans internet, après un premier téléchargement d’environ 60 Mo.</p>
+    ${rcTop()}
     <input class="mfind" id="rc-q" placeholder="Chercher une sourate (nom ou numéro)">
     <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-rs="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets${(P('qur').rc || {})[i + 1] ? ` · ${(P('qur').rc)[i + 1]} validés` : ''}</small></span><span class="ar" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
     r => {
       $('#rc-q', r).oninput = e => { const q = norm(e.target.value); $$('[data-rs]', r).forEach(b => b.hidden = q && !norm(b.dataset.k).includes(q)); };
-      r.addEventListener('click', e => { const b = e.target.closest('[data-rs]'); if (b) { closeSheet(); reciteMode(+b.dataset.rs, 0); } });
+      r.addEventListener('click', e => { const b = e.target.closest('[data-rs]'); if (b) { closeSheet(); if (QUIZPICK) { QUIZPICK = false; hifzQuiz(+b.dataset.rs); } else reciteMode(+b.dataset.rs, b.dataset.ra ? +b.dataset.ra - 1 : 0); } });
+      $('#rc-find', r).onclick = () => { closeSheet(); verseFinder(); };
+      $('#rc-quiz', r).onclick = () => { QUIZPICK = true; toast('Choisis la sourate du quiz'); $('#rc-q', r).focus(); };
     });
 }
 function reciteMode(n, i0) {
   if (!window.RECITE) return;
-  const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-  const [ar, tr] = TAJWEED.suras[n - 1];
+  const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, hide = !!SET('qur').rcHide, state = 'idle', res = null, rec = null, stream = null, chunks = [], prog = RECITE.ready() ? 1 : 0, t0 = 0, tick = null, done = new Set();
-  const stopStream = () => { try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) { } stream = null; };
-  REC_STOP = () => { try { if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } } catch (e) { } stopStream(); clearInterval(tick); qStop(); };
-  RECITE.getASR(p => { prog = p; if (state === 'idle' || state === 'wait') draw(); }).then(() => { prog = 1; if (state === 'wait') analyse(); else if (state === 'idle') draw(); }).catch(() => { prog = -1; draw(); });
-  const verseWords = () => M0.v[SES.i].split(' ');
-  function draw() {
+  let M0 = null, V = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
+  let cur = i0 || 0, ptr = 0, anchor = 0, lastLen = 0, refStart = 0, done = false, peeks = 0, level = 0, blockedAt = -1, lastPassMs = 0;
+  const S = []; // statuts par verset : tableau de 'pend' | 'ok' | 'wrong' | 'missing' | 'peek'
+  const H = []; // mots entendus à la place
+  REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
+  RECITE.getASR(p => { prog = p; paintStatus(); }).then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
+  function wordsOf(i) { return V[i]; }
+  function paint() {
     if (!SES || SES.kind !== 'rc') return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
-    const ws = verseWords(), N = M0.v.length; $('#ses-prog').style.width = (SES.i / N * 100) + '%';
-    const chip = (w, k) => { const s = res ? res.st[k] : 'pend'; const show = !hide || s !== 'pend'; return `<span class="rcw rc-${s}" ${res && res.heard[k] ? `title="${esc(res.heard[k])}"` : ''}>${show ? esc(w) : '•••'}</span>`; };
-    const pct = res ? Math.round(res.score * 100) : 0;
-    sBody.innerHTML = `<div class="qh">${esc(tr)} · verset ${SES.i + 1} sur ${N}</div>
-      <label class="tjtog" style="margin:0 0 8px"><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte (mémorisation)</label>
-      <div class="rcv" dir="rtl" lang="ar">${ws.map(chip).join(' ')} <span class="mvn">﴿${(SES.i + 1).toLocaleString('ar-EG')}﴾</span></div>
-      ${res ? `<div class="rcres ${res.score === 1 ? 'good' : ''}"><b>${res.score === 1 ? 'Parfait, tous les mots sont justes !' : `${pct} % des mots reconnus`}</b>
-        ${res.score < 1 ? `<p>${res.st.filter(s => s === 'wrong').length ? `<span class="rcw rc-wrong">en rouge</span> : mot différent de ce qui est écrit · ` : ''}${res.st.filter(s => s === 'missing').length ? `<span class="rcw rc-missing">barré</span> : mot oublié` : ''}</p>` : ''}
-        ${res.extra.length ? `<p class="mut">Mots en plus entendus : <span dir="rtl" lang="ar">${esc(res.extra.join(' '))}</span></p>` : ''}
-        <p class="mut" style="font-size:12.5px">Entendu : <span dir="rtl" lang="ar">${esc(res.text || '…')}</span></p></div>` : ''}
-      <div class="rcmic">${!okMic ? `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`
-        : state === 'rec' ? `<button class="recb on" id="rc-b">${I('x')}</button><p class="mut">J’écoute… <b id="rc-t">0 s</b> · touche pour terminer</p>`
-        : state === 'ana' || state === 'wait' ? `<div class="rcspin"></div><p class="mut">${state === 'wait' && prog < 1 ? `Téléchargement du module : ${Math.round(Math.max(0, prog) * 100)} %` : 'Analyse de ta récitation…'}</p>`
-        : `<button class="recb" id="rc-b">${I('mic')}</button><p class="mut">${res ? 'Touche pour réessayer' : 'Touche le micro et récite le verset'}</p>`}
-        ${prog >= 0 && prog < 1 && state === 'idle' ? `<p class="credit">Préparation du module de reconnaissance (une seule fois) : ${Math.round(prog * 100)} %</p>` : ''}
-        ${prog < 0 ? `<p class="credit" style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>` : ''}</div>`;
-    setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${footBtn('Écouter', 'ghost', 'rc-l')}${footBtn('Précédent', 'ghost', 'rc-p')}${footBtn(SES.i >= N - 1 ? 'Terminer' : 'Suivant', res && res.score === 1 ? '' : 'ghost', 'rc-n')}</div>`);
-    $('#rc-hide').onchange = e => { hide = e.target.checked; const pq = P('qur'); pq.set = pq.set || {}; pq.set.rcHide = hide; save(); draw(); };
-    $('#rc-l').onclick = () => { qStop(); qPlay(verseSrc(n, SES.i + 1)); };
-    $('#rc-p').onclick = () => { if (SES.i > 0) { SES.i--; res = null; draw(); } };
-    $('#rc-n').onclick = () => { if (SES.i >= N - 1) { REC_STOP(); finishRc(); return; } SES.i++; res = null; draw(); };
-    if ($('#rc-b')) $('#rc-b').onclick = toggle;
+    sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar" dir="rtl" lang="ar">${ar}</span></div>
+      <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label></div>
+      <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" data-v="${i}">${ws.map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('')}</div>
+      <div id="rc-status" class="rcstatus"></div>`;
+    $('#rc-hide').onchange = e => { hide = e.target.checked; pq.set.rcHide = hide; save(); paint(); };
+    $('#rc-strict').onchange = e => { strict = e.target.checked; pq.set.rcStrict = strict; save(); };
+    $('#rc-page').onclick = e => {
+      const w = e.target.closest('[data-w]'), v = e.target.closest('[data-v]');
+      if (w && hide) { const [i, k] = w.dataset.w.split(':').map(Number); if ((S[i][k] || 'pend') === 'pend') { S[i][k] = 'peek'; peeks++; paintWord(i, k); } return; }
+      if (v && !running) { cur = +v.dataset.v; ptr = 0; paint(); }
+    };
+    paintStatus(); scrollCur();
+    setFoot(`<div class="rcfoot">${footBtn('Écouter', 'ghost', 'rc-l')}<button class="recb ${running ? 'on' : ''}" id="rc-b" ${okMic ? '' : 'disabled'}>${I(running ? 'x' : 'mic')}</button>${footBtn('Terminer', 'ghost', 'rc-end')}</div>`);
+    $('#rc-l').onclick = () => { if (running) return; qStop(); qPlay(verseSrc(n, cur + 1)); };
+    $('#rc-b').onclick = () => running ? stopRec() : startRec();
+    $('#rc-end').onclick = () => { REC_STOP(); summary(); };
   }
-  async function toggle() {
-    if (state === 'rec') { rec.stop(); return; }
+  function wordHTML(i, k) {
+    const s = S[i][k] || 'pend', w = V[i][k], show = !hide || s !== 'pend' || i < cur;
+    const isNext = running && i === cur && k === ptr;
+    return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? esc(w) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
+  }
+  function paintWord(i, k) { const el = $(`[data-w="${i}:${k}"]`); if (el) el.outerHTML = wordHTML(i, k); }
+  function paintVerse(i) { const el = $(`[data-v="${i}"]`); if (!el) return; el.className = `rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}`; el.innerHTML = `${V[i].map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span>`; }
+  function scrollCur() { const el = $(`[data-v="${cur}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  function paintStatus() {
+    const el = $('#rc-status'); if (!el) return;
+    if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
+    if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
+    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~60 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (blockedAt >= 0) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[cur][blockedAt])}</span> » : reprends à partir de ce mot.</p>`; return; }
+    el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i style="transform:scaleY(${Math.min(1, level * 12).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 9).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 15).toFixed(2)})"></i></span> J’écoute… verset ${cur + 1}${busy ? ' · analyse' : ''}</div>`
+      : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Les mots s’affichent au fur et à mesure.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
+  }
+  async function startRec() {
+    if (prog < 1) { toast('Le module de reconnaissance se prépare encore'); return; }
     qStop();
-    try {
-      stream = stream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      chunks = []; rec = new MediaRecorder(stream);
-      rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-      rec.onstop = () => { clearInterval(tick); state = RECITE.ready() ? 'ana' : 'wait'; draw(); if (state === 'ana') analyse(); };
-      rec.start(); state = 'rec'; res = null; t0 = Date.now(); draw();
-      tick = setInterval(() => { const el = $('#rc-t'); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + ' s'; if (Date.now() - t0 > 90000) rec.stop(); }, 500);
-    } catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari › Micro'); }
+    try { mic = await RECITE.liveMic(l => { level = l; if (!busy) { const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); } }); }
+    catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari › Micro'); return; }
+    running = true; anchor = 0; lastLen = 0; refStart = ptr; blockedAt = -1; paint(); loop();
   }
-  async function analyse() {
-    state = 'ana'; draw();
-    try {
-      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }), pcm = await RECITE.toPCM(blob);
-      const text = await RECITE.transcribe(pcm), ws = verseWords();
-      res = RECITE.align(ws, text.split(/\s+/).filter(Boolean)); res.text = text;
-      if (res.score === 1) { sfx('ok'); if (!done.has(SES.i)) { done.add(SES.i); SES.ok++; addXP(2); } } else { sfx('ko'); SES.ko++; }
-    } catch (e) { res = null; toast('Je n’ai pas réussi à analyser l’enregistrement. Réessaie.'); }
-    state = 'idle'; draw();
+  function stopRec() { running = false; const m = mic; mic = null; if (m) { finalPass(m).finally(() => { m.stop(); paint(); }); } else paint(); }
+  async function loop() {
+    while (running && mic) {
+      const L = mic.length;
+      if (L - anchor > 16000 * 0.7 && L - lastLen > 16000 * 0.45 && !busy) { await pass(mic, false); }
+      else await new Promise(r => setTimeout(r, 120));
+      if (running && mic && cur >= V.length) { stopRec(); summary(); return; }
+      if (running && mic && mic.silentFor() > 8000 && cur > 0 && ptr === 0) { stopRec(); }
+    }
   }
-  function finishRc() {
-    const p = P('qur'); p.rc = p.rc || {}; p.rc[n] = Math.max(p.rc[n] || 0, done.size); save();
-    sBody.innerHTML = `<div class="end"><h2>${done.size === M0.v.length ? 'Sourate récitée sans faute !' : 'Récitation terminée'}</h2><p class="big">${done.size} / ${M0.v.length}</p><p class="mut">versets récités sans erreur de mot · ${esc(tr)}</p></div>`;
-    setFoot(footBtn('Fermer', '', 'rc-x')); $('#rc-x').onclick = () => { closeSes(); render(); };
+  async function pass(m, final) {
+    busy = true; paintStatus();
+    const L = m.length; lastLen = L;
+    let a = anchor; if (L - a > 16000 * 28) { const pz = m.lastPause(L - 16000 * 20, L - 16000 * 4); a = anchor = pz > 0 ? pz : L - 16000 * 20; refStart = Math.max(0, ptr - 2); }
+    const t0 = performance.now();
+    let text = '';
+    try { text = await RECITE.transcribe(m.slice(a, L)); } catch (e) { busy = false; return; }
+    lastPassMs = performance.now() - t0;
+    busy = false; if (!SES || SES.kind !== 'rc' || cur >= V.length) return;
+    const ws = wordsOf(cur), sub = ws.slice(refStart), res = RECITE.alignPrefix(sub, text.split(/\s+/).filter(Boolean));
+    let changed = false;
+    for (let k = 0; k < sub.length; k++) {
+      const K = refStart + k, old = S[cur][K] || 'pend';
+      if (old === 'peek' && res.st[k] === 'pend') continue;
+      let nw = res.st[k]; if (old === 'peek' && nw === 'ok') nw = 'peek';
+      if (final && nw === 'pend') continue;
+      if (nw !== old) { S[cur][K] = nw; H[cur][K] = res.heard[k]; changed = true; }
+    }
+    const np = refStart + res.p;
+    if (np !== ptr) { ptr = np; changed = true; }
+    if (strict) { const bad = S[cur].findIndex((s, k) => k < ptr && (s === 'wrong' || s === 'missing')); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
+    blockedAt = -1;
+    if (changed) paintVerse(cur);
+    if (ptr >= ws.length) verseDone(m);
+    paintStatus();
   }
+  async function finalPass(m) { if (cur < V.length && m.length - anchor > 16000 * 0.5) { await pass(m, true); } }
+  function verseDone(m) {
+    const bad = S[cur].filter(s => s === 'wrong' || s === 'missing').length, key = n + ':' + (cur + 1);
+    pq.mist = pq.mist || {};
+    if (bad) { pq.mist[key] = { n: ((pq.mist[key] || {}).n || 0) + 1, d: today() }; SES.ko++; sfx('ko'); }
+    else { SES.ok++; addXP(1); sfx('ok'); if (pq.mist[key]) pq.mist[key].fixed = today(); }
+    save();
+    const L = m.length, pz = m.lastPause(anchor, L, 300);
+    anchor = pz > anchor ? pz : L; lastLen = anchor; refStart = 0; ptr = 0;
+    const prev = cur; cur++; paintVerse(prev);
+    if (cur < V.length) { paintVerse(cur); scrollCur(); } else { done = true; }
+  }
+  function summary() {
+    const N = V.length, upto = Math.min(cur, N), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
+    const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
+    const pq2 = P('qur'); pq2.rc = pq2.rc || {}; pq2.rc[n] = Math.max(pq2.rc[n] || 0, perfect);
+    if (upto === N && perfect === N) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); pq2.hifz[n] = h; }
+    save();
+    sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
+      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'oublié' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
+    setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Recommencer', 'ghost', 'rc-again')}${footBtn('Fermer', '', 'rc-x')}</div>`);
+    sBody.onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { qStop(); qPlay(verseSrc(n, +b.dataset.ev + 1)); } };
+    $('#rc-again').onclick = () => { sBody.onclick = null; reciteMode(n, 0); };
+    $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
+  }
+  paint();
+  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); V.forEach((ws, i) => { S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); }); paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+}
+function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
+
+/* --- Trouver un verset en le récitant --- */
+let QIDX = null;
+async function quranIndex(onP) {
+  if (QIDX) return QIDX; const out = [];
+  for (let s = 1; s <= 114; s++) { const m = await loadSura(s); m.v.forEach((v, i) => out.push({ s, a: i + 1, w: v.split(' ').map(RECITE.rnorm) })); onP && onP(s / 114); }
+  return QIDX = out;
+}
+function qSearch(idx, words) {
+  const q = words.map(RECITE.rnorm).filter(Boolean); if (!q.length) return [];
+  const big = new Set(); for (let i = 0; i < q.length - 1; i++) big.add(q[i] + ' ' + q[i + 1]);
+  const res = [];
+  for (const v of idx) {
+    let sc = 0; const ws = new Set(v.w);
+    for (const w of q) if (ws.has(w)) sc += 1;
+    for (let i = 0; i < v.w.length - 1; i++) if (big.has(v.w[i] + ' ' + v.w[i + 1])) sc += 2;
+    if (sc > 0) res.push([sc / (q.length * 3 - 2 || 1), v]);
+  }
+  return res.sort((a, b) => b[0] - a[0]).slice(0, 5);
+}
+function verseFinder() {
+  SES = { kind: 'vf', i: 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: 'Trouver un verset' }; openSes(); $('#ses-combo').innerHTML = '';
+  let mic = null, state = 'idle', results = null, heard = '';
+  REC_STOP = () => { try { mic && mic.stop(); } catch (e) { } mic = null; };
+  const draw = (msg) => {
+    sBody.innerHTML = `<div class="qh">Trouver un verset</div><p class="mut">Récite quelques mots d’un verset (5 à 10 secondes) : l’appli cherche dans tout le Coran, sans internet.</p>
+      <div class="rcmic">${state === 'rec' ? `<button class="recb on" id="vf-b">${I('x')}</button><p class="mut">J’écoute… touche pour chercher</p>` : state === 'work' ? `<div class="rcspin"></div><p class="mut">${msg || 'Recherche…'}</p>` : `<button class="recb" id="vf-b">${I('mic')}</button><p class="mut">Touche le micro</p>`}</div>
+      ${heard ? `<p class="mut" style="font-size:13px">Entendu : <span dir="rtl" lang="ar">${esc(heard)}</span></p>` : ''}
+      ${results ? (results.length ? `<div class="vfres">${results.map(([sc, v]) => `<button data-vs="${v.s}" data-va="${v.a}"><b>${esc(TAJWEED.suras[v.s - 1][1])} ${v.s}:${v.a}</b><span class="ar" dir="rtl" lang="ar">${esc(MUSH[v.s].v[v.a - 1])}</span></button>`).join('')}</div>` : `<p>Aucun verset trouvé, réessaie en récitant plus de mots.</p>`) : ''}`;
+    setFoot(footBtn('Fermer', 'ghost', 'vf-x')); $('#vf-x').onclick = () => closeSes();
+    if ($('#vf-b')) $('#vf-b').onclick = async () => {
+      if (state === 'rec') { const m = mic; mic = null; state = 'work'; draw('Analyse…'); const pcm = m.slice(0, m.length); m.stop();
+        try { await RECITE.getASR(); heard = await RECITE.transcribe(pcm); draw('Recherche dans les 114 sourates…'); const idx = await quranIndex(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Chargement du Coran : ${Math.round(p * 100)} %`; }); results = qSearch(idx, heard.split(/\s+/)); } catch (e) { results = []; }
+        state = 'idle'; draw(); return; }
+      try { mic = await RECITE.liveMic(); state = 'rec'; results = null; heard = ''; draw(); setTimeout(() => { if (state === 'rec' && $('#vf-b')) $('#vf-b').click(); }, 12000); } catch (e) { toast('Micro refusé'); }
+    };
+    sBody.onclick = e => { const b = e.target.closest('[data-vs]'); if (b) { sBody.onclick = null; closeSes(); mushafRead(+b.dataset.vs, +b.dataset.va - 1); } };
+  };
   draw();
-  loadSura(n).then(m => { M0 = m; draw(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+}
+
+/* --- Quiz de mémorisation : la suite, le mot manquant, l'ordre --- */
+async function hifzQuiz(n) {
+  const m = await loadSura(n), V = m.v, steps = [];
+  if (V.length < 2) { toast('Sourate trop courte pour ce quiz'); return; }
+  const idx = shuf([...Array(V.length).keys()]);
+  for (const i of idx.slice(0, 10)) {
+    const r = Math.random();
+    if (r < 0.4 && i < V.length - 1) {
+      const o = shuf([i + 1, ...shuf([...Array(V.length).keys()].filter(j => j !== i + 1 && j !== i)).slice(0, 3)]).map(j => ({ txt: V[j], j }));
+      steps.push({ type: 'gq', head: `Quelle est la suite du verset ${i + 1} ?`, q: `<div class="qbig" dir="rtl"><span class="ar qctx" lang="ar">${esc(V[i])}</span></div>`, ans: o.find(x => x.j === i + 1), opts: o, arOpts: true, play: null, qfile: verseSrc(n, i + 2) });
+    } else {
+      const ws = V[i].split(' '); if (ws.length < 3) continue;
+      const k = 1 + Math.floor(Math.random() * (ws.length - 1)), pool = [...new Set(V.join(' ').split(' '))].filter(w => RECITE.rnorm(w) !== RECITE.rnorm(ws[k]));
+      const o = shuf([ws[k], ...shuf(pool).slice(0, 3)]).map(txt => ({ txt }));
+      steps.push({ type: 'gq', head: `Quel mot manque ? (verset ${i + 1})`, q: `<div class="qbig" dir="rtl"><span class="ar qctx" lang="ar">${ws.map((w, j) => j === k ? '<mark>…</mark>' : esc(w)).join(' ')}</span></div>`, ans: o.find(x => x.txt === ws[k]), opts: o, arOpts: true, qfile: verseSrc(n, i + 1) });
+    }
+  }
+  startSes('hq', shuf(steps), { title: TAJWEED.suras[n - 1][1], strong: false, noRetry: true });
 }
 
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */
@@ -1407,12 +1536,12 @@ function rGQ(s) {
   if (s.play) setTimeout(() => { if (SES && SES.steps[SES.i] === s) hear(s.play); }, 250);
   if (s.tjex) setTimeout(() => { if (SES && SES.steps[SES.i] === s) tjExPlay(s.tjex); }, 250);
   if (s.qsay) setTimeout(() => { if (SES && SES.steps[SES.i] === s) { s.qfile ? qPlay(s.qfile) : qSay(s.qsay); } }, 250);
-  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>` : `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
+  sBody.innerHTML = `<div class="qh">${esc(s.head)}</div>${s.q}${optsHTML(s.opts, x => x.txt ? (s.arOpts ? `<span class="ar arop" dir="rtl" lang="ar">${esc(x.txt)}</span>` : `<span ${s.big ? 'class="sndo"' : ''}>${esc(x.txt)}</span>`) : `<span>${M(x)}${MSAF(x.lang) && x.tr ? `<span class="ts">${esc(x.tr)}</span>` : ''}</span>`)}`;
   setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`);
   sBody.querySelector('.opts').onclick = e => {
     const b = e.target.closest('.opt'); if (!b || SES.answered) return; const i = +b.dataset.o, ok = i === ci;
     $$('.opt', sBody).forEach((o, j) => { if (j === ci) o.classList.add('ok'); else if (j === i) o.classList.add('ko'); else o.classList.add('dim'); });
-    answer(ok, s.ans.txt ? null : s.ans, s.why || ''); if (s.sayAfter) hear(s.ans);
+    answer(ok, s.ans.txt ? null : s.ans, s.why || ''); if (s.sayAfter) hear(s.ans); if (s.arOpts && s.qfile) { qStop(); qPlay(s.qfile); }
     if (s.ans.txt && !ok) { $('.fbt div', sFoot).insertAdjacentHTML('beforeend', `<p>Réponse : <b>${esc(s.ans.txt)}</b></p>`); }
   };
 }
