@@ -232,6 +232,44 @@ function renderTalk() {
 }
 
 /* ---------- Écran Moi ---------- */
+/* Carte de régularité (12 semaines) */
+function heatHTML() {
+  const W = 15, cells = [], t0 = new Date(); const dow = (t0.getDay() + 6) % 7;
+  for (let k = -((W - 1) * 7 + dow); k <= 0; k++) { const d = dayOff(k); const v = ST.xp[d] || 0; const lv = v === 0 ? (frozen(d) ? 'f' : 0) : v < ST.goal / 2 ? 1 : v < ST.goal ? 2 : v < ST.goal * 2 ? 3 : 4; cells.push(`<i class="h${lv}" title="${d} : ${v} XP"></i>`); }
+  const active = Object.keys(ST.xp).filter(d => ST.xp[d] > 0).length;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Ma régularité</b><span class="mut" style="font-size:13px">${active} jour${active > 1 ? 's' : ''} d’étude</span></div><div class="heat">${cells.join('')}</div>
+    <div class="heatleg"><span class="mut">moins</span><i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span class="mut">plus</span><i class="hf"></i><span class="mut">vacances</span></div>
+    <div style="display:flex;gap:8px;margin-top:10px">${ST.freeze && ST.freeze.to >= today() ? `<button class="mini" id="vac-off">${I('x')}Fin des vacances (jusqu’au ${ST.freeze.to.split('-').reverse().join('/')})</button>` : `<button class="mini" id="vac-on">${I('flame')}Mode vacances</button>`}</div></div>`;
+}
+const GOALDEF = { xp: ['XP dans la semaine', 'xp'], days: ['Jours d’étude dans la semaine', 'days'], sura: ['Sourate à réciter chaque semaine', 'sura'] };
+function weekKeys() { const t = new Date(), dow = (t.getDay() + 6) % 7; return Array.from({ length: dow + 1 }, (_, i) => dayOff(i - dow)); }
+function goalProgress(g) {
+  const wk = weekKeys();
+  if (g.t === 'xp') return wk.reduce((a, d) => a + (ST.xp[d] || 0), 0);
+  if (g.t === 'days') return wk.filter(d => (ST.xp[d] || 0) > 0).length;
+  if (g.t === 'sura') { const h = (P('qur').rcLog || {})[g.s] || []; return h.filter(d => wk.includes(d)).length; }
+  return 0;
+}
+function goalsHTML() {
+  const G = ST.goals || [];
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Mes objectifs de la semaine</b><button class="mini" id="goal-add">${I('target')}Ajouter</button></div>
+    ${G.length ? G.map((g, i) => { const p = goalProgress(g), pc = Math.min(100, Math.round(p / g.n * 100)); return `<div class="goal"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${g.t === 'sura' ? `Réciter ${esc(TAJWEED.suras[g.s - 1][1])} ${g.n} fois` : g.t === 'xp' ? `${g.n} XP` : `${g.n} jours d’étude`}</span><span>${p}/${g.n} <button class="gx" data-gx="${i}">${I('x')}</button></span></div><div class="prog"><i style="width:${pc}%"></i></div></div>`; }).join('') : `<p class="mut" style="font-size:13.5px;margin:6px 0 0">Par exemple : « Al-Kahf chaque vendredi » ou « 5 jours d’étude par semaine ».</p>`}</div>`;
+}
+function goalSheet() {
+  openSheet(`<h2>Nouvel objectif</h2><div class="gform">
+    <label>Type <select id="g-t"><option value="days">Jours d’étude par semaine</option><option value="xp">XP par semaine</option>${window.TAJWEED ? '<option value="sura">Réciter une sourate</option>' : ''}</select></label>
+    <label id="g-sl" hidden>Sourate <select id="g-s">${(window.TAJWEED ? TAJWEED.suras : []).map(([a, t], i) => `<option value="${i + 1}" ${i + 1 === 18 ? 'selected' : ''}>${i + 1}. ${esc(t)}</option>`).join('')}</select></label>
+    <label>Nombre <input id="g-n" type="number" min="1" value="5"></label>
+    <button class="btn wide" id="g-ok">${I('check')}Créer l’objectif</button></div>`, r => {
+    $('#g-t', r).onchange = e => { $('#g-sl', r).hidden = e.target.value !== 'sura'; $('#g-n', r).value = e.target.value === 'xp' ? 300 : e.target.value === 'sura' ? 1 : 5; };
+    $('#g-ok', r).onclick = () => { const t = $('#g-t', r).value, n = Math.max(1, +$('#g-n', r).value || 1), g = { t, n }; if (t === 'sura') g.s = +$('#g-s', r).value; ST.goals = ST.goals || []; ST.goals.push(g); save(); closeSheet(); render(); };
+  });
+}
+function vacSheet() {
+  openSheet(`<h2>Mode vacances</h2><p class="mut">Pendant ces jours, ta série de jours ne sera pas cassée si tu n’étudies pas.</p><div class="gform"><label>Jusqu’au <input type="date" id="v-to" value="${dayOff(7)}" min="${today()}"></label><button class="btn wide" id="v-ok">${I('check')}Activer</button></div>`, r => {
+    $('#v-ok', r).onclick = () => { ST.freeze = { from: today(), to: $('#v-to', r).value || dayOff(7) }; save(); closeSheet(); render(); toast('Mode vacances activé'); };
+  });
+}
 function renderMe() {
   const days = Array.from({ length: 7 }, (_, i) => dayOff(i - 6)), mx = Math.max(ST.goal, ...days.map(d => ST.xp[d] || 0));
   const wd = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
@@ -243,6 +281,8 @@ function renderMe() {
     <div class="card"><div class="big" style="color:#f08a00">${streakNow()}</div><div class="mut">jours de suite · record ${ST.streak.best || 0}</div></div>
     <div class="card"><div class="big">${xpTotal()}</div><div class="mut">XP au total</div></div>
   </div>
+  ${heatHTML()}
+  ${goalsHTML()}
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Cette semaine</b><span class="mut" style="font-size:14px">objectif ${ST.goal} XP / jour</span></div>
     <div class="bars">${days.map(d => { const v = ST.xp[d] || 0; return `<div><span>${v || ''}</span><i class="${v >= ST.goal ? 'goal' : ''}" style="height:${Math.max(3, v / mx * 100)}%"></i>${wd[new Date(d + 'T12:00').getDay()]}</div>`; }).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">${[10, 30, 50, 100].map(g => `<button class="chip ${ST.goal === g ? 'on' : ''}" data-goal="${g}">${g} XP</button>`).join('')}</div></div>
@@ -268,6 +308,10 @@ function renderMe() {
   const v = $('#v-me');
   v.onclick = e => {
     const g = e.target.closest('[data-goal]'), m = e.target.closest('[data-m]');
+    if (e.target.closest('#goal-add')) { goalSheet(); return; }
+    if (e.target.closest('#vac-on')) { vacSheet(); return; }
+    if (e.target.closest('#vac-off')) { ST.freeze = null; save(); render(); return; }
+    const gx = e.target.closest('[data-gx]'); if (gx) { ST.goals.splice(+gx.dataset.gx, 1); save(); render(); return; }
     if (g) { ST.goal = +g.dataset.goal; save(); render(); }
     if (m) ({ sounds: soundsGuide, alpha: alphaGuide, gram: gramGuide, mine: mineGuide, backup: backupGuide, relire: reviewExport })[m.dataset.m]();
   };
@@ -840,13 +884,14 @@ function dicoSearch(q) {
 
 function toolsHTML() {
   const Lg = L(), ns = (Lg.stories || []).length, sd = (Lg.stories || []).filter(s => P().dlg['story:' + s.id]).length;
-  if (ST.lang === 'qur') { const tq = [['rc', 'mic', 'Réciter et vérifier', 'L’appli t’écoute et te corrige'], ['tj', 'star', 'Tajwid', 'Règles, couleurs, prolongations'], ['mus', 'book', 'Tout le Coran', '114 sourates en couleurs'], ['sur', 'book', 'Sourates', '12 sourates courtes mot à mot'], ['roots', 'scale', 'Racines', 'Les familles de mots'], ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'], ['sons', 'ear', 'Sons difficiles', 'ع ء, ح ه, ق ك…'], ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'], ['rec', 'mic', 'Ta voix', 'Enregistre une récitation']]; return `<div class="tools">${tq.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`; }
+  if (ST.lang === 'qur') { const tq = [['rc', 'mic', 'Réciter et vérifier', 'L’appli t’écoute et te corrige'], ['hmap', 'target', 'Ma carte du Coran', 'Sourates mémorisées et à réviser'], ['tj', 'star', 'Tajwid', 'Règles, couleurs, prolongations'], ['mus', 'book', 'Tout le Coran', '114 sourates en couleurs'], ['sur', 'book', 'Sourates', '12 sourates courtes mot à mot'], ['roots', 'scale', 'Racines', 'Les familles de mots'], ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'], ['sons', 'ear', 'Sons difficiles', 'ع ء, ح ه, ق ك…'], ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'], ['rec', 'mic', 'Ta voix', 'Enregistre une récitation']]; return `<div class="tools">${tq.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`; }
   const t = [
     ['gram', 'gram', 'Grammaire', 'Conjugaison, féminin, pluriel, phrases'],
     ['story', 'book', 'Histoires', `${sd}/${ns} lues`],
     ['audio', 'ear', 'Mains libres', 'Réviser à l’oreille'],
     ST.lang === 'kab' && (window.KABNAT || []).length ? ['nat', 'ear', 'Vraies voix', `${KABNAT.length} phrases dites par des Kabyles`] : null,
     ST.lang !== 'kab' ? ['trace', 'abc', 'Tracer', 'Écrire les lettres au doigt'] : null,
+    ['shadow', 'speak', 'Shadowing', 'Écoute et répète comme un interprète'],
     ['pron', 'mic', 'Ma prononciation', 'Enregistre-toi et compare avec le modèle'],
     ['rec', 'mic', 'Voix de la famille', 'Un proche enregistre les mots'],
     ['sons', 'ear', 'Sons difficiles', 'Entraîner l’oreille aux sons pièges'],
@@ -855,7 +900,7 @@ function toolsHTML() {
   ].filter(Boolean);
   return `<div class="tools">${t.map(([k, ic, n, d]) => `<button class="tool" data-tool="${k}"><span class="ic">${I(ic)}</span><span><b>${n}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
-function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, pron: pronWorkshop, sur: quranHub, roots: rootsSheet, tj: tjHub, mus: mushafIndex, rc: reciteIndex })[k](); }
+function openTool(k) { ({ gram: gramHub, story: storyList, audio: audioMode, trace: traceMode, comp: compareSheet, nat: natSheet, sons: soundsSheet, prov: provSheet, rec: recSheet, pron: pronWorkshop, shadow: shadowSheet, hmap: hifzMap, sur: quranHub, roots: rootsSheet, tj: tjHub, mus: mushafIndex, rc: reciteIndex })[k](); }
 
 
 /* ======================================================================
@@ -1224,11 +1269,16 @@ function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVe
 function mushafRead(n, focus) {
   const [ar, tr, fr] = TAJWEED.suras[n - 1];
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
-    <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
+    <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
     <div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
       $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
       $('#mr-stop', r).onclick = () => qStop();
+      $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
+        F.innerHTML = `<div class="loopf"><label>Du verset<select id="lp-a">${opt(1, N, 1)}</select></label><label>Au verset<select id="lp-b">${opt(1, N, Math.min(N, 3))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`;
+        $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value; const seq = []; for (let p = 0; p < np; p++) for (let i = A; i <= B; i++) for (let k = 0; k < nv; k++) seq.push(i);
+          qStop(); const tk = QSEQ; const go = q => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || q >= seq.length || $('#sheet').hidden) return; const i = seq[q], el = $(`[data-mv="${i}"]`, r); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } qPlay(verseSrc(n, i + 1), () => setTimeout(() => go(q + 1), 600)); }; go(0); toast(`Boucle : ${seq.length} lectures`); };
+      };
       $('#mr-rc', r).onclick = () => { qStop(); closeSheet(); reciteMode(n, 0); };
       $('#mr-leg', r).onclick = () => { const L = $('#mr-legend', r); L.hidden = !L.hidden; if (!L.innerHTML) L.innerHTML = `<div class="tjleg">${TAJWEED.rules.filter(x => x.ex.length).map(x => `<span><i class="tjsw tj${tjIdx(x.id)}bg"></i>${esc(x.fr)}</span>`).join('')}</div>`; };
       loadSura(n).then(m => {
@@ -1246,7 +1296,7 @@ function mushafRead(n, focus) {
 let QUIZPICK = false;
 function rcTop() {
   const pq = P('qur'), H = pq.hifz || {}, due = Object.keys(H).filter(s => H[s].next <= today()).map(Number), mist = Object.entries(pq.mist || {}).filter(([k, v]) => !v.fixed).slice(-12);
-  return `<div class="qsbar" style="position:static"><button class="btn ghost" id="rc-find">${I('ear')}Trouver un verset</button><button class="btn ghost" id="rc-quiz">${I('target')}Quiz de mémo</button></div>
+  return `<div class="qsbar" style="position:static"><button class="btn ghost" id="rc-find">${I('ear')}Trouver un verset</button><button class="btn ghost" id="rc-quiz">${I('target')}Quiz de mémo</button><button class="btn ghost" id="rc-map">${I('star')}Ma carte</button></div>
     ${due.length ? `<h3 class="sec-t">Révision du jour</h3><div class="rcchips">${due.map(s => `<button data-rs="${s}">${esc(TAJWEED.suras[s - 1][1])}</button>`).join('')}</div>` : ''}
     ${mist.length ? `<h3 class="sec-t">Versets à revoir</h3><div class="rcchips">${mist.map(([k]) => { const [s, a] = k.split(':'); return `<button data-rs="${s}" data-ra="${a}">${esc(TAJWEED.suras[s - 1][1])} ${a}</button>`; }).join('')}</div>` : ''}
     ${Object.keys(H).length ? `<p class="mut" style="font-size:13px">Sourates mémorisées : ${Object.keys(H).map(s => esc(TAJWEED.suras[s - 1][1])).join(', ')}</p>` : ''}
@@ -1262,6 +1312,7 @@ function reciteIndex() {
       $('#rc-q', r).oninput = e => { const q = norm(e.target.value); $$('[data-rs]', r).forEach(b => b.hidden = q && !norm(b.dataset.k).includes(q)); };
       r.addEventListener('click', e => { const b = e.target.closest('[data-rs]'); if (b) { closeSheet(); if (QUIZPICK) { QUIZPICK = false; hifzQuiz(+b.dataset.rs); } else reciteMode(+b.dataset.rs, b.dataset.ra ? +b.dataset.ra - 1 : 0); } });
       $('#rc-find', r).onclick = () => { closeSheet(); verseFinder(); };
+      $('#rc-map', r).onclick = () => hifzMap();
       $('#rc-quiz', r).onclick = () => { QUIZPICK = true; toast('Choisis la sourate du quiz'); $('#rc-q', r).focus(); };
     });
 }
@@ -1373,6 +1424,7 @@ function reciteMode(n, i0) {
     const N = V.length, upto = Math.min(cur, N), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
     const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
     const pq2 = P('qur'); pq2.rc = pq2.rc || {}; pq2.rc[n] = Math.max(pq2.rc[n] || 0, perfect);
+    if (upto === N) { pq2.rcLog = pq2.rcLog || {}; (pq2.rcLog[n] = pq2.rcLog[n] || []).push(today()); pq2.rcLog[n] = pq2.rcLog[n].slice(-60); }
     if (upto === N && perfect === N) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); pq2.hifz[n] = h; }
     save();
     sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
@@ -1445,6 +1497,82 @@ async function hifzQuiz(n) {
     }
   }
   startSes('hq', shuf(steps), { title: TAJWEED.suras[n - 1][1], strong: false, noRetry: true });
+}
+
+
+/* ======================= Shadowing (écoute et répète en même temps) ======================= */
+function shadowPool(lang = ST.lang) {
+  let p = [];
+  if (lang === 'kab') p = natItems().concat(allItems('kab').filter(i => i.sent && natAudio(i) && !natAudio(i).tts));
+  else p = allItems(lang).filter(i => i.sent && !i.letter && canHear(i));
+  p = p.concat(sitList(lang).flatMap(s => s.items).filter(canHear), provList(lang).filter(canHear));
+  const seen = new Set(); return p.filter(i => { const k = mainText(i); if (seen.has(k)) return false; seen.add(k); return mainTok(i).length >= 2; });
+}
+function shadowSheet() {
+  const P0 = shadowPool(), short = P0.filter(i => mainTok(i).length <= 4), long = P0.filter(i => mainTok(i).length > 4);
+  openSheet(`<h2>Shadowing</h2><p class="mut" style="margin-top:-4px;font-size:14px">La technique des interprètes : écoute une phrase, répète-la tout de suite en imitant le rythme et la mélodie, puis compare ta voix avec le modèle. 10 minutes par jour suffisent pour gagner en aisance.</p>
+    <div style="display:grid;gap:10px;margin:12px 0"><button class="btn" data-sh="s" ${short.length < 3 ? 'disabled' : ''}>${I('speak')}Phrases courtes · ${short.length}</button><button class="btn ghost" data-sh="l" ${long.length < 3 ? 'disabled' : ''}>${I('speak')}Phrases longues · ${long.length}</button></div>
+    <label class="tjtog"><input type="checkbox" id="sh-auto" ${SET().shAuto !== false ? 'checked' : ''}> Mains libres : enchaîner automatiquement</label>
+    ${ST.lang === 'kab' ? '<p class="credit">Voix kabyles réelles (Tatoeba, Common Voice) quand elles existent.</p>' : ''}`,
+    r => {
+      $('#sh-auto', r).onchange = e => { const p = P(); p.set = p.set || {}; p.set.shAuto = e.target.checked; save(); };
+      r.addEventListener('click', e => { const b = e.target.closest('[data-sh]'); if (!b) return; closeSheet(); startShadow(shuf(b.dataset.sh === 's' ? short : long).slice(0, 10)); });
+    });
+}
+function startShadow(list) {
+  if (!list.length) return;
+  SES = { kind: 'sh', i: 0, steps: list, ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: 'Shadowing' }; openSes(); $('#ses-combo').innerHTML = '';
+  const auto = SET().shAuto !== false, micOK = MIC_OK(); let tk = 0;
+  REC_STOP = () => { tk++; try { vrecStop(true); } catch (e) { } qStop(); };
+  const toks = it => String(mainText(it)).split(/\s+/);
+  function karaoke(it, dur) {
+    const ws = toks(it), tot = ws.reduce((a, w) => a + w.length + 1, 0), my = tk; let acc = 0;
+    ws.forEach((w, k) => { const at = acc / tot * dur * 1000; acc += w.length + 1; setTimeout(() => { if (my !== tk) return; $$('.shw').forEach((el, q) => el.classList.toggle('on', q === k)); }, at); });
+    setTimeout(() => { if (my === tk) $$('.shw').forEach(el => el.classList.remove('on')); }, dur * 1000 + 200);
+  }
+  function playModel(it, cb) {
+    const src = audioSrc(it), my = tk;
+    if (src) { qStop(); curAudio = new Audio(src); curAudio.onloadedmetadata = () => karaoke(it, isFinite(curAudio.duration) ? curAudio.duration : 2); curAudio.onended = () => { if (my === tk) cb && cb(curAudio.duration || 2); }; curAudio.play().catch(() => cb && cb(2)); return; }
+    const t0 = Date.now(); hearThen(it, () => { if (my === tk) cb && cb((Date.now() - t0) / 1000); }); karaoke(it, Math.max(1.2, String(mainText(it)).length * 0.075));
+  }
+  function show() {
+    if (!SES || SES.kind !== 'sh') return;
+    const it = SES.steps[SES.i]; $('#ses-prog').style.width = (SES.i / SES.steps.length * 100) + '%';
+    sBody.innerHTML = `<div class="qh">Phrase ${SES.i + 1} sur ${SES.steps.length}</div>
+      <div class="shbox"><div class="shtxt" ${MSAF(it.lang) || it.lang === 'souf' ? '' : ''}>${toks(it).map(w => `<span class="shw">${esc(w)}</span>`).join(' ')}</div>${Sx(it)}<div class="fr">${esc(it.f)}</div>${voiceCredit(it) ? `<p class="credit">${esc(voiceCredit(it))}</p>` : ''}</div>
+      <div class="shstep" id="sh-st"></div>`;
+    setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${footBtn('Réécouter', 'ghost', 'sh-r')}${footBtn('Comparer', 'ghost', 'sh-c')}${footBtn(SES.i >= SES.steps.length - 1 ? 'Terminer' : 'Suivante', '', 'sh-n')}</div>`);
+    $('#sh-r').onclick = () => cycle(it);
+    $('#sh-c').onclick = () => { if (VREC.url) compareVoices(it); else toast('Enregistre-toi d’abord'); };
+    $('#sh-n').onclick = next;
+    cycle(it);
+  }
+  function step(t) { const el = $('#sh-st'); if (el) el.innerHTML = t; }
+  function cycle(it) {
+    tk++; const my = tk; VREC.url = null;
+    step(`${I('ear')} Écoute…`);
+    playModel(it, dur => {
+      if (my !== tk) return;
+      if (!micOK) { step('Répète à voix haute, puis passe à la suivante.'); return; }
+      const win = Math.min(15, dur * 1.4 + 1.2);
+      step(`<div class="shrec">${I('mic')} À toi ! <div class="prog" style="width:100%"><i id="sh-bar" style="width:0%"></i></div></div>`);
+      vrecStart().then(() => { if (my !== tk) return; step(`${I('scale')} Le modèle, puis toi…`); compareVoices(it); SES.ok++; if (auto) setTimeout(() => { if (my === tk) { const a = curAudio; const go = () => { if (my === tk) setTimeout(() => my === tk && next(), 900); }; if (a && !a.ended) a.onended = go; else go(); } }, (dur + 0.6) * 1000 + 400); }).catch(() => step('Micro refusé : répète à voix haute.'));
+      const t0 = Date.now(), iv = setInterval(() => { const b = $('#sh-bar'); if (my !== tk || !b) { clearInterval(iv); return; } const p = (Date.now() - t0) / (win * 1000); b.style.width = Math.min(100, p * 100) + '%'; if (p >= 1) { clearInterval(iv); vrecStop(); } }, 100);
+    });
+  }
+  function next() { tk++; qStop(); vrecStop(true); if (SES.i >= SES.steps.length - 1) { addXP(5); sBody.innerHTML = `<div class="end"><h2>Bravo, belle séance !</h2><p class="big">${SES.steps.length}</p><p class="mut">phrases répétées · +5 XP</p></div>`; setFoot(footBtn('Fermer', '', 'sh-x')); $('#sh-x').onclick = () => { closeSes(); render(); }; qBump('review'); return; } SES.i++; show(); }
+  show();
+}
+
+/* ======================= Carte du hifz ======================= */
+function hifzMap() {
+  const pq = P('qur'), H = pq.hifz || {}, RC = pq.rc || {}, M2 = pq.mist || {}, t = today();
+  const st = s => H[s] ? (H[s].next <= t ? 'due' : 'mem') : Object.keys(M2).some(k => k.startsWith(s + ':') && !M2[k].fixed) ? 'err' : RC[s] ? 'part' : 'none';
+  const cnt = { mem: 0, due: 0, err: 0, part: 0, none: 0 }; for (let s = 1; s <= 114; s++) cnt[st(s)]++;
+  openSheet(`<h2>Ma carte du Coran</h2><p class="mut" style="margin-top:-4px;font-size:14px">Chaque case est une sourate. Elle devient verte quand tu la récites en entier sans faute, puis orange quand c’est le moment de la réviser.</p>
+    <div class="hleg"><span><i class="hm-mem"></i>Mémorisée · ${cnt.mem}</span><span><i class="hm-due"></i>À réviser · ${cnt.due}</span><span><i class="hm-err"></i>Erreurs à corriger · ${cnt.err}</span><span><i class="hm-part"></i>Commencée · ${cnt.part}</span></div>
+    <div class="hmap">${Array.from({ length: 114 }, (_, i) => i + 1).map(s => `<button class="hm-${st(s)}" data-hs="${s}" title="${esc(TAJWEED.suras[s - 1][1])}">${s}</button>`).join('')}</div>`,
+    r => r.addEventListener('click', e => { const b = e.target.closest('[data-hs]'); if (b) { closeSheet(); reciteMode(+b.dataset.hs, 0); } }));
 }
 
 /* ---------- Vraies voix (enregistrements Tatoeba) ---------- */
@@ -1754,6 +1882,6 @@ ORDER.forEach(prepLang);
 if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
-window.RACINES = { render, get SES() { return SES; } };
+window.RACINES = { render, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 if (!ST.welcomed) welcome();
 }

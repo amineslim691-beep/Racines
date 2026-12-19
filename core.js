@@ -221,20 +221,44 @@ function addXP(n) {
   if (n <= 0) return;
   const d = today(); ST.xp[d] = (ST.xp[d] || 0) + n;
   const s = ST.streak;
-  if (s.last !== d) { s.n = s.last === dayOff(-1) ? s.n + 1 : 1; s.last = d; s.best = Math.max(s.best || 0, s.n); }
+  if (s.last !== d) { s.n = (s.last === dayOff(-1) || streakAlive()) ? s.n + 1 : 1; s.last = d; s.best = Math.max(s.best || 0, s.n); }
   save();
 }
 const xpToday = () => ST.xp[today()] || 0;
 const xpTotal = () => Object.values(ST.xp).reduce((a, b) => a + b, 0);
-function streakNow() { const s = ST.streak; return (s.last === today() || s.last === dayOff(-1)) ? s.n : 0; }
+/* Mode vacances : les jours gelés ne cassent pas la série */
+function frozen(d) { const f = ST.freeze; return !!(f && f.from <= d && d <= f.to); }
+function streakAlive() { const s = ST.streak; if (!s.last) return false; for (let k = -1; k > -400; k--) { const d = dayOff(k); if (d <= s.last) return true; if (!frozen(d)) return false; } return false; }
+function streakNow() { const s = ST.streak; return (s.last === today() || s.last === dayOff(-1) || streakAlive()) ? s.n : 0; }
 function srsGet(it) { return P(it.lang).srs[it.id]; }
-function srsLearn(it) { const r = P(it.lang).srs; if (!r[it.id]) r[it.id] = { b: 1, due: Date.now() + DAY, ok: 0, ko: 0 }; }
+/* Révisions espacées : algorithme FSRS (Free Spaced Repetition Scheduler, celui d'Anki), rétention visée 90 % */
+const FW = [0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755];
+const FDEC = -0.5, FFAC = 19 / 81, FRET = 0.9;
+const fClampD = d => Math.min(10, Math.max(1, d));
+const fD0 = g => fClampD(FW[4] - (g - 3) * FW[5]);
+const fR = (t, s) => Math.pow(1 + FFAC * t / s, FDEC);
+const fIvl = s => Math.max(1, Math.round(s / FFAC * (Math.pow(FRET, 1 / FDEC) - 1)));
+const fLevel = s => s < 1.5 ? 1 : s < 4 ? 2 : s < 10 ? 3 : s < 25 ? 4 : s < 70 ? 5 : 6;
+function fsrsFix(e) { if (e.s == null) { const iv = IV[e.b || 1] || 1; e.s = Math.max(0.5, iv); e.d = 5; e.last = (e.due || Date.now()) - iv * DAY; } return e; }
+function fsrsReview(e, g) {
+  fsrsFix(e); const now = Date.now(), t = Math.max(0, (now - (e.last || now)) / DAY), R = fR(t, e.s);
+  if (g === 1) { e.s = Math.max(0.1, Math.min(e.s, FW[11] * Math.pow(e.d, -FW[12]) * (Math.pow(e.s + 1, FW[13]) - 1) * Math.exp(FW[14] * (1 - R)))); }
+  else { const hard = g === 2 ? FW[15] : 1, easy = g === 4 ? FW[16] : 1; e.s = e.s * (1 + Math.exp(FW[8]) * (11 - e.d) * Math.pow(e.s, -FW[9]) * (Math.exp(FW[10] * (1 - R)) - 1) * hard * easy); }
+  e.d = fClampD(FW[7] * fD0(3) + (1 - FW[7]) * (e.d - FW[6] * (g - 3)));
+  e.last = now; e.b = fLevel(e.s);
+  e.due = g === 1 ? now + 10 * 6e4 : now + fIvl(e.s) * DAY;
+}
+function srsLearn(it) { const r = P(it.lang).srs; if (!r[it.id]) r[it.id] = { b: 1, s: FW[2], d: fD0(3), last: Date.now(), due: Date.now() + DAY, ok: 0, ko: 0 }; }
 function srsAnswer(it, ok, strong) {
-  const r = P(it.lang).srs; const e = r[it.id] || (r[it.id] = { b: 0, due: 0, ok: 0, ko: 0 });
-  if (ok) { e.ok++; if (strong) { e.b = Math.min(6, e.b + 1); e.due = Date.now() + IV[e.b] * DAY; } else if (!e.b) e.b = 1; }
-  else { e.ko++; e.b = Math.max(1, e.b - 1); e.due = Date.now() + 10 * 6e4; }
+  const r = P(it.lang).srs; const e = r[it.id] || (r[it.id] = { b: 0, s: FW[2], d: fD0(3), last: Date.now(), due: 0, ok: 0, ko: 0 });
+  fsrsFix(e);
+  if (ok) { e.ok++; if (strong && e.due <= Date.now() + DAY / 2) fsrsReview(e, 3); else if (!e.b) e.b = 1; }
+  else { e.ko++; fsrsReview(e, 1); }
+  logDay(ok ? 1 : 0);
   save();
 }
+/* Journal d'activité (carte de régularité) */
+function logDay(n) { const k = today(); ST.days = ST.days || {}; ST.days[k] = (ST.days[k] || 0) + 1; }
 function learned(lang = ST.lang) { return allItems(lang).filter(it => P(lang).srs[it.id]); }
 function dueItems(lang = ST.lang) { const now = Date.now(); return learned(lang).filter(it => P(lang).srs[it.id].due <= now); }
 function mastered(lang = ST.lang) { return learned(lang).filter(it => P(lang).srs[it.id].b >= 4).length; }
