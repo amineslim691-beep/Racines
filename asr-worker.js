@@ -10,17 +10,21 @@ function rnorm(w) {
 function makeBias(tok, ref, beta, K) {
   const R = ref.map(rnorm).filter(Boolean);
   class RefBias extends T.LogitsProcessor {
-    constructor() { super(); this.init = null; }
+    constructor() { super(); this.init = null; this.base = 4; }
     _call(input_ids, logits) {
       for (let b = 0; b < input_ids.length; b++) {
         const all = input_ids[b].map(Number);
         if (this.init == null) this.init = all.length;
         const ids = all.slice(this.init), data = logits[b].data;
+        // anti-boucle : si les 5 derniers jetons répètent les 5 précédents, on termine
+        if (ids.length >= 10) { const L = ids.length; let rep = true; for (let q = 1; q <= 5; q++) if (ids[L - q] !== ids[L - q - 5]) { rep = false; break; } if (rep) { data.fill(-Infinity); data[50257] = 0; continue; } }
+        if (ids.length >= 3 && ids.length % 2 === 0) { const ws = rnorm(tok.decode(all.slice(this.base), { skip_special_tokens: true })).trim().split(/\s+/).filter(Boolean); const L = ws.length; if (L >= 6) { const t3 = ws.slice(L - 4, L - 1).join(' '); for (let q = 0; q + 3 <= L - 4; q++) if (ws.slice(q, q + 3).join(' ') === t3) { data.fill(-Infinity); data[50257] = 0; break; } } }
         // meilleurs candidats
         const top = []; for (let v = 0; v < data.length; v++) { const x = data[v]; if (top.length < K) { top.push(v); if (top.length === K) top.sort((a, c) => data[c] - data[a]); } else if (x > data[top[K - 1]]) { let k = K - 1; while (k > 0 && data[top[k - 1]] < x) { top[k] = top[k - 1]; k--; } top[k] = v; } }
         // position attendue d'après les mots déjà décodés
+        let first = true;
         for (const c of top) {
-          if (c >= 50257) continue;
+          if (c >= 50257) { first = false; continue; }
           const txt = rnorm(tok.decode(ids.concat([c]), { skip_special_tokens: true })).replace(/\uFFFD+$/, '');
           const ws = txt.trim().split(/\s+/).filter(Boolean); if (!ws.length) continue;
           const done = txt.endsWith(' ') ? ws : ws.slice(0, -1), part = txt.endsWith(' ') ? '' : ws[ws.length - 1];
@@ -28,7 +32,8 @@ function makeBias(tok, ref, beta, K) {
           let ok = false;
           if (part) { for (let k = p; k < Math.min(R.length, p + 3); k++) if (R[k].startsWith(part)) { ok = true; break; } }
           else ok = done.length && R.slice(Math.max(0, p - 1), p + 1).length > 0 && (R[p - 1] === done[done.length - 1] || R[p - 2] === done[done.length - 1]);
-          if (ok) data[c] += beta;
+          if (ok) { data[c] += beta; if (first) break; }
+          first = false;
         }
       }
       return logits;
@@ -53,11 +58,17 @@ self.onmessage = async e => {
     } else if (d.type === 'run') {
       const P = ASR[d.model];
       if (d.ref && d.ref.length && d.beta > 0) {
-        const { input_features } = await P.processor(d.pcm);
+        // Fenêtre courte : spectrogramme et encodeur limités à la durée utile (bien plus rapide que 30 s)
+        const tA = performance.now(), F = d.short ? Math.min(3000, Math.max(300, Math.ceil((d.pcm.length / 160 + 40) / 100) * 100)) : 3000;
+        const { input_features } = await P.processor.feature_extractor(d.pcm, { max_length: F * 160 }); const tF = performance.now() - tA;
+        const t0 = performance.now();
         const lp = new T.LogitsProcessorList(); lp.push(makeBias(P.tokenizer, d.ref, d.beta, 12));
-        const out = await P.model.generate({ inputs: input_features, language: d.language || 'arabic', task: 'transcribe', logits_processor: lp, max_new_tokens: 200 });
+        const gc = P.model.generation_config, init = [gc.decoder_start_token_id, gc.lang_to_id['<|ar|>'], gc.task_to_id['transcribe'], gc.no_timestamps_token_id];
+        // Les mots déjà validés sont donnés d'avance au décodeur : il ne décode que la suite (bien plus rapide)
+        const pre = d.prefix ? Array.from(P.tokenizer.encode(' ' + d.prefix.trim(), { add_special_tokens: false })) : [];
+        const out = await P.model.generate({ inputs: input_features, decoder_input_ids: init.concat(pre), logits_processor: lp, max_new_tokens: Math.max(6, Math.min(200, Math.ceil(d.pcm.length / 16000 * 5) + 6 - pre.length)) });
         const text = P.tokenizer.batch_decode(out, { skip_special_tokens: true })[0];
-        self.postMessage({ type: 'result', id: d.id, text: String(text || '').trim() });
+        self.postMessage({ type: 'result', id: d.id, text: String(text || '').trim(), ms: performance.now() - t0, tf: tF, nt: out.dims ? out.dims[1] : 0, np: pre.length });
       } else {
         const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (d.language) o.language = d.language;
         const r = await P(d.pcm, o);

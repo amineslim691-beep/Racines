@@ -1379,122 +1379,138 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, V = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
-  let cur = i0 || 0, ptr = 0, anchor = 0, lastLen = 0, refStart = 0, done = false, peeks = 0, level = 0, blockedAt = -1, lastPassMs = 0, vStart = 0, checking = false;
-  const BETA = RC_BETA;
-  const S = []; // statuts par verset : tableau de 'pend' | 'ok' | 'wrong' | 'missing' | 'peek'
-  const H = []; // mots entendus à la place
+  let M0 = null, V = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
+  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0;
+  const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
   RECITE.getASR(p => { prog = p; paintStatus(); }).then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
-  function wordsOf(i) { return V[i]; }
+  const gOf = (i, k) => VB[i] + k;
   function paint() {
     if (!SES || SES.kind !== 'rc') return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
     sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar qf" dir="rtl" lang="ar">${ar}</span></div>
       <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label></div>
-      <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" data-v="${i}">${ws.map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('')}</div>
+      <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="${vCls(i)}" data-v="${i}">${verseInner(i)}</span> `).join('')}</div>
       <div id="rc-status" class="rcstatus"></div>`;
     $('#rc-hide').onchange = e => { hide = e.target.checked; pq.set.rcHide = hide; save(); paint(); };
     $('#rc-strict').onchange = e => { strict = e.target.checked; pq.set.rcStrict = strict; save(); };
     $('#rc-page').onclick = e => {
       const w = e.target.closest('[data-w]'), v = e.target.closest('[data-v]');
-      if (w && hide) { const [i, k] = w.dataset.w.split(':').map(Number); if ((S[i][k] || 'pend') === 'pend') { S[i][k] = 'peek'; peeks++; paintWord(i, k); } return; }
-      if (v && !running) { cur = +v.dataset.v; ptr = 0; paint(); }
+      if (w && hide) { const [i, k] = w.dataset.w.split(':').map(Number); if ((S[i][k] || 'pend') === 'pend' && gOf(i, k) >= gp) { S[i][k] = 'peek'; peeks++; paintVerse(i); return; } }
+      if (v) jumpTo(+v.dataset.v);
     };
     paintStatus(); scrollCur();
     setFoot(`<div class="rcfoot">${footBtn('Écouter', 'ghost', 'rc-l')}<button class="recb ${running ? 'on' : ''}" id="rc-b" ${okMic ? '' : 'disabled'}>${I(running ? 'x' : 'mic')}</button>${footBtn('Terminer', 'ghost', 'rc-end')}</div>`);
     $('#rc-l').onclick = () => { if (running) return; qStop(); qPlay(verseSrc(n, cur + 1)); };
     $('#rc-b').onclick = () => running ? stopRec() : startRec();
-    $('#rc-end').onclick = () => { REC_STOP(); summary(); };
+    $('#rc-end').onclick = async () => { const m = mic; running = false; mic = null; if (m) { await finish(m); m.stop(); } summary(); };
   }
+  const vCls = i => `rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}`;
+  function verseInner(i) { return `${V[i].map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span>`; }
   function wordHTML(i, k) {
-    const s = S[i][k] || 'pend', w = V[i][k], show = !hide || s !== 'pend' || i < cur;
-    const isNext = running && i === cur && k === ptr;
-    return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? esc(w) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
+    const s = S[i][k] || 'pend', w = V[i][k], g = gOf(i, k), show = !hide || s !== 'pend' || g < gp;
+    const isNext = running && g === gp, chk = s === 'pend' && g < gp;
+    return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''} ${chk ? 'rc-chk' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? esc(w) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
   }
-  function paintWord(i, k) { const el = $(`[data-w="${i}:${k}"]`); if (el) el.outerHTML = wordHTML(i, k); }
-  function paintVerse(i) { const el = $(`[data-v="${i}"]`); if (!el) return; el.className = `rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}`; el.innerHTML = `${V[i].map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span>`; }
+  function paintVerse(i) { const el = $(`[data-v="${i}"]`); if (!el) return; el.className = vCls(i); el.innerHTML = verseInner(i); }
   function scrollCur() { const el = $(`[data-v="${cur}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   function paintStatus() {
     const el = $('#rc-status'); if (!el) return;
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
     if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
-    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~60 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
-    if (checking) { el.innerHTML = `<p class="mut">${I('scale')} Vérification du verset…</p>`; return; }
-    if (blockedAt >= 0) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[cur][blockedAt])}</span> » : reprends à partir de ce mot.</p>`; return; }
-    el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i style="transform:scaleY(${Math.min(1, level * 12).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 9).toFixed(2)})"></i><i style="transform:scaleY(${Math.min(1, level * 15).toFixed(2)})"></i></span> J’écoute… verset ${cur + 1}${busy ? ' · analyse' : ''}</div>`
-      : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Les mots s’affichent au fur et à mesure.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
+    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~45 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (blockedAt) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[blockedAt[0]][blockedAt[1]])}</span> » : reprends à partir de ce mot.</p>`; return; }
+    el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i></i><i></i><i></i></span> J’écoute… verset ${cur + 1}${checking ? ' · vérification' : ''}</div>`
+      : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Tu peux toucher un verset pour y sauter.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
   }
+  function reanchor(at) { anc = at; aw = Math.max(0, gp - 1); pref = ''; pe = gp; }
+  function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
+  function setCur() { let c = 0; while (c + 1 < V.length && VB[c + 1] <= gp) c++; if (gp >= G.length) { c = V.length; } const changed = c !== cur; cur = c; return changed; }
   async function startRec() {
     if (prog < 1) { toast('Le module de reconnaissance se prépare encore'); return; }
     qStop();
-    try { mic = await RECITE.liveMic(l => { level = l; if (!busy) { const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); } }); }
-    catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari › Micro'); return; }
-    running = true; anchor = 0; lastLen = 0; vStart = 0; refStart = ptr; blockedAt = -1; paint(); loop();
+    try { mic = await RECITE.liveMic(l => { level = l; const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); }); }
+    catch (e) { toast('Micro refusé : autorise-le dans les réglages du navigateur'); return; }
+    if (cur >= V.length) jumpTo(0);
+    running = true; lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; reanchor(0); paint(); loop();
   }
-  function stopRec() { running = false; const m = mic; mic = null; if (m) { finalPass(m).finally(() => { m.stop(); paint(); }); } else paint(); }
+  async function stopRec() { running = false; const m = mic; mic = null; if (m) { await finish(m); m.stop(); } paint(); }
   async function loop() {
     while (running && mic) {
       const L = mic.length;
-      if (L - anchor > 16000 * 0.7 && L - lastLen > 16000 * 0.45 && !busy) { await pass(mic, false); }
-      else await new Promise(r => setTimeout(r, 120));
-      if (running && mic && cur >= V.length) { stopRec(); summary(); return; }
-      if (running && mic && mic.silentFor() > 8000 && cur > 0 && ptr === 0) { stopRec(); }
+      if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) await pass(mic);
+      else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
+      else await new Promise(r => setTimeout(r, 60));
+      if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; m && m.stop(); summary(); return; }
     }
   }
-  async function pass(m, final) {
-    busy = true; paintStatus();
+  /* Une passe : les 7 dernières secondes, comparées à une fenêtre de mots autour de la position attendue */
+  async function pass(m) {
+    busy = true;
     const L = m.length; lastLen = L;
-    let a = anchor; if (L - a > 16000 * 28) { const pz = m.lastPause(L - 16000 * 20, L - 16000 * 4); a = anchor = pz > 0 ? pz : L - 16000 * 20; refStart = Math.max(0, ptr - 2); }
-    const t0 = performance.now();
+    // fenêtre courte : on repart de la dernière pause qui suit le dernier mot validé
+    { const pz = m.lastPause(Math.max(anc + 8000, tAdv - 4800), L - 8000, 180); if (pz > anc) reanchor(pz); }
+    if (L - anc > 16000 * 18) { const pz = m.lastPause(L - 16000 * 12, L - 16000 * 3, 200); reanchor(pz > 0 ? pz : L - 16000 * 12); }
+    const a = anc, lo = Math.max(0, Math.min(aw, gp - 1)), hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
     let text = '';
-    try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', wordsOf(cur).slice(refStart), BETA); } catch (e) { busy = false; return; }
-    lastPassMs = performance.now() - t0;
-    busy = false; if (!SES || SES.kind !== 'rc' || cur >= V.length) return;
-    const ws = wordsOf(cur), sub = ws.slice(refStart), res = RECITE.alignPrefix(sub, text.split(/\s+/).filter(Boolean));
-    let changed = false;
-    for (let k = 0; k < sub.length; k++) {
-      const K = refStart + k, old = S[cur][K] || 'pend';
-      if (old === 'peek' && res.st[k] === 'pend') continue;
-      let nw = res.st[k]; if (old === 'peek' && nw === 'ok') nw = 'peek';
-      if (old === 'ok' && nw !== 'ok') continue; // un mot reconnu juste le reste
-      if (!final && (nw === 'wrong' || nw === 'missing')) nw = 'pend';
-      if (final && nw === 'pend') continue;
-      if (nw !== old) { S[cur][K] = nw; H[cur][K] = res.heard[k]; changed = true; }
+    try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', G.slice(lo, hi).map(x => x.w), BETA, true, ''); } catch (e) { busy = false; return; }
+    busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
+    if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
+    const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp);
+    const touched = new Set(); let ngp = gp;
+    for (let q = 0; q < ref.length; q++) {
+      if (res.st[q] !== 'ok') continue;
+      const g = lo + q, { i, k } = G[g];
+      if (g < ngp) { if (S[i][k] === 'pend') { S[i][k] = 'ok'; touched.add(i); } continue; }
+      const jump = g - ngp, prevOk = q > 0 && res.st[q - 1] === 'ok';
+      if (jump <= 2 || (prevOk && jump <= 12)) {
+        if (S[i][k] !== 'peek') S[i][k] = 'ok'; touched.add(i);
+        if (vT0[i] == null) vT0[i] = a;
+        ngp = g + 1;
+      }
     }
-    const np = refStart + res.p;
-    if (np !== ptr) { ptr = np; changed = true; }
-    if (strict && final) { const bad = S[cur].findIndex((s, k) => k < ptr && (s === 'wrong' || s === 'missing')); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
-    blockedAt = -1;
-    if (changed) paintVerse(cur);
-    if (ptr >= ws.length) { busy = true; try { await verseDone(m); } finally { busy = false; } }
-    paintStatus();
+    // préfixe pour la passe suivante : le texte entendu jusqu'au dernier mot validé
+    let qs = -1; for (let q = 0; q < ref.length; q++) if (res.st[q] === 'ok' && lo + q < ngp && res.hj[q] >= 0) qs = q;
+    if (qs >= 0) { pref = hyp.slice(0, res.hj[qs] + 1).filter((w, j) => res.hl[j] !== 'ins').join(' '); pe = lo + qs + 1; }
+    if (ngp !== gp) {
+      const old = cur; gp = ngp; tAdv = L;
+      let closed = false;
+      for (let i = old; i < V.length && VB[i] + V[i].length <= gp; i++) if (!fin[i]) { vT1[i] = L; closeVerse(i); closed = true; }
+      for (let i = old; i <= Math.min(V.length - 1, cur + 1); i++) touched.add(i);
+      if (setCur()) { touched.add(cur); if (cur < V.length && vT0[cur] == null) vT0[cur] = a; scrollCur(); }
+      if (cur < V.length) touched.add(cur);
+      // nouveau verset : on repart d'une pause récente pour garder une fenêtre courte
+    }
+    touched.forEach(i => paintVerse(i)); paintStatus();
   }
-  async function finalPass(m) { if (cur < V.length && m.length - anchor > 16000 * 0.5) { await pass(m, true); } }
-  /* Vérification du verset entier : relu d'un bloc ; un mot n'est compté faux que si cette relecture le confirme */
-  async function checkVerse(m, i, a, b) {
-    const ws = wordsOf(i); if (S[i].every(s => s === 'ok' || s === 'peek')) return;
-    checking = true; paintStatus();
-    try {
-      const pcm = m.slice(Math.max(0, a - 3200), b), r1 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA)).split(/\s+/).filter(Boolean));
-      const r2 = null;
-      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek') return; if (r1.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { const r = r2 || r1; S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
-    } catch (e) { }
-    checking = false;
+  /* Verset terminé : validé tout de suite s'il est entièrement juste, sinon relu en arrière-plan */
+  function closeVerse(i) {
+    if (S[i].every(s => s === 'ok' || s === 'peek')) { fin[i] = 1; record(i); return; }
+    fin[i] = 1; CHK.push(i);
   }
-  async function verseDone(m) {
-    const L0 = m.length; await checkVerse(m, cur, vStart, L0);
-    if (strict) { const bad = S[cur].findIndex(s => s === 'wrong' || s === 'missing'); if (bad >= 0) { blockedAt = bad; ptr = bad; S[cur].fill('pend', bad); H[cur].fill('', bad); anchor = m.length; refStart = bad; lastLen = anchor; sfx('ko'); paintVerse(cur); paintStatus(); return; } }
-    const bad = S[cur].filter(s => s === 'wrong' || s === 'missing').length, key = n + ':' + (cur + 1);
+  function record(i) {
+    const bad = S[i].filter(s => s === 'wrong' || s === 'missing').length, key = n + ':' + (i + 1);
     pq.mist = pq.mist || {};
     if (bad) { pq.mist[key] = { n: ((pq.mist[key] || {}).n || 0) + 1, d: today() }; SES.ko++; sfx('ko'); }
     else { SES.ok++; addXP(1); sfx('ok'); if (pq.mist[key]) pq.mist[key].fixed = today(); }
     save();
-    const L = m.length, pz = m.lastPause(anchor, L, 300);
-    anchor = pz > anchor ? pz : L; lastLen = anchor; refStart = 0; ptr = 0; vStart = anchor;
-    const prev = cur; cur++; paintVerse(prev);
-    if (cur < V.length) { paintVerse(cur); scrollCur(); } else { done = true; }
   }
+  async function runCheck(m) {
+    const i = CHK.shift(); if (i == null) return;
+    busy = true; checking = true; paintStatus();
+    try {
+      const a = Math.max(0, (vT0[i] || 0) - 4800), b = Math.min(m.length, (vT1[i] || m.length) + 8000), ws = V[i];
+      const pcm = m.slice(Math.max(a, b - 16000 * 29), b);
+      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA, false)).split(/\s+/).filter(Boolean));
+      let r2 = null; if (ws.some((w, k) => S[i][k] !== 'ok' && S[i][k] !== 'peek' && r.st[k] !== 'ok')) r2 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA + 3, false)).split(/\s+/).filter(Boolean));
+      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
+    } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
+    busy = false; checking = false;
+    record(i); paintVerse(i);
+    if (strict) { const k = S[i].findIndex(s => s === 'wrong' || s === 'missing'); if (k >= 0) { blockedAt = [i, k]; gp = gOf(i, k); for (let g = gp; g < G.length; g++) { const x = G[g]; if (S[x.i][x.k] !== 'peek') S[x.i][x.k] = 'pend'; } for (let j = i; j < V.length; j++) fin[j] = 0; CHK.length = 0; setCur(); V.forEach((_, j) => paintVerse(j)); reanchor(m.length); scrollCur(); } }
+    paintStatus();
+  }
+  async function finish(m) { while (busy) await new Promise(r => setTimeout(r, 50)); if (m.length - lastLen > 16000 * 0.3 && gp < G.length) { running = true; await pass(m); running = false; } while (CHK.length) await runCheck(m); }
   function summary() {
     const N = V.length, upto = Math.min(cur, N), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
     const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
@@ -1503,14 +1519,14 @@ function reciteMode(n, i0) {
     if (upto === N && perfect === N) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); pq2.hifz[n] = h; }
     save();
     sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
-      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'oublié' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
+      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'pas entendu' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
     setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Recommencer', 'ghost', 'rc-again')}${footBtn('Fermer', '', 'rc-x')}</div>`);
     sBody.onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { qStop(); qPlay(verseSrc(n, +b.dataset.ev + 1)); } };
     $('#rc-again').onclick = () => { sBody.onclick = null; reciteMode(n, 0); };
     $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
   }
   paint();
-  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); V.forEach((ws, i) => { S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); }); paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
 }
 function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
 

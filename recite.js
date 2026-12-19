@@ -63,6 +63,32 @@
     for (let k = p; k < n; k++) { st[k] = 'pend'; heard[k] = ''; }
     return { st, heard, extra: extra.reverse(), p };
   }
+  /* Alignement « local » pour le suivi en flux : l'audio peut commencer au milieu de la fenêtre de mots
+     (début de référence sauté gratuitement) et s'arrêter n'importe où (fin non récitée = en attente). */
+  const okStrict = (a, b) => { const L = Math.max(a.length, b.length); return L <= 3 ? a === b || sim(a, b) >= 0.66 : sim(a, b) >= 0.8; };
+  function alignLocal(refW, hypW) {
+    const okSim = okStrict;
+    const R = refW.map(rnorm), Hh = hypW.map(rnorm), n = R.length, m = Hh.length, INF = 1e9;
+    const D = Array.from({ length: n + 1 }, () => Array(m + 1).fill(INF)), B = Array.from({ length: n + 1 }, () => Array(m + 1).fill(null));
+    for (let i = 0; i <= n; i++) { D[i][0] = 0; B[i][0] = i ? [i - 1, 0, 'skip'] : null; }
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const d = D[i][j]; if (d >= INF) continue;
+      const tr = (ii, jj, c, op) => { if (ii <= n && jj <= m && d + c < D[ii][jj]) { D[ii][jj] = d + c; B[ii][jj] = [i, j, op]; } };
+      if (i < n && j < m) { const ok = okSim(R[i], Hh[j]); tr(i + 1, j + 1, ok ? 0 : 1.1, ok ? 'ok' : 'sub'); }
+      if (i < n && j + 1 < m && okSim(R[i], Hh[j] + Hh[j + 1])) tr(i + 1, j + 2, 0, 'ok2');
+      if (i + 1 < n && j < m && okSim(R[i] + R[i + 1], Hh[j])) tr(i + 2, j + 1, 0, 'ok12');
+      if (i < n) tr(i + 1, j, 1, 'del');
+      if (j < m) tr(i, j + 1, i === 0 ? 0.4 : 1, 'ins');
+    }
+    let bi = 0, bc = INF; for (let i = 0; i <= n; i++) { const c = D[i][m] - i * 0.001; if (c <= bc) { bc = c; bi = i; } }
+    const st = Array(n).fill('pend'), heard = Array(n).fill(''), hj = Array(n).fill(-1), hl = Array(m).fill('ins');
+    let i = bi, j = m;
+    while (i > 0 || j > 0) { const b = B[i][j]; if (!b) break; const [pi, pj, op] = b;
+      if (op === 'ins') hl[pj] = pi === 0 ? 'lead' : 'ins'; else if (op === 'sub') hl[pj] = 'sub'; else if (op === 'ok' || op === 'ok12') hl[pj] = 'ok'; else if (op === 'ok2') hl[pj] = hl[pj + 1] = 'ok';
+      if (op === 'ok' || op === 'ok2') { st[pi] = 'ok'; hj[pi] = j - 1; } else if (op === 'ok12') { st[pi] = st[pi + 1] = 'ok'; hj[pi] = hj[pi + 1] = j - 1; } else if (op === 'sub') { st[pi] = 'wrong'; heard[pi] = hypW[pj]; } else if (op === 'del') st[pi] = 'missing'; else if (op === 'skip') st[pi] = 'none';
+      i = pi; j = pj; }
+    return { st, heard, hj, hl };
+  }
   /* Capture micro en continu, échantillonnée à 16 kHz, avec détection des silences */
   async function liveMic(onLevel) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
@@ -107,7 +133,7 @@
       const d = e.data;
       if (d.type === 'progress') { (PROG[d.model] || []).forEach(f => f && f(d.p)); }
       else if (d.type === 'ready') { READY[d.model] = true; const L = LOADING[d.model]; if (L) { L.res(); delete LOADING[d.model]; } }
-      else if (d.type === 'result') { const P = PEND[d.id]; if (P) { delete PEND[d.id]; P.res(d.text); } }
+      else if (d.type === 'result') { W.RC_LAST = d; const P = PEND[d.id]; if (P) { delete PEND[d.id]; P.res(d.text); } }
       else if (d.type === 'error') { if (d.id != null && PEND[d.id]) { PEND[d.id].rej(new Error(d.msg)); delete PEND[d.id]; } else if (LOADING[d.model]) { LOADING[d.model].rej(new Error(d.msg)); delete LOADING[d.model]; } }
     };
     return WK;
@@ -125,10 +151,10 @@
     const s = oc.createBufferSource(); s.buffer = ab; s.connect(oc.destination); s.start(); const r = await oc.startRendering();
     return r.getChannelData(0);
   }
-  async function transcribe(pcm, model = 'tiny', language = 'arabic', ref = null, beta = 0) {
+  async function transcribe(pcm, model = 'tiny', language = 'arabic', ref = null, beta = 0, short = false, prefix = '') {
     await getASR(null, model);
     const id = ++wid, copy = new Float32Array(pcm);
-    return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy, ref, beta }, [copy.buffer]); });
+    return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy, ref, beta, short, prefix }, [copy.buffer]); });
   }
-  W.RECITE = { rnorm, align, alignPrefix, liveMic, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!READY[m] };
+  W.RECITE = { rnorm, align, alignPrefix, alignLocal, liveMic, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!READY[m] };
 })();
