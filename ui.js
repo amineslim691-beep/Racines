@@ -356,6 +356,8 @@ function renderMe() {
   <div class="menu" style="margin-top:14px"><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button></div>
   <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste dans ce navigateur, sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
   const v = $('#v-me'); installWire(v);
+  v.insertAdjacentHTML('beforeend', '<p class="mut" id="app-ver" style="text-align:center;font-size:12px;margin:18px 0 4px">Version …</p>');
+  try { caches.keys().then(ks => { const k = ks.find(x => x.startsWith('racines-')); const e = $('#app-ver'); if (e) e.textContent = 'Version ' + (k ? k.slice(8, 15) : 'web') + ' · 20/12'; }); } catch (e) { }
   v.onclick = e => {
     const g = e.target.closest('[data-goal]'), m = e.target.closest('[data-m]');
     if (e.target.closest('#goal-add')) { goalSheet(); return; }
