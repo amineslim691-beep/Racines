@@ -1961,7 +1961,7 @@ function render() { renderTop(); route(); }
 window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 function welcome() {
   openSheet(`<div style="text-align:center"><div style="display:flex;justify-content:center;gap:10px;margin:6px 0 16px">${ORDER.map(k => `<span style="width:64px;height:64px;border-radius:20px;overflow:hidden;display:block">${EMB[k]}</span>`).join('')}</div>
-    <h2>Bienvenue dans Racines</h2><p class="mut">Trois langues, un seul carnet : le kabyle de Tizi Ouzou, le parler du Souf et l'arabe littéraire. Des leçons de 3 minutes, des jeux, des situations à jouer.</p></div>
+    <h2>Bienvenue dans Racines</h2><p class="mut">Quatre parcours, un seul carnet : le kabyle de Tizi Ouzou, le parler du Souf, l'arabe littéraire et le Coran. Des leçons de 3 minutes, des jeux, des situations à jouer.</p></div>
     <h3 style="font-size:17px;margin:18px 0 10px">Par quoi commencer ?</h3>${ORDER.map(k => `<button class="lchoice" data-l="${k}"><span class="em">${EMB[k]}</span><span><b>${esc(LANGS[k].name)}</b><span>${esc(LANGS[k].place)}</span></span><span class="pc">${I('chev')}</span></button>`).join('')}
     <p class="mut" style="font-size:13px;text-align:center">Tu peux changer de langue à tout moment en touchant le badge en haut à gauche.</p>`,
   r => r.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; ST.lang = b.dataset.l; ST.welcomed = true; save(); closeSheet(); render(); }));
@@ -1975,17 +1975,37 @@ if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
 window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
-/* ---------- Animation d’entrée (≈ 1 s) ---------- */
+/* ---------- Animation d’entrée : un arbre lumineux pousse de ses racines et fait éclore les 4 langues (≈ 1,5 s) ---------- */
 (function intro() {
   if (sessionStorage.getItem('rIntro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   try { sessionStorage.setItem('rIntro', 1); } catch (e) { }
-  const W = [['kab', 'Azul'], ['souf', 'Salam'], ['msa', 'مَرْحَبًا'], ['qur', 'بِسۡمِ ٱللَّهِ']];
+  const tips = [['kab', 40, 80], ['souf', 106, 36], ['msa', 194, 36], ['qur', 260, 80]];
+  const roots = [['M150 190 C140 212 112 222 70 236', 3.6], ['M150 190 C146 220 128 246 112 274', 3.6], ['M150 192 C152 222 160 250 156 284', 3.6], ['M150 190 C156 220 176 246 196 272', 3.6], ['M150 190 C162 212 190 222 232 238', 3.6],
+    ['M112 224 C100 238 96 250 90 264', 2], ['M190 224 C202 236 206 250 214 262', 2], ['M88 230 C72 234 60 244 50 258', 1.8], ['M214 232 C230 236 242 246 252 260', 1.8], ['M132 244 C122 254 120 264 118 276', 1.6], ['M170 244 C180 254 184 264 186 276', 1.6]];
+  const trunk = 'M150 192 C147 172 153 156 150 140';
+  const branches = ['M150 146 C120 138 72 122 40 80', 'M150 142 C138 114 118 72 106 36', 'M150 142 C162 114 182 72 194 36', 'M150 146 C180 138 228 122 260 80'];
+  const twigs = ['M96 116 C90 104 88 96 90 86', 'M204 116 C210 104 212 96 210 86', 'M126 96 C116 92 108 86 104 78', 'M174 96 C184 92 192 86 196 78'];
+  const path = (d, w, cls, i, extra = '') => `<path class="${cls}" d="${d}" pathLength="1" stroke-width="${w}" style="--i:${i}" ${extra}/>`;
+  const draw = g => `${roots.map(([d, w], i) => path(d, w, 'in-r', i)).join('')}${path(trunk, 7.5, 'in-t', 0)}${branches.map((d, i) => path(d, 4.2, 'in-b', i)).join('')}`;
+  const sparks = branches.map((d, i) => `<circle r="3.6" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.8;1" dur=".42s" begin="${0.36 + i * 0.05}s" fill="freeze"/><animateMotion dur=".42s" begin="${0.36 + i * 0.05}s" fill="freeze" path="${d}" calcMode="spline" keyTimes="0;1" keySplines=".5 0 .3 1"/></circle>`).join('');
+  const dots = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37 + 7) % 100}%;--d:${(i * 53) % 800}ms;--x:${((i * 29) % 70) - 35}px;--s:${2 + (i % 3)}px"></i>`).join('');
   const el = document.createElement('div'); el.id = 'intro';
-  el.innerHTML = `<div class="ir-glow"></div><div class="ir-row">${W.map(([k, w], i) => `<div class="ir-it" style="--i:${i}"><span class="ir-em">${EMB[k]}</span><span class="ir-w ${k === 'qur' ? 'qf' : ''}" ${/[\u0600-\u06FF]/.test(w) ? 'dir="rtl" lang="ar"' : ''}>${w}</span></div>`).join('')}</div><div class="ir-t">Racines</div><div class="ir-line"></div>`;
+  el.innerHTML = `<div class="in-sky">${dots}</div><div class="in-halo"></div>
+    <div class="in-stage"><svg viewBox="0 0 300 300" class="in-svg"><defs>
+        <linearGradient id="in-g" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="30"><stop offset="0" stop-color="#c98a2e"/><stop offset=".38" stop-color="#ffd27a"/><stop offset=".62" stop-color="#fff1c9"/><stop offset="1" stop-color="#8fe9ff"/></linearGradient>
+        <radialGradient id="in-gr" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+        <filter id="in-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+      <ellipse class="in-ground" cx="150" cy="192" rx="120" ry="14" fill="url(#in-gr)"/>
+      <g class="in-glow" fill="none" stroke="#ffcf6e" stroke-linecap="round" filter="url(#in-blur)" opacity=".75">${draw()}</g>
+      <g fill="none" stroke="url(#in-g)" stroke-linecap="round">${draw()}</g>
+      ${sparks}<circle class="in-seed" cx="150" cy="191" r="6" fill="#fff6dc"/></svg>
+      ${tips.map(([k, x, y], i) => `<div class="in-tip" style="left:${x / 3}%;top:${y / 3}%;--i:${i}"><span class="in-ring"></span><span class="in-em">${EMB[k]}</span></div>`).join('')}
+    </div>
+    <div class="in-title">Racines</div><div class="in-sub"><span>ⵉⵥⵓⵔⴰⵏ</span><b>✦</b><span dir="rtl" lang="ar">جُذُور</span></div>`;
   document.body.appendChild(el);
   el.addEventListener('click', () => el.remove());
-  setTimeout(() => el.classList.add('out'), 900);
-  setTimeout(() => el.remove(), 1250);
+  setTimeout(() => el.classList.add('out'), 1450);
+  setTimeout(() => el.remove(), 1850);
 })();
 if (!ST.welcomed) welcome();
 }
