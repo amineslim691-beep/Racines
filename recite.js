@@ -65,7 +65,7 @@
   }
   /* Alignement « local » pour le suivi en flux : l'audio peut commencer au milieu de la fenêtre de mots
      (début de référence sauté gratuitement) et s'arrêter n'importe où (fin non récitée = en attente). */
-  const okStrict = (a, b) => { const L = Math.max(a.length, b.length); return L <= 3 ? a === b || sim(a, b) >= 0.66 : sim(a, b) >= 0.8; };
+  const okStrict = (a, b) => { const L = Math.max(a.length, b.length); return L <= 4 ? a === b : sim(a, b) >= 0.8 && Math.abs(a.length - b.length) <= 1; };
   function alignLocal(refW, hypW, freeTo = 1e9) {
     const okSim = okStrict;
     const R = refW.map(rnorm), Hh = hypW.map(rnorm), n = R.length, m = Hh.length, INF = 1e9;

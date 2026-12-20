@@ -253,7 +253,7 @@ function renderTalk() {
 }
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V4', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V5', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1419,8 +1419,8 @@ function reciteMode(n, i0) {
     const isNext = running && g === gp, chk = s === 'pend' && g < gp;
     return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''} ${chk ? 'rc-chk' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? esc(w) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
   }
-  function paintVerse(i) { const el = $(`[data-v="${i}"]`); if (!el) return; el.className = vCls(i); el.innerHTML = verseInner(i); }
-  function scrollCur() { const el = $(`[data-v="${cur}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  function paintVerse(i) { const el = $(`#rc-page [data-v="${i}"]`); if (!el) return; el.className = vCls(i); el.innerHTML = verseInner(i); }
+  function scrollCur() { const el = $(`#rc-page [data-v="${cur}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   function paintStatus() {
     const el = $('#rc-status'); if (!el) return;
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
@@ -1467,13 +1467,19 @@ function reciteMode(n, i0) {
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
     const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp;
+    // position (dans ce qui a été entendu) du dernier mot déjà validé : un mot nouveau doit venir APRÈS
+    let hMin = -1; for (let q = 0; q < ref.length; q++) if (lo + q < gp && res.st[q] === 'ok' && res.hj[q] >= 0) hMin = Math.max(hMin, res.hj[q]);
+    const lastH = hyp.length - 1, R = RECITE.rnorm;
     for (let q = 0; q < ref.length; q++) {
       if (res.st[q] !== 'ok') continue;
       const g = lo + q, { i, k } = G[g];
-      if (g < ngp) { if (S[i][k] === 'pend') { S[i][k] = 'ok'; touched.add(i); } continue; }
-      const jump = g - ngp, prevOk = q > 0 && res.st[q - 1] === 'ok';
-      if (jump <= 2 || (prevOk && jump <= 12)) {
-        if (S[i][k] !== 'peek') S[i][k] = 'ok'; touched.add(i);
+      if (g < ngp) { if (S[i][k] === 'pend' && g >= gp - 3) { S[i][k] = 'ok'; touched.add(i); } continue; }
+      if (res.hj[q] >= 0 && res.hj[q] <= hMin) continue;                       // mot entendu avant un mot déjà validé : pas une progression
+      if (res.hj[q] === lastH && R(hyp[lastH]) !== R(ref[q])) continue;          // dernier mot peut-être pas fini : on attend
+      let run = 1; while (q + run < ref.length && res.st[q + run] === 'ok') run++;   // mots justes consécutifs à partir d'ici
+      const jump = g - ngp;
+      if (jump === 0 || (jump <= 3 && run >= 2) || (jump <= 8 && run >= 3)) {
+        for (let x = ngp; x <= g; x++) { const y = G[x]; if (res.st[x - lo] === 'ok' && S[y.i][y.k] !== 'peek') { S[y.i][y.k] = 'ok'; touched.add(y.i); } }
         if (vT0[i] == null) vT0[i] = a;
         ngp = g + 1;
       }
