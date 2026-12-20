@@ -1391,7 +1391,7 @@ function reciteMode(n, i0) {
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
   let RECBUF = new Float32Array(0), RCLOG = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
-  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
+  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false, held = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
   RECITE.getASR(p => { prog = p; paintStatus(); }, 'ctc').then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
@@ -1453,7 +1453,7 @@ function reciteMode(n, i0) {
   async function loop() {
     while (running && mic) {
       const L = mic.length;
-      if (!busy && L - lastLen > 16000 * 0.2 && mic.silentFor() > 700 && lastSil) { lastLen = L; await new Promise(r => setTimeout(r, 40)); }
+      if (!busy && !held && L - lastLen > 16000 * 0.2 && mic.silentFor() > 700 && lastSil) { lastLen = L; await new Promise(r => setTimeout(r, 40)); }
       else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { lastSil = mic.silentFor() > 700; await pass(mic); }
       else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
       else await new Promise(r => setTimeout(r, 60));
@@ -1465,7 +1465,7 @@ function reciteMode(n, i0) {
     busy = true;
     const L = m.length; lastLen = L;
     // fenêtre courte : on repart de la dernière pause qui suit le dernier mot validé
-    { const pz = m.lastPause(Math.max(anc + 8000, tAdv - 4800), L - 8000, 180); if (pz > anc) reanchor(pz); }
+    if (!held) { const pz = m.lastPause(Math.max(anc + 8000, tAdv - 4800), L - 8000, 180); if (pz > anc) reanchor(pz); }
     if (L - anc > 16000 * 18) { const pz = m.lastPause(L - 16000 * 12, L - 16000 * 3, 200); reanchor(pz > 0 ? pz : L - 16000 * 12); }
     const a = anc, lo = Math.max(0, Math.min(aw, gp - 1)), hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
     let text = '';
@@ -1476,7 +1476,7 @@ function reciteMode(n, i0) {
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
     const LR = window.RC_LAST || {}, HW = LR.words && LR.words.length === text.split(/\s+/).filter(Boolean).length ? LR.words : [], HD = LR.dur || (L - a) / 16000;
     const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
-    const touched = new Set(); let ngp = gp;
+    const touched = new Set(); let ngp = gp; held = false;
     // position (dans ce qui a été entendu) du dernier mot déjà validé : un mot nouveau doit venir APRÈS
     let hMin = -1; for (let q = 0; q < ref.length; q++) if (lo + q < gp && res.st[q] === 'ok' && res.hj[q] >= 0) hMin = Math.max(hMin, res.hj[q]);
     const lastH = hyp.length - 1, R = RECITE.rnorm;
@@ -1485,8 +1485,8 @@ function reciteMode(n, i0) {
       const g = lo + q, { i, k } = G[g];
       if (g < ngp) { if (S[i][k] === 'pend' && g >= gp - 3) { S[i][k] = 'ok'; touched.add(i); } continue; }
       if (res.hj[q] >= 0 && res.hj[q] <= hMin) continue;                       // mot entendu avant un mot déjà validé : pas une progression
-      if (res.hj[q] === lastH && R(hyp[lastH]) !== R(ref[q])) continue;          // dernier mot peut-être pas fini : on attend
-      { const hw = HW[res.hj[q]]; if (hw && HD - hw.e < RC_AFTER) continue; }      // mot encore en cours de prononciation : on attend la suite
+      if (res.hj[q] === lastH && R(hyp[lastH]) !== R(ref[q])) { if (g === ngp) held = true; continue; }          // dernier mot peut-être pas fini : on attend
+      { const hw = HW[res.hj[q]]; if (hw && HD - hw.e < RC_AFTER) { if (g === ngp) held = true; continue; } }      // mot encore en cours de prononciation : on attend la suite
       let run = 1; while (q + run < ref.length && res.st[q + run] === 'ok') run++;   // mots justes consécutifs à partir d'ici
       const jump = g - ngp;
       if (jump === 0 || (jump <= 3 && run >= 2) || (jump <= 8 && run >= 3)) {
