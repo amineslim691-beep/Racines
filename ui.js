@@ -259,7 +259,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V7', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V8', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1384,7 +1384,7 @@ function reciteIndex() {
       $('#rc-quiz', r).onclick = () => { QUIZPICK = true; toast('Choisis la sourate du quiz'); $('#rc-q', r).focus(); };
     });
 }
-const RC_BETA = 6;
+const RC_BETA = 6, RC_AFTER = 0.28;
 function reciteMode(n, i0) {
   if (!window.RECITE) return;
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -1474,6 +1474,7 @@ function reciteMode(n, i0) {
     if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
     RCLOG.push(`${(L / 16000).toFixed(1)}s fen=${((L - a) / 16000).toFixed(1)}s mot=${gp} | ${text}`); if (RCLOG.length > 3000) RCLOG.shift();
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
+    const LR = window.RC_LAST || {}, HW = LR.words && LR.words.length === text.split(/\s+/).filter(Boolean).length ? LR.words : [], HD = LR.dur || (L - a) / 16000;
     const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp;
     // position (dans ce qui a été entendu) du dernier mot déjà validé : un mot nouveau doit venir APRÈS
@@ -1485,6 +1486,7 @@ function reciteMode(n, i0) {
       if (g < ngp) { if (S[i][k] === 'pend' && g >= gp - 3) { S[i][k] = 'ok'; touched.add(i); } continue; }
       if (res.hj[q] >= 0 && res.hj[q] <= hMin) continue;                       // mot entendu avant un mot déjà validé : pas une progression
       if (res.hj[q] === lastH && R(hyp[lastH]) !== R(ref[q])) continue;          // dernier mot peut-être pas fini : on attend
+      { const hw = HW[res.hj[q]]; if (hw && HD - hw.e < RC_AFTER) continue; }      // mot encore en cours de prononciation : on attend la suite
       let run = 1; while (q + run < ref.length && res.st[q + run] === 'ok') run++;   // mots justes consécutifs à partir d'ici
       const jump = g - ngp;
       if (jump === 0 || (jump <= 3 && run >= 2) || (jump <= 8 && run >= 3)) {

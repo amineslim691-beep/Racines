@@ -84,15 +84,20 @@ async function ctcRun(pcm) {
   const sess = C.model.sessions.model;
   const feeds = { audio_signal: new T.Tensor('float32', M.data, [1, 80, M.T]).ort_tensor, length: new T.Tensor('int64', BigInt64Array.from([BigInt(M.T)]), [1]).ort_tensor };
   const out = await sess.run(feeds), lp = out.logprobs || out[Object.keys(out)[0]], [, Tq, V] = lp.dims, d = lp.data;
-  let prev = -1, txt = '';
-  for (let t = 0; t < Tq; t++) { let b = 0, bv = -1e9; const o = t * V; for (let v = 0; v < V; v++) if (d[o + v] > bv) { bv = d[o + v]; b = v; } if (b !== prev && b !== 1024) txt += C.vocab[b] || ''; prev = b; }
-  return txt.replace(/▁/g, ' ').replace(/\s+/g, ' ').trim();
+  // décodage glouton + instant de fin de chaque mot (pour ne valider un mot qu'une fois vraiment prononcé)
+  let prev = -1; const words = [], fs = pcm.length / 16000 / Tq;
+  for (let t = 0; t < Tq; t++) { let b = 0, bv = -1e9; const o = t * V; for (let v = 0; v < V; v++) if (d[o + v] > bv) { bv = d[o + v]; b = v; }
+    if (b !== prev && b !== 1024) { const p = C.vocab[b] || ''; if (p.startsWith('▁') || !words.length) words.push({ w: p.replace(/▁/g, ''), s: t * fs, e: (t + 1) * fs }); else { const W = words[words.length - 1]; W.w += p; W.e = (t + 1) * fs; } }
+    else if (b === prev && b !== 1024 && words.length) words[words.length - 1].e = (t + 1) * fs;
+    prev = b; }
+  const ws = words.filter(x => x.w);
+  return { text: ws.map(x => x.w).join(' '), words: ws, dur: pcm.length / 16000 };
 }
 self.onmessage = async e => {
   const d = e.data;
   try {
     if (d.type === 'init' && d.model === 'ctc') { base = d.base; await ctcInit(); self.postMessage({ type: 'ready', model: 'ctc' }); return; }
-    if (d.type === 'run' && d.model === 'ctc') { const t0 = performance.now(); const text = await ctcRun(d.pcm); self.postMessage({ type: 'result', id: d.id, text, ms: performance.now() - t0 }); return; }
+    if (d.type === 'run' && d.model === 'ctc') { const t0 = performance.now(); const r = await ctcRun(d.pcm); self.postMessage({ type: 'result', id: d.id, text: r.text, words: r.words, dur: r.dur, ms: performance.now() - t0 }); return; }
     if (d.type === 'init') {
       base = d.base;
       if (!T) T = await import(base + 'lib/transformers.min.js');
