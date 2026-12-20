@@ -1977,8 +1977,8 @@ audioInit(render);
 window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 /* ---------- Animation d’entrée : un arbre lumineux pousse de ses racines et fait éclore les 4 langues (≈ 1,5 s) ---------- */
 (function intro() {
-  if (sessionStorage.getItem('rIntro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  try { sessionStorage.setItem('rIntro', 1); } catch (e) { }
+  // joue à chaque ouverture de l'app (sur iPhone, la session peut survivre entre deux ouvertures)
+  if (window.__introDone) return; window.__introDone = 1;
   const tips = [['kab', 40, 80], ['souf', 106, 36], ['msa', 194, 36], ['qur', 260, 80]];
   const roots = [['M150 190 C140 212 112 222 70 236', 3.6], ['M150 190 C146 220 128 246 112 274', 3.6], ['M150 192 C152 222 160 250 156 284', 3.6], ['M150 190 C156 220 176 246 196 272', 3.6], ['M150 190 C162 212 190 222 232 238', 3.6],
     ['M112 224 C100 238 96 250 90 264', 2], ['M190 224 C202 236 206 250 214 262', 2], ['M88 230 C72 234 60 244 50 258', 1.8], ['M214 232 C230 236 242 246 252 260', 1.8], ['M132 244 C122 254 120 264 118 276', 1.6], ['M170 244 C180 254 184 264 186 276', 1.6]];
