@@ -253,7 +253,7 @@ function renderTalk() {
 }
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V2', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V3', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1384,11 +1384,11 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, V = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
+  let M0 = null, V = [], NW = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
   let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
-  RECITE.getASR(p => { prog = p; paintStatus(); }).then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
+  RECITE.getASR(p => { prog = p; paintStatus(); }, 'ctc').then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
   const gOf = (i, k) => VB[i] + k;
   function paint() {
     if (!SES || SES.kind !== 'rc') return;
@@ -1425,7 +1425,7 @@ function reciteMode(n, i0) {
     const el = $('#rc-status'); if (!el) return;
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
     if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
-    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~65 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~130 Mo, de préférence en Wi-Fi) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
     if (blockedAt) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[blockedAt[0]][blockedAt[1]])}</span> » : reprends à partir de ce mot.</p>`; return; }
     el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i></i><i></i><i></i></span> J’écoute… verset ${cur + 1}${checking ? ' · vérification' : ''}</div>`
       : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Touche un verset pour y sauter, et un mot en pointillés ou en rouge si tu l’as bien dit mais que l’appli ne l’a pas reconnu.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
@@ -1461,7 +1461,7 @@ function reciteMode(n, i0) {
     if (L - anc > 16000 * 18) { const pz = m.lastPause(L - 16000 * 12, L - 16000 * 3, 200); reanchor(pz > 0 ? pz : L - 16000 * 12); }
     const a = anc, lo = Math.max(0, Math.min(aw, gp - 1)), hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
     let text = '';
-    try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', G.slice(lo, hi).map(x => x.w), BETA, true, ''); } catch (e) { busy = false; return; }
+    try { text = await RECITE.transcribe(m.slice(a, L), 'ctc'); } catch (e) { busy = false; return; }
     busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
     if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
@@ -1508,10 +1508,9 @@ function reciteMode(n, i0) {
     const i = CHK.shift(); if (i == null) return;
     busy = true; checking = true; paintStatus();
     try {
-      const a = Math.max(0, (vT0[i] || 0) - 4800), b = Math.min(m.length, (vT1[i] || m.length) + 8000), ws = V[i];
+      const a = Math.max(0, (vT0[i] || 0) - 4800), b = Math.min(m.length, (vT1[i] || m.length) + 8000), ws = NW[i];
       const pcm = m.slice(Math.max(a, b - 16000 * 29), b);
-      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA, true)).split(/\s+/).filter(Boolean));
-      let r2 = null; if (ws.some((w, k) => S[i][k] !== 'ok' && S[i][k] !== 'peek' && r.st[k] !== 'ok')) r2 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA + 3, true)).split(/\s+/).filter(Boolean));
+      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'ctc')).split(/\s+/).filter(Boolean)), r2 = null;
       ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
     } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
     busy = false; checking = false;
@@ -1535,7 +1534,7 @@ function reciteMode(n, i0) {
     $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
   }
   paint();
-  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); NW = V.map((ws, i) => (m.n && m.n[i]) ? m.n[i].split(' ') : ws); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w: NW[i][k] || w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
 }
 function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
 

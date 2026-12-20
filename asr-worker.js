@@ -41,9 +41,58 @@ function makeBias(tok, ref, beta, K) {
   }
   return new RefBias();
 }
+
+/* ---------- Moteur CTC « Tilawi » (FastConformer entraîné aussi sur des récitations d'amateurs) ---------- */
+let CTC = null;
+async function ctcInit() {
+  if (CTC) return CTC;
+  if (!T) T = await import(base + 'lib/transformers.min.js');
+  T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = base + 'models/';
+  T.env.backends.onnx.wasm.wasmPaths = base + 'lib/'; T.env.backends.onnx.wasm.numThreads = 1;
+  const files = {};
+  const model = await T.AutoModelForCTC.from_pretrained('ctc', { dtype: 'q8', device: 'wasm', use_external_data_format: 2,
+    progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } self.postMessage({ type: 'progress', model: 'ctc', p: a / b }); } } });
+  const mb = new Float32Array(await (await fetch(base + 'models/ctc/mel.bin')).arrayBuffer());
+  const vocab = await (await fetch(base + 'models/ctc/vocab.json')).json();
+  CTC = { model, mb, vocab };
+  return CTC;
+}
+// spectrogramme mel identique au prétraitement NeMo : pré-accentuation, TFD 512, fenêtre de Hann 400, 80 bandes, log, normalisation par bande
+const NFFT = 512, HOP = 160, WIN = 400;
+const HANN = (() => { const w = new Float32Array(NFFT), o = (NFFT - WIN) >> 1; for (let i = 0; i < WIN; i++) w[o + i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / WIN); return w; })();
+const BITREV = (() => { const r = new Uint16Array(NFFT); for (let i = 0; i < NFFT; i++) { let x = i, y = 0; for (let b = 0; b < 9; b++) { y = (y << 1) | (x & 1); x >>= 1; } r[i] = y; } return r; })();
+const TW = (() => { const c = new Float32Array(NFFT / 2), s = new Float32Array(NFFT / 2); for (let i = 0; i < NFFT / 2; i++) { c[i] = Math.cos(-2 * Math.PI * i / NFFT); s[i] = Math.sin(-2 * Math.PI * i / NFFT); } return [c, s]; })();
+function fft(re, im) {
+  for (let i = 0; i < NFFT; i++) { const j = BITREV[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let size = 2; size <= NFFT; size <<= 1) { const half = size >> 1, step = NFFT / size;
+    for (let i = 0; i < NFFT; i += size) for (let j = 0; j < half; j++) { const k = j * step, wr = TW[0][k], wi = TW[1][k], a = i + j, b = a + half; const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } }
+}
+function melSpec(x, mb) {
+  const n = x.length, pe = new Float32Array(n); pe[0] = x[0]; for (let i = 1; i < n; i++) pe[i] = x[i] - 0.97 * x[i - 1];
+  const pad = NFFT >> 1, Tn = 1 + Math.floor(n / HOP), out = new Float32Array(80 * Tn), re = new Float32Array(NFFT), im = new Float32Array(NFFT), pw = new Float32Array(257);
+  for (let t = 0; t < Tn; t++) {
+    const st = t * HOP - pad;
+    for (let i = 0; i < NFFT; i++) { const k = st + i; re[i] = (k >= 0 && k < n ? pe[k] : 0) * HANN[i]; im[i] = 0; }
+    fft(re, im); for (let f = 0; f < 257; f++) pw[f] = re[f] * re[f] + im[f] * im[f];
+    for (let m = 0; m < 80; m++) { let s = 0; const o = m * 257; for (let f = 0; f < 257; f++) s += mb[o + f] * pw[f]; out[m * Tn + t] = Math.log(s + 5.960464477539063e-08); }
+  }
+  for (let m = 0; m < 80; m++) { let mu = 0; const o = m * Tn; for (let t = 0; t < Tn; t++) mu += out[o + t]; mu /= Tn; let v = 0; for (let t = 0; t < Tn; t++) { const d = out[o + t] - mu; v += d * d; } const sd = Math.sqrt(v / Math.max(1, Tn - 1)) + 1e-5; for (let t = 0; t < Tn; t++) out[o + t] = (out[o + t] - mu) / sd; }
+  return { data: out, T: Tn };
+}
+async function ctcRun(pcm) {
+  const C = await ctcInit(), M = melSpec(pcm, C.mb);
+  const sess = C.model.sessions.model;
+  const feeds = { audio_signal: new T.Tensor('float32', M.data, [1, 80, M.T]).ort_tensor, length: new T.Tensor('int64', BigInt64Array.from([BigInt(M.T)]), [1]).ort_tensor };
+  const out = await sess.run(feeds), lp = out.logprobs || out[Object.keys(out)[0]], [, Tq, V] = lp.dims, d = lp.data;
+  let prev = -1, txt = '';
+  for (let t = 0; t < Tq; t++) { let b = 0, bv = -1e9; const o = t * V; for (let v = 0; v < V; v++) if (d[o + v] > bv) { bv = d[o + v]; b = v; } if (b !== prev && b !== 1024) txt += C.vocab[b] || ''; prev = b; }
+  return txt.replace(/▁/g, ' ').replace(/\s+/g, ' ').trim();
+}
 self.onmessage = async e => {
   const d = e.data;
   try {
+    if (d.type === 'init' && d.model === 'ctc') { base = d.base; await ctcInit(); self.postMessage({ type: 'ready', model: 'ctc' }); return; }
+    if (d.type === 'run' && d.model === 'ctc') { const t0 = performance.now(); const text = await ctcRun(d.pcm); self.postMessage({ type: 'result', id: d.id, text, ms: performance.now() - t0 }); return; }
     if (d.type === 'init') {
       base = d.base;
       if (!T) T = await import(base + 'lib/transformers.min.js');

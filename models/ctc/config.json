@@ -1,0 +1,1 @@
+{"model_type": "wav2vec2", "architectures": ["Wav2Vec2ForCTC"], "vocab_size": 1025}
