@@ -252,8 +252,14 @@ function renderTalk() {
   $('#v-talk').onclick = e => { const s = e.target.closest('[data-sit]'); if (s) { sitSheet(s.dataset.sit); return; } const b = e.target.closest('[data-d]'); if (b) startDialogue(dl.find(d => d.id === b.dataset.d)); };
 }
 
+/* Taille du texte coranique (réglage commun à toutes les lectures et récitations) */
+function qSizeApply() { const s = (P('qur').set || {}).qs || 1; document.documentElement.style.setProperty('--qs', s); }
+function qSizeHTML() { return `<span class="qsz" title="Taille du texte"><button type="button" data-qsz="-1" aria-label="Réduire le texte">A−</button><button type="button" data-qsz="1" aria-label="Agrandir le texte">A+</button></span>`; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const p = P('qur'); p.set = p.set || {}; p.set.qs = Math.round(Math.min(2.2, Math.max(0.7, (p.set.qs || 1) + 0.15 * +b.dataset.qsz)) * 100) / 100; save(); qSizeApply(); toast(`Taille du texte : ${Math.round(p.set.qs * 100)} %`, 1200); }, true);
+setTimeout(qSizeApply, 0);
+
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V5', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V6', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1332,7 +1338,7 @@ function mushafRead(n, focus) {
   { const pq = P('qur'); pq.lastRead = { s: n, a: (focus || 0) + 1 }; save(); }
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
     <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
-    <div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
+    <div class="qszrow">${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
       $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
       $('#mr-stop', r).onclick = () => qStop();
@@ -1384,7 +1390,7 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, V = [], NW = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
+  let M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
   let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
@@ -1394,11 +1400,12 @@ function reciteMode(n, i0) {
     if (!SES || SES.kind !== 'rc') return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
     sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar qf" dir="rtl" lang="ar">${ar}</span></div>
-      <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label><label><input type="checkbox" id="rc-heard" ${showHeard ? 'checked' : ''}> Voir ce que l’appli entend</label></div>
-      <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="${vCls(i)}" data-v="${i}">${verseInner(i)}</span> `).join('')}</div>
+      <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label><label><input type="checkbox" id="rc-heard" ${showHeard ? 'checked' : ''}> Voir ce que l’appli entend</label><label><input type="checkbox" id="rc-tj" ${tjc ? 'checked' : ''}> Couleurs du tajwid</label>${qSizeHTML()}</div>
+      <div class="rcpage ${tjc ? 'tjon' : ''}" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="${vCls(i)}" data-v="${i}">${verseInner(i)}</span> `).join('')}</div>
       <div id="rc-status" class="rcstatus"></div><div id="rc-heard-txt" class="rcheard" dir="rtl" lang="ar" ${showHeard ? '' : 'hidden'}></div>`;
     $('#rc-hide').onchange = e => { hide = e.target.checked; pq.set.rcHide = hide; save(); paint(); };
     $('#rc-strict').onchange = e => { strict = e.target.checked; pq.set.rcStrict = strict; save(); };
+    $('#rc-tj').onchange = e => { tjc = e.target.checked; pq.set.rcTj = tjc; save(); paint(); };
     $('#rc-heard').onchange = e => { showHeard = e.target.checked; pq.set.rcHeard = showHeard; save(); $('#rc-heard-txt').hidden = !showHeard; };
     $('#rc-page').onclick = e => {
       const w = e.target.closest('[data-w]'), v = e.target.closest('[data-v]');
@@ -1417,7 +1424,7 @@ function reciteMode(n, i0) {
   function wordHTML(i, k) {
     const s = S[i][k] || 'pend', w = V[i][k], g = gOf(i, k), show = !hide || s !== 'pend' || g < gp;
     const isNext = running && g === gp, chk = s === 'pend' && g < gp;
-    return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''} ${chk ? 'rc-chk' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? esc(w) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
+    return `<span class="rcw rc-${s} ${isNext ? 'nxt' : ''} ${chk ? 'rc-chk' : ''}" data-w="${i}:${k}" ${H[i][k] ? `title="${esc(H[i][k])}"` : ''}>${show ? (tjc && TJW[i] ? TJW[i][k] : esc(w)) : '<span class="rcdots">' + '•'.repeat(Math.min(4, Math.max(2, Math.round(w.length / 3)))) + '</span>'}</span>`;
   }
   function paintVerse(i) { const el = $(`#rc-page [data-v="${i}"]`); if (!el) return; el.className = vCls(i); el.innerHTML = verseInner(i); }
   function scrollCur() { const el = $(`#rc-page [data-v="${cur}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
@@ -1540,7 +1547,7 @@ function reciteMode(n, i0) {
     $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
   }
   paint();
-  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); NW = V.map((ws, i) => (m.n && m.n[i]) ? m.n[i].split(' ') : ws); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w: NW[i][k] || w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); TJW = m.v.map((v, i) => { try { const t = tjWords(v, m.t[i]); return t.length === V[i].length ? t : null; } catch (e) { return null; } }); NW = V.map((ws, i) => (m.n && m.n[i]) ? m.n[i].split(' ') : ws); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w: NW[i][k] || w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
 }
 function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
 
