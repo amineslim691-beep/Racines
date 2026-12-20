@@ -253,7 +253,7 @@ function renderTalk() {
 }
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V1', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V2', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1384,7 +1384,7 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, V = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
+  let M0 = null, V = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
   let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
@@ -1394,13 +1394,15 @@ function reciteMode(n, i0) {
     if (!SES || SES.kind !== 'rc') return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
     sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar qf" dir="rtl" lang="ar">${ar}</span></div>
-      <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label></div>
+      <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label><label><input type="checkbox" id="rc-heard" ${showHeard ? 'checked' : ''}> Voir ce que l’appli entend</label></div>
       <div class="rcpage" id="rc-page" dir="rtl" lang="ar">${V.map((ws, i) => `<span class="${vCls(i)}" data-v="${i}">${verseInner(i)}</span> `).join('')}</div>
-      <div id="rc-status" class="rcstatus"></div>`;
+      <div id="rc-status" class="rcstatus"></div><div id="rc-heard-txt" class="rcheard" dir="rtl" lang="ar" ${showHeard ? '' : 'hidden'}></div>`;
     $('#rc-hide').onchange = e => { hide = e.target.checked; pq.set.rcHide = hide; save(); paint(); };
     $('#rc-strict').onchange = e => { strict = e.target.checked; pq.set.rcStrict = strict; save(); };
+    $('#rc-heard').onchange = e => { showHeard = e.target.checked; pq.set.rcHeard = showHeard; save(); $('#rc-heard-txt').hidden = !showHeard; };
     $('#rc-page').onclick = e => {
       const w = e.target.closest('[data-w]'), v = e.target.closest('[data-v]');
+      if (w) { const [i, k] = w.dataset.w.split(':').map(Number), s0 = S[i][k] || 'pend'; if (gOf(i, k) < gp && (s0 === 'pend' || s0 === 'wrong' || s0 === 'missing')) { S[i][k] = 'self'; H[i][k] = ''; paintVerse(i); toast('Mot validé par toi'); return; } }
       if (w && hide) { const [i, k] = w.dataset.w.split(':').map(Number); if ((S[i][k] || 'pend') === 'pend' && gOf(i, k) >= gp) { S[i][k] = 'peek'; peeks++; paintVerse(i); return; } }
       if (v) jumpTo(+v.dataset.v);
     };
@@ -1426,7 +1428,7 @@ function reciteMode(n, i0) {
     if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~65 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
     if (blockedAt) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[blockedAt[0]][blockedAt[1]])}</span> » : reprends à partir de ce mot.</p>`; return; }
     el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i></i><i></i><i></i></span> J’écoute… verset ${cur + 1}${checking ? ' · vérification' : ''}</div>`
-      : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Tu peux toucher un verset pour y sauter.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
+      : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Touche un verset pour y sauter, et un mot en pointillés ou en rouge si tu l’as bien dit mais que l’appli ne l’a pas reconnu.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
   }
   function reanchor(at) { anc = at; aw = Math.max(0, gp - 1); pref = ''; pe = gp; }
   function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
@@ -1462,6 +1464,7 @@ function reciteMode(n, i0) {
     try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', G.slice(lo, hi).map(x => x.w), BETA, true, ''); } catch (e) { busy = false; return; }
     busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
     if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
+    if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
     const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp;
     for (let q = 0; q < ref.length; q++) {
@@ -1491,7 +1494,7 @@ function reciteMode(n, i0) {
   }
   /* Verset terminé : validé tout de suite s'il est entièrement juste, sinon relu en arrière-plan */
   function closeVerse(i) {
-    if (S[i].every(s => s === 'ok' || s === 'peek')) { fin[i] = 1; record(i); return; }
+    if (S[i].every(s => s === 'ok' || s === 'peek' || s === 'self')) { fin[i] = 1; record(i); return; }
     fin[i] = 1; CHK.push(i);
   }
   function record(i) {
@@ -1509,7 +1512,7 @@ function reciteMode(n, i0) {
       const pcm = m.slice(Math.max(a, b - 16000 * 29), b);
       const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA, true)).split(/\s+/).filter(Boolean));
       let r2 = null; if (ws.some((w, k) => S[i][k] !== 'ok' && S[i][k] !== 'peek' && r.st[k] !== 'ok')) r2 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA + 3, true)).split(/\s+/).filter(Boolean));
-      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
+      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
     } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
     busy = false; checking = false;
     record(i); paintVerse(i);
