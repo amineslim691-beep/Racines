@@ -66,11 +66,12 @@
   /* Alignement « local » pour le suivi en flux : l'audio peut commencer au milieu de la fenêtre de mots
      (début de référence sauté gratuitement) et s'arrêter n'importe où (fin non récitée = en attente). */
   const okStrict = (a, b) => { const L = Math.max(a.length, b.length); return L <= 3 ? a === b || sim(a, b) >= 0.66 : sim(a, b) >= 0.8; };
-  function alignLocal(refW, hypW) {
+  function alignLocal(refW, hypW, freeTo = 1e9) {
     const okSim = okStrict;
     const R = refW.map(rnorm), Hh = hypW.map(rnorm), n = R.length, m = Hh.length, INF = 1e9;
     const D = Array.from({ length: n + 1 }, () => Array(m + 1).fill(INF)), B = Array.from({ length: n + 1 }, () => Array(m + 1).fill(null));
-    for (let i = 0; i <= n; i++) { D[i][0] = 0; B[i][0] = i ? [i - 1, 0, 'skip'] : null; }
+    // sauter gratuitement le début de la fenêtre n'est permis que pour les mots déjà validés
+    for (let i = 0; i <= n; i++) { D[i][0] = Math.max(0, i - freeTo) * 1.2; B[i][0] = i ? [i - 1, 0, 'skip'] : null; }
     for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
       const d = D[i][j]; if (d >= INF) continue;
       const tr = (ii, jj, c, op) => { if (ii <= n && jj <= m && d + c < D[ii][jj]) { D[ii][jj] = d + c; B[ii][jj] = [i, j, op]; } };
@@ -93,7 +94,7 @@
   async function liveMic(onLevel) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
     const AC = W.AudioContext || W.webkitAudioContext, ctx = new AC(); try { await ctx.resume(); } catch (e) { }
-    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), ratio = ctx.sampleRate / 16000;
+    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), ratio = ctx.sampleRate / 16000;
     let buf = new Float32Array(16000 * 60), len = 0;
     const frames = []; // énergie par tranche de 20 ms
     let fAcc = 0, fN = 0;

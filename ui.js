@@ -1380,7 +1380,7 @@ function reciteMode(n, i0) {
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
   let M0 = null, V = [], G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, mic = null, running = false, busy = false, prog = RECITE.ready() ? 1 : 0;
-  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0;
+  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
   RECITE.getASR(p => { prog = p; paintStatus(); }).then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
@@ -1418,7 +1418,7 @@ function reciteMode(n, i0) {
     const el = $('#rc-status'); if (!el) return;
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
     if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
-    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~45 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~65 Mo) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
     if (blockedAt) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[blockedAt[0]][blockedAt[1]])}</span> » : reprends à partir de ce mot.</p>`; return; }
     el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i></i><i></i><i></i></span> J’écoute… verset ${cur + 1}${checking ? ' · vérification' : ''}</div>`
       : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Tu peux toucher un verset pour y sauter.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
@@ -1438,7 +1438,8 @@ function reciteMode(n, i0) {
   async function loop() {
     while (running && mic) {
       const L = mic.length;
-      if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) await pass(mic);
+      if (!busy && L - lastLen > 16000 * 0.2 && mic.silentFor() > 700 && lastSil) { lastLen = L; await new Promise(r => setTimeout(r, 40)); }
+      else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { lastSil = mic.silentFor() > 700; await pass(mic); }
       else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
       else await new Promise(r => setTimeout(r, 60));
       if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; m && m.stop(); summary(); return; }
@@ -1456,7 +1457,7 @@ function reciteMode(n, i0) {
     try { text = await RECITE.transcribe(m.slice(a, L), 'tiny', 'arabic', G.slice(lo, hi).map(x => x.w), BETA, true, ''); } catch (e) { busy = false; return; }
     busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
     if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
-    const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp);
+    const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp;
     for (let q = 0; q < ref.length; q++) {
       if (res.st[q] !== 'ok') continue;
@@ -1501,8 +1502,8 @@ function reciteMode(n, i0) {
     try {
       const a = Math.max(0, (vT0[i] || 0) - 4800), b = Math.min(m.length, (vT1[i] || m.length) + 8000), ws = V[i];
       const pcm = m.slice(Math.max(a, b - 16000 * 29), b);
-      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA, false)).split(/\s+/).filter(Boolean));
-      let r2 = null; if (ws.some((w, k) => S[i][k] !== 'ok' && S[i][k] !== 'peek' && r.st[k] !== 'ok')) r2 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA + 3, false)).split(/\s+/).filter(Boolean));
+      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA, true)).split(/\s+/).filter(Boolean));
+      let r2 = null; if (ws.some((w, k) => S[i][k] !== 'ok' && S[i][k] !== 'peek' && r.st[k] !== 'ok')) r2 = RECITE.align(ws, (await RECITE.transcribe(pcm, 'tiny', 'arabic', ws, BETA + 3, true)).split(/\s+/).filter(Boolean));
       ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
     } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
     busy = false; checking = false;

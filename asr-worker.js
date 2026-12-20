@@ -1,7 +1,7 @@
 /* Reconnaissance vocale dans un fil séparé : l'interface et le micro ne sont jamais bloqués.
    Décodage guidé : on connaît le verset attendu, on aide donc légèrement le modèle à reconnaître
    les mots attendus quand l'audio les rend plausibles (sans les imposer). */
-let T = null, ASR = {}, base = '';
+let T = null, ASR = {}, MK = {}, base = '';
 function rnorm(w) {
   return String(w).replace(/ىٰ/g, 'ى').replace(/وٰ/g, 'ا').replace(/\u0670/g, 'ا')
     .replace(/[\u064B-\u065F\u06D6-\u06ED\u0640ۥۦ]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ءا/g, 'ا')
@@ -50,25 +50,40 @@ self.onmessage = async e => {
       T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = base + 'models/';
       T.env.backends.onnx.wasm.wasmPaths = base + 'lib/'; T.env.backends.onnx.wasm.numThreads = 1;
       const files = {};
-      if (!ASR[d.model]) ASR[d.model] = await T.pipeline('automatic-speech-recognition', d.model, {
-        dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm',
+      const key = d.key || d.model;
+      // L'encodeur va sur la puce graphique (WebGPU) quand le téléphone le permet ; sinon processeur.
+      let dev = 'wasm';
+      if (!d.device && self.navigator && navigator.gpu) { try { const ad = await navigator.gpu.requestAdapter(); if (ad) dev = 'webgpu'; } catch (e) { } }
+      const mk = dv => T.pipeline('automatic-speech-recognition', d.model, {
+        dtype: d.dtype || { encoder_model: 'fp32', decoder_model_merged: 'q8' }, device: d.device || (dv === 'webgpu' ? { encoder_model: 'webgpu', decoder_model_merged: 'wasm' } : 'wasm'),
         progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } self.postMessage({ type: 'progress', model: d.model, p: a / b }); } }
       });
-      self.postMessage({ type: 'ready', model: d.model });
+      MK[key] = mk;
+      if (!ASR[key]) {
+        let P = null;
+        if (dev === 'webgpu') { try { P = await mk('webgpu'); const fe = await P.processor.feature_extractor(new Float32Array(16000), { max_length: 50000 }); await P.model.generate({ inputs: fe.input_features, max_new_tokens: 2 }); P.gpu = true; } catch (e) { P = null; } }
+        if (!P) P = await mk('wasm');
+        ASR[key] = P;
+      }
+      self.postMessage({ type: 'ready', model: key });
     } else if (d.type === 'run') {
-      const P = ASR[d.model];
-      if (d.ref && d.ref.length && d.beta > 0) {
+      const P = ASR[d.key || d.model];
+      if ((d.ref && d.ref.length && d.beta > 0) || d.short) {
         // Fenêtre courte : spectrogramme et encodeur limités à la durée utile (bien plus rapide que 30 s)
-        const tA = performance.now(), F = d.short ? Math.min(3000, Math.max(300, Math.ceil((d.pcm.length / 160 + 40) / 100) * 100)) : 3000;
+        const step = P.gpu ? 500 : 100, tA = performance.now(), F = d.short ? Math.min(3000, Math.max(300, Math.ceil((d.pcm.length / 160 + 40) / step) * step)) : 3000;
         const { input_features } = await P.processor.feature_extractor(d.pcm, { max_length: F * 160 }); const tF = performance.now() - tA;
         const t0 = performance.now();
-        const lp = new T.LogitsProcessorList(); lp.push(makeBias(P.tokenizer, d.ref, d.beta, 12));
+        const lp = new T.LogitsProcessorList(); if (d.ref && d.ref.length && d.beta > 0) lp.push(makeBias(P.tokenizer, d.ref, d.beta, 12));
         const gc = P.model.generation_config, init = [gc.decoder_start_token_id, gc.lang_to_id['<|ar|>'], gc.task_to_id['transcribe'], gc.no_timestamps_token_id];
         // Les mots déjà validés sont donnés d'avance au décodeur : il ne décode que la suite (bien plus rapide)
         const pre = d.prefix ? Array.from(P.tokenizer.encode(' ' + d.prefix.trim(), { add_special_tokens: false })) : [];
         const out = await P.model.generate({ inputs: input_features, decoder_input_ids: init.concat(pre), logits_processor: lp, max_new_tokens: Math.max(6, Math.min(200, Math.ceil(d.pcm.length / 16000 * 5) + 6 - pre.length)) });
         const text = P.tokenizer.batch_decode(out, { skip_special_tokens: true })[0];
-        self.postMessage({ type: 'result', id: d.id, text: String(text || '').trim(), ms: performance.now() - t0, tf: tF, nt: out.dims ? out.dims[1] : 0, np: pre.length });
+        if (P.gpu && d.short) { // si la puce graphique s'avère plus lente que le processeur, on bascule
+          (P.times = P.times || []).push(performance.now() - t0);
+          if (P.times.length === 4 && !P.swapping) { const md = P.times.slice().sort((x, y) => x - y)[1]; if (md > 650) { P.swapping = true; MK[d.key || d.model]('wasm').then(Q => { ASR[d.key || d.model] = Q; }).catch(() => { }); } }
+        }
+        self.postMessage({ type: 'result', id: d.id, text: String(text || '').trim(), ms: performance.now() - t0, tf: tF, gpu: !!P.gpu, nt: out.dims ? out.dims[1] : 0, np: pre.length });
       } else {
         const o = { task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 }; if (d.language) o.language = d.language;
         const r = await P(d.pcm, o);
