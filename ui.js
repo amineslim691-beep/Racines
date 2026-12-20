@@ -259,7 +259,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V6', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V7', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1390,7 +1390,7 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
+  let RECBUF = new Float32Array(0), RCLOG = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
   let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false;
   const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
@@ -1417,7 +1417,7 @@ function reciteMode(n, i0) {
     setFoot(`<div class="rcfoot">${footBtn('Écouter', 'ghost', 'rc-l')}<button class="recb ${running ? 'on' : ''}" id="rc-b" ${okMic ? '' : 'disabled'}>${I(running ? 'x' : 'mic')}</button>${footBtn('Terminer', 'ghost', 'rc-end')}</div>`);
     $('#rc-l').onclick = () => { if (running) return; qStop(); qPlay(verseSrc(n, cur + 1)); };
     $('#rc-b').onclick = () => running ? stopRec() : startRec();
-    $('#rc-end').onclick = async () => { const m = mic; running = false; mic = null; if (m) { await finish(m); m.stop(); } summary(); };
+    $('#rc-end').onclick = async () => { const m = mic; running = false; mic = null; if (m) { await finish(m); keep(m); m.stop(); } summary(); };
   }
   const vCls = i => `rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}`;
   function verseInner(i) { return `${V[i].map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span>`; }
@@ -1448,7 +1448,8 @@ function reciteMode(n, i0) {
     if (cur >= V.length) jumpTo(0);
     running = true; lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; reanchor(0); paint(); loop();
   }
-  async function stopRec() { running = false; const m = mic; mic = null; if (m) { await finish(m); m.stop(); } paint(); }
+  function keep(m) { try { const x = m.slice(0, m.length); const o = new Float32Array(RECBUF.length + x.length); o.set(RECBUF); o.set(x, RECBUF.length); RECBUF = o.length > 16000 * 600 ? o.slice(-16000 * 600) : o; } catch (e) { } }
+  async function stopRec() { running = false; const m = mic; mic = null; if (m) { await finish(m); keep(m); m.stop(); } paint(); }
   async function loop() {
     while (running && mic) {
       const L = mic.length;
@@ -1456,7 +1457,7 @@ function reciteMode(n, i0) {
       else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { lastSil = mic.silentFor() > 700; await pass(mic); }
       else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
       else await new Promise(r => setTimeout(r, 60));
-      if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; m && m.stop(); summary(); return; }
+      if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; if (m) { keep(m); m.stop(); } summary(); return; }
     }
   }
   /* Une passe : les 7 dernières secondes, comparées à une fenêtre de mots autour de la position attendue */
@@ -1471,6 +1472,7 @@ function reciteMode(n, i0) {
     try { text = await RECITE.transcribe(m.slice(a, L), 'ctc'); } catch (e) { busy = false; return; }
     busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
     if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
+    RCLOG.push(`${(L / 16000).toFixed(1)}s fen=${((L - a) / 16000).toFixed(1)}s mot=${gp} | ${text}`); if (RCLOG.length > 3000) RCLOG.shift();
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
     const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp;
@@ -1532,6 +1534,18 @@ function reciteMode(n, i0) {
     paintStatus();
   }
   async function finish(m) { while (busy) await new Promise(r => setTimeout(r, 50)); if (m.length - lastLen > 16000 * 0.3 && gp < G.length) { running = true; await pass(m); running = false; } while (CHK.length) await runCheck(m); }
+  async function exportRec() {
+    if (!RECBUF.length) { toast('Aucun enregistrement'); return; }
+    const n16 = RECBUF.length, buf = new ArrayBuffer(44 + n16 * 2), dv = new DataView(buf), ws = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); dv.setUint32(4, 36 + n16 * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n16 * 2, true);
+    for (let i = 0; i < n16; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, RECBUF[i])) * 32767, true);
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, ''), base = `recitation-s${n}-${stamp}`;
+    const states = V.map((ws2, i) => `v${i + 1}: ` + ws2.map((w, k) => `${w}=${S[i][k]}${H[i][k] ? '(' + H[i][k] + ')' : ''}`).join(' ')).join('\n');
+    const log = `Racines ${APP_VERSION.v} · sourate ${n} · ${navigator.userAgent}\n\n${states}\n\n${RCLOG.join('\n')}`;
+    const files = [new File([buf], base + '.wav', { type: 'audio/wav' }), new File([log], base + '.txt', { type: 'text/plain' })];
+    try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Récitation Racines' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
+  }
   function summary() {
     const N = V.length, upto = Math.min(cur, N), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
     const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
@@ -1541,6 +1555,8 @@ function reciteMode(n, i0) {
     save();
     sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
       ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'pas entendu' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
+    sBody.insertAdjacentHTML('beforeend', `<button class="btn ghost wide" id="rc-exp" style="margin-top:14px">${I('save')}Envoyer l’enregistrement à Claude (pour corriger la reconnaissance)</button>`);
+    $('#rc-exp').onclick = () => exportRec();
     setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Recommencer', 'ghost', 'rc-again')}${footBtn('Fermer', '', 'rc-x')}</div>`);
     sBody.onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { qStop(); qPlay(verseSrc(n, +b.dataset.ev + 1)); } };
     $('#rc-again').onclick = () => { sBody.onclick = null; reciteMode(n, 0); };
