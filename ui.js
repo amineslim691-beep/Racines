@@ -252,6 +252,9 @@ function renderTalk() {
   $('#v-talk').onclick = e => { const s = e.target.closest('[data-sit]'); if (s) { sitSheet(s.dataset.sit); return; } const b = e.target.closest('[data-d]'); if (b) startDialogue(dl.find(d => d.id === b.dataset.d)); };
 }
 
+/* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
+const APP_VERSION = { v: 'V1', d: '20 décembre 2026' };
+
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
   const V = $('#v-quran');
@@ -357,7 +360,7 @@ function renderMe() {
   <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste dans ce navigateur, sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
   const v = $('#v-me'); installWire(v);
   v.insertAdjacentHTML('beforeend', '<p class="mut" id="app-ver" style="text-align:center;font-size:12px;margin:18px 0 4px">Version …</p>');
-  try { caches.keys().then(ks => { const k = ks.find(x => x.startsWith('racines-')); const e = $('#app-ver'); if (e) e.textContent = 'Version ' + (k ? k.slice(8, 15) : 'web') + ' · 20/12'; }); } catch (e) { }
+  $('#app-ver').textContent = `Racines ${APP_VERSION.v} · ${APP_VERSION.d}`;
   v.onclick = e => {
     const g = e.target.closest('[data-goal]'), m = e.target.closest('[data-m]');
     if (e.target.closest('#goal-add')) { goalSheet(); return; }
