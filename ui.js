@@ -253,7 +253,7 @@ function renderTalk() {
 }
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V3', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V4', d: '20 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1542,7 +1542,7 @@ function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDat
 let QIDX = null;
 async function quranIndex(onP) {
   if (QIDX) return QIDX; const out = [];
-  for (let s = 1; s <= 114; s++) { const m = await loadSura(s); m.v.forEach((v, i) => out.push({ s, a: i + 1, w: v.split(' ').map(RECITE.rnorm) })); onP && onP(s / 114); }
+  for (let s = 1; s <= 114; s++) { const m = await loadSura(s); m.v.forEach((v, i) => out.push({ s, a: i + 1, w: ((m.n && m.n[i]) || v).split(' ').map(RECITE.rnorm) })); onP && onP(s / 114); }
   return QIDX = out;
 }
 function qSearch(idx, words) {
@@ -1569,7 +1569,7 @@ function verseFinder() {
     setFoot(footBtn('Fermer', 'ghost', 'vf-x')); $('#vf-x').onclick = () => closeSes();
     if ($('#vf-b')) $('#vf-b').onclick = async () => {
       if (state === 'rec') { const m = mic; mic = null; state = 'work'; draw('Analyse…'); const pcm = m.slice(0, m.length); m.stop();
-        try { await RECITE.getASR(); heard = await RECITE.transcribe(pcm); draw('Recherche dans les 114 sourates…'); const idx = await quranIndex(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Chargement du Coran : ${Math.round(p * 100)} %`; }); results = qSearch(idx, heard.split(/\s+/)); } catch (e) { results = []; }
+        try { await RECITE.getASR(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Préparation du module (une seule fois) : ${Math.round(p * 100)} %`; }, 'ctc'); heard = await RECITE.transcribe(pcm, 'ctc'); draw('Recherche dans les 114 sourates…'); const idx = await quranIndex(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Chargement du Coran : ${Math.round(p * 100)} %`; }); results = qSearch(idx, heard.split(/\s+/)); } catch (e) { results = []; }
         state = 'idle'; draw(); return; }
       try { mic = await RECITE.liveMic(); state = 'rec'; results = null; heard = ''; draw(); setTimeout(() => { if (state === 'rec' && $('#vf-b')) $('#vf-b').click(); }, 12000); } catch (e) { toast('Micro refusé'); }
     };
