@@ -183,5 +183,6 @@
     const id = ++wid, copy = new Float32Array(pcm);
     return new Promise((res, rej) => { PEND[id] = { res, rej }; worker().postMessage({ type: 'run', id, model, language, pcm: copy, ref, beta, short, prefix, pad }, [copy.buffer]); });
   }
+  W.RC_SLOW = k => worker().postMessage({ type: 'cfg', slow: k });
   W.RECITE = { same: (a, b) => okStrict(rnorm(a), rnorm(b)), rnorm, align, alignPrefix, alignLocal, gop, rescue, liveMic, getASR, toPCM, transcribe, ready: (m = 'tiny') => !!READY[m] };
 })();

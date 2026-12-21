@@ -75,7 +75,7 @@ function gopScore(toks, f0, f1) {
 }
 
 /* ---------- Moteur CTC « Tilawi » (FastConformer entraîné aussi sur des récitations d'amateurs) ---------- */
-const CTCS = {};
+const CTCS = {}; let SLOW = 1;
 async function ctcInit(id = 'ctc') {
   if (CTCS[id]) return CTCS[id];
   if (!T) T = await import(base + 'lib/transformers.min.js');
@@ -117,8 +117,10 @@ async function ctcRun(pcm, id = 'ctc', pad = 1.5) {
   const C = await ctcInit(id), t0 = performance.now();
   // 1,5 s de silence ajoutées après l'audio : le modèle (entraîné sur des versets entiers) n'invente plus la fin du verset
   // dans l'audio réel ; ce qu'il « devine » se retrouve dans ce silence, et on sait donc ce qui a vraiment été prononcé
-  const real = pcm.length, np = Math.round(pad * 16000), x = np > 0 ? new Float32Array(real + np) : pcm;
-  if (np > 0) { x.set(pcm); let s = 12345; for (let i = real; i < x.length; i++) { s = (s * 1103515245 + 12345) >>> 0; const u = (s >>> 8) / 16777216; s = (s * 1103515245 + 12345) >>> 0; const v = (s >>> 8) / 16777216; x[i] = 1e-4 * Math.sqrt(-2 * Math.log(u + 1e-12)) * Math.cos(6.2831853 * v); } }
+  // et 0,25 s de silence avant : comme dans ses données d'entraînement, le premier mot n'est plus « coupé » par le bord
+  const real = pcm.length, np = Math.round(pad * 16000), nl = pad > 0 ? 4000 : 0, x = np > 0 ? new Float32Array(nl + real + np) : pcm;
+  if (np > 0) { x.set(pcm, nl); let s = 12345; const nz = i => { s = (s * 1103515245 + 12345) >>> 0; const u = (s >>> 8) / 16777216; s = (s * 1103515245 + 12345) >>> 0; const v = (s >>> 8) / 16777216; x[i] = 1e-4 * Math.sqrt(-2 * Math.log(u + 1e-12)) * Math.cos(6.2831853 * v); }; for (let i = 0; i < nl; i++) nz(i); for (let i = nl + real; i < x.length; i++) nz(i); }
+  const LEAD = nl / 16000;
   const M = melSpec(x, C.mb), t1 = performance.now();
   const sess = C.model.sessions.model;
   // tailles regroupées par paliers de 0,5 s : le moteur réutilise ses plans de calcul (plus rapide) ; la longueur réelle est passée au modèle
@@ -134,7 +136,7 @@ async function ctcRun(pcm, id = 'ctc', pad = 1.5) {
     prev = b; }
   const ws = words.filter(x => x.w);
   // s/e : secondes depuis le début de la fenêtre ; ts/te : instant du premier / dernier jeton du mot
-  ws.forEach(x => { x.s = x.fs * FD; x.e = x.fe * FD; x.ts = x.fs * FD; x.te = x.lt * FD; });
+  ws.forEach(x => { x.s = Math.max(0, x.fs * FD - LEAD); x.e = Math.max(0, x.fe * FD - LEAD); x.ts = x.s; x.te = Math.max(0, x.lt * FD - LEAD); });
   LASTLP = { d: new Float32Array(d.subarray(0, Tq * V)), T: Tq, V };
   return { text: ws.map(x => x.w).join(' '), words: ws, dur: real / 16000, real: real / 16000, prof: [Math.round(t1 - t0), Math.round(t2 - t1), Math.round(performance.now() - t2)] };
 }
@@ -143,7 +145,8 @@ self.onmessage = async e => {
   try {
     if (d.type === 'init' && d.model && d.model.startsWith('ctc')) { base = d.base; await ctcInit(d.model); self.postMessage({ type: 'ready', model: d.model }); return; }
     if (d.type === 'gop') { self.postMessage({ type: 'result', id: d.id, text: '', scores: d.items.map(x => gopScore(x.toks, x.f0, x.f1)) }); return; }
-    if (d.type === 'run' && d.model && d.model.startsWith('ctc')) { const t0 = performance.now(); const r = await ctcRun(d.pcm, d.model, d.pad == null ? 1.5 : d.pad); self.postMessage({ type: 'result', id: d.id, text: r.text, words: r.words, dur: r.dur, real: r.real, prof: r.prof, ms: performance.now() - t0 }); return; }
+    if (d.type === 'cfg') { if (d.slow != null) SLOW = +d.slow; return; }   // tests : simuler un téléphone plus lent
+    if (d.type === 'run' && d.model && d.model.startsWith('ctc')) { const t0 = performance.now(); const r = await ctcRun(d.pcm, d.model, d.pad == null ? 1.5 : d.pad); if (SLOW > 1) await new Promise(z => setTimeout(z, (SLOW - 1) * (performance.now() - t0))); self.postMessage({ type: 'result', id: d.id, text: r.text, words: r.words, dur: r.dur, real: r.real, prof: r.prof, ms: performance.now() - t0 }); return; }
     if (d.type === 'init') {
       base = d.base;
       if (!T) T = await import(base + 'lib/transformers.min.js');
