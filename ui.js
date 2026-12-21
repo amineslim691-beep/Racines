@@ -259,7 +259,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V8', d: '20 décembre 2026' };
+const APP_VERSION = { v: 'V9', d: '21 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -1384,15 +1384,15 @@ function reciteIndex() {
       $('#rc-quiz', r).onclick = () => { QUIZPICK = true; toast('Choisis la sourate du quiz'); $('#rc-q', r).focus(); };
     });
 }
-const RC_BETA = 6, RC_AFTER = 0.28;
+const RC_GOP = -2.0, RC_X = 0.24, RC_WIN = 7;
 function reciteMode(n, i0) {
   if (!window.RECITE) return;
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let RECBUF = new Float32Array(0), RCLOG = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
-  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, lastSil = false, held = false;
-  const BETA = RC_BETA, WIN = 7, S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
+  let RECBUF = new Float32Array(0), RCLOG = [], doneUpto = 0, pauseDone = false, tW = [], tWs = [], vS = [], vE = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
+  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, held = false;
+  const S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
   REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
   RECITE.getASR(p => { prog = p; paintStatus(); }, 'ctc').then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
   const gOf = (i, k) => VB[i] + k;
@@ -1438,7 +1438,7 @@ function reciteMode(n, i0) {
       : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Touche un verset pour y sauter, et un mot en pointillés ou en rouge si tu l’as bien dit mais que l’appli ne l’a pas reconnu.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
   }
   function reanchor(at) { anc = at; aw = Math.max(0, gp - 1); pref = ''; pe = gp; }
-  function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
+  function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); vS[i] = mic ? mic.length : 0; vE[i] = null; if (i > 0) vE[i - 1] = null; setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
   function setCur() { let c = 0; while (c + 1 < V.length && VB[c + 1] <= gp) c++; if (gp >= G.length) { c = V.length; } const changed = c !== cur; cur = c; return changed; }
   async function startRec() {
     if (prog < 1) { toast('Le module de reconnaissance se prépare encore'); return; }
@@ -1446,68 +1446,125 @@ function reciteMode(n, i0) {
     try { mic = await RECITE.liveMic(l => { level = l; const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); }); }
     catch (e) { toast('Micro refusé : autorise-le dans les réglages du navigateur'); return; }
     if (cur >= V.length) jumpTo(0);
-    running = true; lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; reanchor(0); paint(); loop();
+    running = true; lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; tW = []; tWs = []; vS = []; vE = []; vS[cur] = 0; reanchor(0); paint(); loop();
   }
   function keep(m) { try { const x = m.slice(0, m.length); const o = new Float32Array(RECBUF.length + x.length); o.set(RECBUF); o.set(x, RECBUF.length); RECBUF = o.length > 16000 * 600 ? o.slice(-16000 * 600) : o; } catch (e) { } }
   async function stopRec() { running = false; const m = mic; mic = null; if (m) { await finish(m); keep(m); m.stop(); } paint(); }
   async function loop() {
     while (running && mic) {
-      const L = mic.length;
-      if (!busy && !held && L - lastLen > 16000 * 0.2 && mic.silentFor() > 700 && lastSil) { lastLen = L; await new Promise(r => setTimeout(r, 40)); }
-      else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { lastSil = mic.silentFor() > 700; await pass(mic); }
+      const L = mic.length, sil = mic.silentFor();
+      if (sil < 300) pauseDone = false;
+      if (!busy && sil > 650 && !pauseDone && gp < G.length && L - anc > 16000 * 0.8) { pauseDone = true; try { await pass(mic, 'pause'); } catch (e) { console.error('RC pass error', e && e.stack || e); } }
+      else if (!busy && sil > 650 && pauseDone) { lastLen = L; if (CHK.length) await runCheck(mic); else await new Promise(r => setTimeout(r, 50)); }
+      else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { try { await pass(mic); } catch (e) { console.error('RC pass error', e && e.stack || e); } }
       else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
       else await new Promise(r => setTimeout(r, 60));
       if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; if (m) { keep(m); m.stop(); } summary(); return; }
     }
   }
-  /* Une passe : les 7 dernières secondes, comparées à une fenêtre de mots autour de la position attendue */
-  async function pass(m) {
+  /* Une passe : l'audio depuis le début du verset en cours (le modèle, entraîné sur des versets entiers, ne reconnaît
+     bien qu'un verset à la fois), au plus RC_WIN s pendant la récitation (25 s en pause ou à la fin) */
+  async function pass(m, mode = 'live') {
+    const final = mode === 'final', long = mode !== 'live';
     busy = true;
+    try {
     const L = m.length; lastLen = L;
-    // fenêtre courte : on repart de la dernière pause qui suit le dernier mot validé
-    if (!held) { const pz = m.lastPause(Math.max(anc + 8000, tAdv - 4800), L - 8000, 180); if (pz > anc) reanchor(pz); }
-    if (L - anc > 16000 * 18) { const pz = m.lastPause(L - 16000 * 12, L - 16000 * 3, 200); reanchor(pz > 0 ? pz : L - 16000 * 12); }
-    const a = anc, lo = Math.max(0, Math.min(aw, gp - 1)), hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
+    const lim = L - 16000 * (long ? 25 : RC_WIN), vs0 = cur < V.length && vS[cur] != null ? vS[cur] : anc;
+    let a = Math.max(anc, vs0 - 3200, lim);
+    // rien de reconnu dans ce verset depuis un moment : son début a peut-être été placé trop tard, on repart de la fin du verset précédent
+    if (cur > 0 && cur < V.length && vE[cur - 1] != null && !S[cur].some(s => s === 'ok') && L - vs0 > 16000 * 2.5) a = Math.max(anc, lim, Math.min(a, vE[cur - 1] + 1600));
+    a = Math.max(0, Math.floor(a));
+    if (L - a < 16000 * 0.5) return;
+    // mots attendus : ceux déjà validés dont le son est dans la fenêtre (repères), puis la suite
+    let lo = gp; while (lo > 0 && gp - lo < 40 && (tW[lo - 1] != null ? tW[lo - 1] > a - 4800 : lo - 1 >= (VB[cur] || 0))) lo--;
+    lo = Math.max(0, Math.min(lo, gp - 1));
+    const hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
     let text = '';
-    try { text = await RECITE.transcribe(m.slice(a, L), 'ctc'); } catch (e) { busy = false; return; }
-    busy = false; if (!SES || SES.kind !== 'rc' || !running) return;
-    if (window.RC_DEBUG) console.log('RC', JSON.stringify([window.RC_LAST && Math.round(window.RC_LAST.ms), window.RC_LAST && Math.round(window.RC_LAST.tf), window.RC_LAST && window.RC_LAST.nt, window.RC_LAST && window.RC_LAST.np]), ((L - a) / 16000).toFixed(1), (L / 16000).toFixed(1), 'gp', gp, '|', pref, '|', text);
-    RCLOG.push(`${(L / 16000).toFixed(1)}s fen=${((L - a) / 16000).toFixed(1)}s mot=${gp} | ${text}`); if (RCLOG.length > 3000) RCLOG.shift();
+    try { text = await RECITE.transcribe(m.slice(a, L), 'ctc'); } catch (e) { return; }
+    if (!SES || SES.kind !== 'rc' || (!running && mode !== 'final')) return;
+    const LR = window.RC_LAST || {}, hyp = text.split(/\s+/).filter(Boolean), HW = LR.words && LR.words.length === hyp.length ? LR.words : [];
+    // un mot entendu n'est « fini » que si son dernier son est au moins RC_X s avant la fin de l'audio : ce que le modèle devine
+    // (la fin d'un mot commencé, le mot suivant) tombe dans le silence ajouté après l'audio, jamais assez tôt
+    const real = (L - a) / 16000, X = final ? 0.08 : RC_X, doneJ = j => j >= 0 && !!HW[j] && HW[j].te <= real - X;
+    const res = RECITE.alignLocal(ref, hyp, gp - lo), viaNext = new Set();
+    // repêchage par alignement forcé des mots attendus non reconnus tels quels (accent, lettre voisine…)
+    if (HW.length) {
+      let qLast = -1; for (let q = 0; q < ref.length; q++) if (res.st[q] === 'ok' || res.st[q] === 'wrong') qLast = q;
+      const items = [];
+      for (let q = Math.max(0, gp - lo); q <= qLast; q++) {
+        const tk = G[lo + q].tk; if (!tk) continue;
+        if (res.st[q] === 'wrong' && res.hs[q] >= 0) items.push({ q, toks: tk, j: res.hs[q] });
+        else if (res.st[q] === 'missing') { let jp = -1, jn = -1; for (let x = q - 1; x >= 0; x--) { const h = res.hj[x] >= 0 ? res.hj[x] : res.hs[x]; if (h >= 0) { jp = h; break; } } for (let x = q + 1; x < ref.length; x++) { const h = res.hj[x] >= 0 ? res.hj[x] : res.hs[x]; if (h >= 0) { jn = h; break; } } if (jn >= 0) items.push({ q, toks: tk, jPrev: jp >= 0 ? jp : null, jNext: jn }); }
+      }
+      if (items.length) { try { const okq = await RECITE.rescue(items, HW, RC_GOP); items.forEach(it => { if (okq.has(it.q)) { res.st[it.q] = 'ok'; if (it.j != null) res.hj[it.q] = it.j; else { res.hj[it.q] = it.jNext; viaNext.add(it.q); } } }); } catch (e) { } }
+    }
+    const isDone = q => viaNext.has(q) ? (res.hj[q] >= 0 && !!HW[res.hj[q]] && HW[res.hj[q]].ts <= real - X) : doneJ(res.hj[q]);
+    const absE = q => { const j = res.hj[q]; return j >= 0 && HW[j] ? a + Math.round((viaNext.has(q) ? HW[j].ts - 0.1 : HW[j].te) * 16000) : L; };
+    const absS = q => { const j = res.hj[q]; return j >= 0 && HW[j] ? a + Math.round((viaNext.has(q) ? HW[j].ts - 0.3 : HW[j].ts) * 16000) : L; };
+    if (window.RC_DEBUG) console.log('RC', real.toFixed(1), (L / 16000).toFixed(1), 'a=' + (a / 16000).toFixed(2), 'vS=' + (vS[cur] != null ? (vS[cur] / 16000).toFixed(2) : '-'), 'gp', gp, mode, '|', HW.length ? HW.map(w => `${w.w}@${(a / 16000 + w.te).toFixed(2)}`).join(' ') : text, '|', res.st.slice(0, 8).join(','));
+    RCLOG.push(`${(L / 16000).toFixed(1)}s fen=${real.toFixed(1)}s v${cur + 1} mot=${gp}${mode !== 'live' ? ' ' + mode : ''} | ${text}`); if (RCLOG.length > 3000) RCLOG.shift();
     if (showHeard) { const ht = $('#rc-heard-txt'); if (ht) ht.textContent = 'Entendu : ' + text; }
-    const LR = window.RC_LAST || {}, HW = LR.words && LR.words.length === text.split(/\s+/).filter(Boolean).length ? LR.words : [], HD = LR.dur || (L - a) / 16000;
-    const hyp = text.split(/\s+/).filter(Boolean), res = RECITE.alignLocal(ref, hyp, gp - lo);
     const touched = new Set(); let ngp = gp; held = false;
     // position (dans ce qui a été entendu) du dernier mot déjà validé : un mot nouveau doit venir APRÈS
     let hMin = -1; for (let q = 0; q < ref.length; q++) if (lo + q < gp && res.st[q] === 'ok' && res.hj[q] >= 0) hMin = Math.max(hMin, res.hj[q]);
-    const lastH = hyp.length - 1, R = RECITE.rnorm;
     for (let q = 0; q < ref.length; q++) {
       if (res.st[q] !== 'ok') continue;
       const g = lo + q, { i, k } = G[g];
-      if (g < ngp) { if (S[i][k] === 'pend' && g >= gp - 3) { S[i][k] = 'ok'; touched.add(i); } continue; }
-      if (res.hj[q] >= 0 && res.hj[q] <= hMin) continue;                       // mot entendu avant un mot déjà validé : pas une progression
-      if (res.hj[q] === lastH && R(hyp[lastH]) !== R(ref[q])) { if (g === ngp) held = true; continue; }          // dernier mot peut-être pas fini : on attend
-      { const hw = HW[res.hj[q]]; if (hw && HD - hw.e < RC_AFTER) { if (g === ngp) held = true; continue; } }      // mot encore en cours de prononciation : on attend la suite
+      if (g < ngp) { if (S[i][k] === 'pend' && g >= gp - 3 && isDone(q)) { S[i][k] = 'ok'; touched.add(i); } continue; }
+      if (res.hj[q] >= 0 && res.hj[q] < hMin) continue;                       // mot entendu avant un mot déjà validé : pas une progression
+      if (!isDone(q)) { held = g === ngp; break; }                            // mot pas encore fini (ou deviné par le modèle) : on attend
       let run = 1; while (q + run < ref.length && res.st[q + run] === 'ok') run++;   // mots justes consécutifs à partir d'ici
       const jump = g - ngp;
-      if (jump === 0 || (jump <= 3 && run >= 2) || (jump <= 8 && run >= 3)) {
-        for (let x = ngp; x <= g; x++) { const y = G[x]; if (res.st[x - lo] === 'ok' && S[y.i][y.k] !== 'peek') { S[y.i][y.k] = 'ok'; touched.add(y.i); } }
+      if (jump === 0 || (jump <= 3 && run >= 2) || (jump <= 8 && run >= 3) || (final && jump <= 3)) {
+        for (let x = ngp; x <= g; x++) { const y = G[x], qx = x - lo; if (res.st[qx] === 'ok' && isDone(qx) && S[y.i][y.k] !== 'peek') { S[y.i][y.k] = 'ok'; touched.add(y.i); tW[x] = absE(qx); tWs[x] = absS(qx); if (window.RC_DEBUG) console.log('RCV', x, (L / 16000).toFixed(2), (tW[x] / 16000).toFixed(2), mode); } }
         if (vT0[i] == null) vT0[i] = a;
         ngp = g + 1;
       }
     }
-    // préfixe pour la passe suivante : le texte entendu jusqu'au dernier mot validé
-    let qs = -1; for (let q = 0; q < ref.length; q++) if (res.st[q] === 'ok' && lo + q < ngp && res.hj[q] >= 0) qs = q;
-    if (qs >= 0) { pref = hyp.slice(0, res.hj[qs] + 1).filter((w, j) => res.hl[j] !== 'ins').join(' '); pe = lo + qs + 1; }
+    // resynchronisation : si tu as sauté un passage, on retrouve où tu en es (3 mots finis d'affilée plus loin dans la sourate)
+    if (ngp === gp && hyp.length >= 3) {
+      let lastF = -1; for (let j = hyp.length - 1; j >= 0; j--) if (doneJ(j)) { lastF = j; break; }
+      const off = hMin + 1, tail = hyp.slice(off, lastF + 1);
+      let best = null;
+      for (let o = 0; o + 3 <= tail.length && !best; o++) for (let p = gp + 1; p + 3 <= Math.min(G.length, gp + 60); p++) {
+        if (RECITE.same(G[p].w, tail[o]) && RECITE.same(G[p + 1].w, tail[o + 1]) && RECITE.same(G[p + 2].w, tail[o + 2])) { best = [p, o]; break; }
+      }
+      if (best) {
+        let [p, o] = best, n2 = 3; while (o + n2 < tail.length && p + n2 < G.length && RECITE.same(G[p + n2].w, tail[o + n2])) n2++;
+        for (let x = p; x < p + n2; x++) { const y = G[x], j = off + o + (x - p); if (S[y.i][y.k] !== 'peek') { S[y.i][y.k] = 'ok'; touched.add(y.i); } tW[x] = HW[j] ? a + Math.round(HW[j].te * 16000) : L; tWs[x] = HW[j] ? a + Math.round(HW[j].ts * 16000) : L; if (vT0[y.i] == null) vT0[y.i] = a; }
+        const vi = G[p].i; if (G[p].k === 0 && HW[off + o]) vS[vi] = Math.max(a, a + Math.round((HW[off + o].ts - 0.3) * 16000)); else if (vS[vi] == null) vS[vi] = a;
+        for (let x = gp; x < p; x++) touched.add(G[x].i);
+        if (window.RC_DEBUG) console.log('RC resync', gp, '->', p + n2);
+        ngp = p + n2;
+      }
+    }
+    // la fenêtre commence encore dans le verset précédent et le modèle n'entend que lui : on avance le début du verset en cours
+    if (ngp === gp && cur > 0 && cur < V.length && HW.length) {
+      let jl = -1; for (let q = 0; q < ref.length; q++) if (lo + q < VB[cur] && res.st[q] === 'ok' && res.hj[q] >= 0 && doneJ(res.hj[q])) jl = Math.max(jl, res.hj[q]);
+      const anyCur = res.st.some((s, q) => lo + q >= VB[cur] && s === 'ok');
+      if (jl >= 0 && !anyCur) { const t = a + Math.round((HW[jl].te + 0.15) * 16000); if (t > (vS[cur] || 0) + 1600 && t < L - 8000) { vS[cur] = t; if (window.RC_DEBUG) console.log('RC vS+', cur, (t / 16000).toFixed(2)); } }
+    }
     if (ngp !== gp) {
       const old = cur; gp = ngp; tAdv = L;
-      let closed = false;
-      for (let i = old; i < V.length && VB[i] + V[i].length <= gp; i++) if (!fin[i]) { vT1[i] = L; closeVerse(i); closed = true; }
+      for (let i = old; i < V.length && VB[i] + V[i].length <= gp; i++) {
+        if (!fin[i]) { vT1[i] = L; closeVerse(i); }
+        // fin du verset = dernier son de son dernier mot (à défaut : juste avant le premier mot du verset suivant) ;
+        // début du verset suivant = première pause qui suit
+        const lw = VB[i] + V[i].length - 1, nf = i + 1 < V.length ? tWs[VB[i + 1]] : null;
+        if (vE[i] == null) vE[i] = tW[lw] != null ? tW[lw] : (nf != null ? nf - 4800 : L - 8000);
+        if (i + 1 < V.length && vS[i + 1] == null) {
+          const pz = m.firstPause(vE[i], Math.min(L, vE[i] + 16000 * 1.5), 120);
+          let s = pz > 0 ? pz : vE[i] + 4000; if (nf != null) s = Math.min(s, nf - 2400);
+          vS[i + 1] = Math.max(vE[i] + 800, s);
+          if (window.RC_DEBUG) console.log('RC verse', i, 'end', (vE[i] / 16000).toFixed(2), 'next start', (vS[i + 1] / 16000).toFixed(2));
+        }
+      }
       for (let i = old; i <= Math.min(V.length - 1, cur + 1); i++) touched.add(i);
-      if (setCur()) { touched.add(cur); if (cur < V.length && vT0[cur] == null) vT0[cur] = a; scrollCur(); }
+      if (setCur()) { touched.add(cur); scrollCur(); }
       if (cur < V.length) touched.add(cur);
-      // nouveau verset : on repart d'une pause récente pour garder une fenêtre courte
     }
     touched.forEach(i => paintVerse(i)); paintStatus();
+    } finally { busy = false; }
   }
   /* Verset terminé : validé tout de suite s'il est entièrement juste, sinon relu en arrière-plan */
   function closeVerse(i) {
@@ -1522,20 +1579,53 @@ function reciteMode(n, i0) {
     save();
   }
   async function runCheck(m) {
-    const i = CHK.shift(); if (i == null) return;
+    const i = CHK.shift(); if (i == null) return; if (window.RC_DEBUG) console.log('RC check start', i);
     busy = true; checking = true; paintStatus();
     try {
-      const a = Math.max(0, (vT0[i] || 0) - 4800), b = Math.min(m.length, (vT1[i] || m.length) + 8000), ws = NW[i];
-      const pcm = m.slice(Math.max(a, b - 16000 * 29), b);
-      const r = RECITE.align(ws, (await RECITE.transcribe(pcm, 'ctc')).split(/\s+/).filter(Boolean)), r2 = null;
-      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; if (r.st[k] === 'ok' || (r2 && r2.st[k] === 'ok')) { S[i][k] = 'ok'; H[i][k] = ''; } else { S[i][k] = r.st[k] === 'wrong' ? 'wrong' : 'missing'; H[i][k] = r.heard[k] || ''; } });
+      const ws = NW[i], N = m.length;
+      // le verset seul : de son début (ou de la fin du verset précédent) jusqu'au début du verset suivant
+      const sA = Math.max(0, vS[i] != null ? vS[i] - 4000 : (vT0[i] != null ? vT0[i] : 0));
+      const sB = i > 0 && vE[i - 1] != null ? Math.max(0, vE[i - 1] + 1600) : sA;
+      const nf = i + 1 < V.length ? tWs[VB[i + 1]] : null;
+      let b = vS[i + 1] != null ? vS[i + 1] + 3200 : (vE[i] != null ? vE[i] + 16000 * 0.9 : N);
+      if (nf != null) b = Math.min(b, Math.max(nf - 1600, sA + 16000));
+      b = Math.min(N, Math.max(b, sA + 16000 * 0.8));
+      const wins = [[sA, b]]; if (sB < sA - 4800) wins.push([sB, b]);
+      if (vE[i] != null && b - vE[i] > 16000 * 1.6) wins.push([sA, vE[i] + 16000 * 0.9]);
+      // en dernier recours : fenêtres glissantes de la durée probable du verset
+      const est = Math.min(16000 * 12, Math.max(16000 * 2, 16000 * (0.45 * ws.length + 1.2)));
+      for (let s0 = Math.min(sA, sB); s0 + est <= b && wins.length < 10; s0 += 16000 * 0.6) wins.push([s0, s0 + est]);
+      const okAll = new Set(), lastR = {};
+      for (const [wa, wb] of wins) {
+        const pcm = m.slice(Math.max(wa, wb - 16000 * 29), wb);
+        const hyp = (await RECITE.transcribe(pcm, 'ctc')).split(/\s+/).filter(Boolean), r = RECITE.align(ws, hyp), HWc = (window.RC_LAST && window.RC_LAST.words && window.RC_LAST.words.length === hyp.length) ? window.RC_LAST.words : [];
+        if (HWc.length && M0.k && M0.k[i]) {   // repêchage par alignement forcé
+          const items = [];
+          ws.forEach((w, k) => { if (r.st[k] === 'ok' || S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; const tk = M0.k[i][k];
+            if (r.st[k] === 'wrong' && r.hj[k] >= 0) items.push({ q: k, toks: tk, j: r.hj[k] });
+            else { let jp = -1, jn = -1; for (let x = k - 1; x >= 0; x--) if (r.hj[x] >= 0) { jp = r.hj[x]; break; } for (let x = k + 1; x < ws.length; x++) if (r.hj[x] >= 0) { jn = r.hj[x]; break; } if (jp >= 0 || jn >= 0) items.push({ q: k, toks: tk, jPrev: jp >= 0 ? jp : null, jNext: jn >= 0 ? jn : null }); } });
+          if (items.length) { const okq = await RECITE.rescue(items, HWc, RC_GOP); okq.forEach(k => { r.st[k] = 'ok'; }); }
+        }
+        // un mot n'est accepté que s'il a été prononcé dans l'audio réel (pas deviné dans le silence ajouté)
+        const realD = pcm.length / 16000; r.st.forEach((s, k) => { if (s === 'ok' && r.hj[k] >= 0 && HWc[r.hj[k]] && HWc[r.hj[k]].te > realD - 0.04) r.st[k] = 'missing'; });
+        if (window.RC_DEBUG) console.log('RC checkwin', i, (wa / 16000).toFixed(2), (wb / 16000).toFixed(2), hyp.join(' '), r.st.join(','));
+        r.st.forEach((s, k) => { if (s === 'ok') okAll.add(k); else if (!lastR[k] || s === 'wrong') lastR[k] = { s, h: r.heard[k] || '' }; });
+        if (ws.every((w, k) => okAll.has(k) || S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self')) break;
+      }
+      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; if (okAll.has(k)) { S[i][k] = 'ok'; H[i][k] = ''; } else { const x = lastR[k] || { s: 'missing', h: '' }; S[i][k] = x.s === 'wrong' ? 'wrong' : 'missing'; H[i][k] = x.h; } });
     } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
-    busy = false; checking = false;
+    busy = false; checking = false; if (window.RC_DEBUG) console.log('RC check end', i, JSON.stringify(S[i]));
     record(i); paintVerse(i);
-    if (strict) { const k = S[i].findIndex(s => s === 'wrong' || s === 'missing'); if (k >= 0) { blockedAt = [i, k]; gp = gOf(i, k); for (let g = gp; g < G.length; g++) { const x = G[g]; if (S[x.i][x.k] !== 'peek') S[x.i][x.k] = 'pend'; } for (let j = i; j < V.length; j++) fin[j] = 0; CHK.length = 0; setCur(); V.forEach((_, j) => paintVerse(j)); reanchor(m.length); scrollCur(); } }
+    if (strict) { const k = S[i].findIndex(s => s === 'wrong' || s === 'missing'); if (k >= 0) { blockedAt = [i, k]; gp = gOf(i, k); for (let g = gp; g < G.length; g++) { const x = G[g]; if (S[x.i][x.k] !== 'peek') S[x.i][x.k] = 'pend'; } for (let j = i; j < V.length; j++) { fin[j] = 0; if (j > i) { vS[j] = null; vE[j] = null; } } vE[i] = null; vS[i] = m.length; CHK.length = 0; setCur(); V.forEach((_, j) => paintVerse(j)); reanchor(m.length); scrollCur(); } }
     paintStatus();
   }
-  async function finish(m) { while (busy) await new Promise(r => setTimeout(r, 50)); if (m.length - lastLen > 16000 * 0.3 && gp < G.length) { running = true; await pass(m); running = false; } while (CHK.length) await runCheck(m); }
+  /* Fin de récitation : dernière analyse sans attente (tout ce qui a été dit est fini), puis le verset en cours est jugé */
+  async function finish(m) {
+    while (busy) await new Promise(r => setTimeout(r, 50));
+    if (gp < G.length && m.length - anc > 16000 * 0.4) await pass(m, 'final');
+    if (cur < V.length && !fin[cur] && gp > VB[cur]) { vT1[cur] = m.length; if (vT0[cur] == null) vT0[cur] = anc; if (vE[cur] == null) vE[cur] = m.length; fin[cur] = 1; CHK.push(cur); doneUpto = cur + 1; }
+    while (CHK.length) await runCheck(m);
+  }
   async function exportRec() {
     if (!RECBUF.length) { toast('Aucun enregistrement'); return; }
     const n16 = RECBUF.length, buf = new ArrayBuffer(44 + n16 * 2), dv = new DataView(buf), ws = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
@@ -1543,13 +1633,14 @@ function reciteMode(n, i0) {
     for (let i = 0; i < n16; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, RECBUF[i])) * 32767, true);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, ''), base = `recitation-s${n}-${stamp}`;
     const states = V.map((ws2, i) => `v${i + 1}: ` + ws2.map((w, k) => `${w}=${S[i][k]}${H[i][k] ? '(' + H[i][k] + ')' : ''}`).join(' ')).join('\n');
-    const log = `Racines ${APP_VERSION.v} · sourate ${n} · ${navigator.userAgent}\n\n${states}\n\n${RCLOG.join('\n')}`;
+    const bnd = V.map((_, i) => `v${i + 1}: début ${vS[i] != null ? (vS[i] / 16000).toFixed(2) : '-'} s, fin ${vE[i] != null ? (vE[i] / 16000).toFixed(2) : '-'} s`).join('\n');
+    const log = `Racines ${APP_VERSION.v} · sourate ${n} · ${navigator.userAgent}\n\n${states}\n\n${bnd}\n\n${RCLOG.join('\n')}`;
     const files = [new File([buf], base + '.wav', { type: 'audio/wav' }), new File([log], base + '.txt', { type: 'text/plain' })];
     try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Récitation Racines' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
   }
   function summary() {
-    const N = V.length, upto = Math.min(cur, N), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
+    const N = V.length, upto = Math.max(Math.min(cur, N), doneUpto), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
     const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
     const pq2 = P('qur'); pq2.rc = pq2.rc || {}; pq2.rc[n] = Math.max(pq2.rc[n] || 0, perfect);
     if (upto === N) { pq2.rcLog = pq2.rcLog || {}; (pq2.rcLog[n] = pq2.rcLog[n] || []).push(today()); pq2.rcLog[n] = pq2.rcLog[n].slice(-60); }
@@ -1565,7 +1656,7 @@ function reciteMode(n, i0) {
     $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
   }
   paint();
-  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); TJW = m.v.map((v, i) => { try { const t = tjWords(v, m.t[i]); return t.length === V[i].length ? t : null; } catch (e) { return null; } }); NW = V.map((ws, i) => (m.n && m.n[i]) ? m.n[i].split(' ') : ws); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w: NW[i][k] || w })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
+  loadSura(n).then(m => { M0 = m; V = m.v.map(v => v.split(' ')); TJW = m.v.map((v, i) => { try { const t = tjWords(v, m.t[i]); return t.length === V[i].length ? t : null; } catch (e) { return null; } }); NW = V.map((ws, i) => (m.n && m.n[i]) ? m.n[i].split(' ') : ws); let g = 0; V.forEach((ws, i) => { VB[i] = g; S[i] = ws.map(() => 'pend'); H[i] = ws.map(() => ''); ws.forEach((w, k) => G.push({ i, k, w: NW[i][k] || w, tk: m.k && m.k[i] ? m.k[i][k] : null })); g += ws.length; }); gp = VB[cur] || 0; paint(); }).catch(() => { sBody.innerHTML = '<p class="mut">Impossible de charger la sourate. Ouvre-la une fois avec internet.</p>'; });
 }
 function addDays(d, k) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
 
