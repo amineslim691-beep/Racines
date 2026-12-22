@@ -129,7 +129,7 @@ function answers(it) { return [it.t, it.lang === 'kab' ? simp(it.t) : '', it.ar 
 const isAr = it => MSAF(it.lang);
 function M(it, cls = '') {
   const ar = isAr(it);
-  return `<span class="tm ${ar ? 'ar' : ''} ${cls}" ${ar ? 'dir="rtl" lang="ar"' : it.lang === 'kab' ? 'lang="kab"' : ''}>${esc(mainText(it))}</span>`;
+  return `<span class="tm ${ar ? 'ar' : /[a-z]\d|\d[a-z]|[^\u0000-\u00ff\u2010-\u2026]/i.test(mainText(it)) ? 'fx' : ''} ${cls}" ${ar ? 'dir="rtl" lang="ar"' : it.lang === 'kab' ? 'lang="kab"' : ''}>${esc(mainText(it))}</span>`;
 }
 function Sx(it, cls = '') {
   const s = subText(it); if (!s) return '';

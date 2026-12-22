@@ -9,3 +9,8 @@ Appli personnelle, gratuite et sans publicité, pour apprendre le kabyle, l'arab
 - Récitation : Mahmoud Khalil Al-Ḥuṣarî (everyayah.com) ; mots isolés : quran.com.
 - Reconnaissance de la récitation : modèle Tilawi (yousifgamalo/quran-asr-onnx, CC BY-NC 4.0, usage non commercial), requantifié ; transformers.js et ONNX Runtime Web.
 - Voix kabyles : Tatoeba (CC BY / CC BY-NC, crédits dans l'appli), Mozilla Common Voice (CC0) ; voix de synthèse : Meta MMS (CC BY-NC 4.0).
+
+## Design « Tapis clair » (V19)
+- `rug.js` tisse les tapis à partir de la progression ; `tapis.css` porte les couleurs, les formes et les lettres ; `maj.js` gère la mise à jour au lancement.
+- Texte : Figtree (SIL Open Font License 1.1). Titres : Almendra (SIL OFL 1.1).
+- L'ancien design (V18) est gardé dans `ancien/` et sur la branche `ancien-design`.

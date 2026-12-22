@@ -6,13 +6,13 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Racines">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1f5fae">
+<meta name="theme-color" content="#f3ebda">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Racines – kabyle, souf, arabe</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: joyeuse, encourageante, jamais scolaire — un carnet de voyage vers les racines
    IDEA: trois mondes, chacun avec sa matière : émail kabyle, dunes et coupoles du Souf, zellige et calligraphie
@@ -142,7 +142,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
     <span class="stat fire" id="st-fire" title="Jours de suite"></span>
     <span class="ring" id="st-ring" title="Objectif du jour"></span>
   </div>
-  <svg class="frieze" id="frieze" preserveAspectRatio="none" viewBox="0 0 240 14" aria-hidden="true"></svg>
 </header>
 
 <style>
@@ -172,11 +171,10 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .sec-t{font-size:20px;margin:26px 0 12px}
 </style>
 <main>
-<section class="view wrap" id="v-learn"></section>
+<section class="view" id="v-learn"></section>
 <section class="view wrap" id="v-review"></section>
-<section class="view wrap" id="v-play"></section>
 <section class="view wrap" id="v-talk"></section>
-<section class="view wrap" id="v-quran"></section>
+<section class="view" id="v-quran"></section>
 <section class="view wrap" id="v-me"></section>
 </main>
 
@@ -228,11 +226,10 @@ nav.tabs .dot[hidden]{display:none}
 nav.tabs .dot{position:absolute;top:3px;right:calc(50% - 20px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ko);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
 </style>
 <nav class="tabs"><div class="in">
-  <a href="#apprendre" data-v="learn"><svg class="i" viewBox="0 0 24 24"><path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2z"/><path d="M8 8h6"/></svg>Apprendre</a>
-  <a href="#reviser" data-v="review"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Réviser<span class="dot" id="due-dot" hidden></span></a>
-  <a href="#jouer" data-v="play"><svg class="i" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Jouer</a>
-  <a href="#coran" data-v="quran"><svg class="i" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg>Coran</a>
-  <a href="#moi" data-v="me"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Moi</a>
+  <a href="#apprendre" data-v="learn">Langues</a>
+  <a href="#reviser" data-v="review">Réviser<span class="dot" id="due-dot" hidden></span></a>
+  <a href="#coran" data-v="quran">Coran</a>
+  <a href="#moi" data-v="me">Moi</a>
 </div></nav>
 
 <style>
@@ -428,6 +425,7 @@ table.g td.t{font-weight:700;color:var(--pd)}
 .cl .ts{font-size:13px}.cl .ts.ar{font-size:17px}
 .cn{margin:8px 0 0;font-size:13px;color:var(--pd);background:var(--pt);border-radius:10px;padding:6px 10px}
 </style>
+<link rel="stylesheet" href="tapis.css">
 <div class="sheet" id="sheet" hidden><div class="pane"><div class="wrap" id="sheet-in"></div></div></div>
 
 <script src="data-kab.js"></script>
@@ -446,7 +444,8 @@ table.g td.t{font-weight:700;color:var(--pd)}
 <script src="recite.js"></script>
 <script src="core.js"></script>
 <script src="intro.js"></script>
+<script src="rug.js"></script>
 <script src="ui.js"></script>
-<script>if("serviceWorker" in navigator){const N=navigator.serviceWorker,had=!!N.controller;const fill=()=>{const k=navigator.connection;if(N.controller&&!(k&&k.saveData))N.controller.postMessage({t:"fill"})};N.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});setTimeout(fill,5000);let nf=0;const tf=setInterval(()=>{if(!document.hidden)fill();if(++nf>40)clearInterval(tf)},20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(fill,2000)});N.addEventListener("controllerchange",()=>{setTimeout(fill,4000);if(had&&!window.__rl){window.__rl=1;const R=window.RACINES,free=!R||(!R.SES&&document.getElementById("sheet").hidden);if(free&&performance.now()<60000)location.reload();}});}</script>
+<script src="maj.js"></script>
 </body>
 </html>
