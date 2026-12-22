@@ -173,6 +173,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <main>
 <section class="view" id="v-learn"></section>
 <section class="view wrap" id="v-review"></section>
+<section class="view wrap" id="v-work"></section>
 <section class="view wrap" id="v-talk"></section>
 <section class="view" id="v-quran"></section>
 <section class="view wrap" id="v-me"></section>
@@ -226,10 +227,11 @@ nav.tabs .dot[hidden]{display:none}
 nav.tabs .dot{position:absolute;top:3px;right:calc(50% - 20px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ko);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
 </style>
 <nav class="tabs"><div class="in">
-  <a href="#apprendre" data-v="learn">Langues</a>
-  <a href="#reviser" data-v="review">Réviser<span class="dot" id="due-dot" hidden></span></a>
-  <a href="#coran" data-v="quran">Coran</a>
-  <a href="#moi" data-v="me">Moi</a>
+  <a href="#apprendre" data-v="learn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>Leçons</a>
+  <a href="#reviser" data-v="review"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.700"/><path d="M3 4v5h5"/></svg>Réviser<span class="dot" id="due-dot" hidden></span></a>
+  <a href="#ateliers" data-v="work" id="tab-work"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Ateliers</a>
+  <a href="#coran" data-v="quran" id="tab-quran" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.500-5-2-8-1.500V19c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6z"/><path d="M12 6v14.500"/></svg>Coran</a>
+  <a href="#moi" data-v="me"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Moi</a>
 </div></nav>
 
 <style>

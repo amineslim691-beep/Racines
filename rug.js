@@ -8,10 +8,10 @@
   const yaz = (x, y, k) => { const X = Math.abs(x) / k, Y = Math.abs(y) / k; if (Y > 13.4) return false; if (X < 1.45) return true; const g = 1.2 + 12.2 * (X / 8.6) ** 2.1, s = 2.98 * (X / 8.6) ** 1.1; return Math.abs(Y - g) / Math.sqrt(1 + s * s) < 1.5; };
   const CAM = ['...............###.', '....##.........####', '...####........##..', '..######......##...', '.#########...##....', '.##############....', '#.############.....', '#.###########......', '..##.....##........', '..##.....##........', '..#.#....#.#.......', '..#.#....#.#.......', '..#..#...#..#......', '.##.##..##.##......'];
   const T = {
-    kab: { ink: '#3a1c14', g: '#efe5cf', g2: '#dfd0b0', link: '#9b2a22', b1: '#dd9f33', b2: '#9b2a22', b3: '#efe5cf', gold: '#e9b04a', c: [['#9b2a22', '#dd9f33', '#24457a'], ['#24457a', '#bd4632', '#dd9f33'], ['#2f7354', '#dd9f33', '#9b2a22']], hot: '#9b2a22', todo: '#a98f68' },
-    souf: { ink: '#4a2413', g: '#ecd2a2', g2: '#dbb87c', link: '#b85424', b1: '#b85424', b2: '#e0a040', b3: '#ecd2a2', gold: '#e3a33c', c: [['#d98645', '#e3a33c', '#2b5f86'], ['#c9703a', '#e3a33c', '#3c6b3a']], hot: '#b3431f', todo: '#b08648', wh: '#f8efdc', leaf: '#3c6b3a' },
-    msa: { ink: '#0d3a3a', g: '#edf0e4', g2: '#cfdacb', link: '#0f6660', b1: '#0f6660', b2: '#d9a437', b3: '#edf0e4', gold: '#d9a437', c: [['#0f6660', '#23456f', '#d9a437'], ['#23456f', '#0f6660', '#d9a437']], hot: '#9b2a22', todo: '#84a59b', wh: '#f8f6ec' },
-    qur: { ink: '#0c2b20', g: '#f1ead6', g2: '#dccfa8', link: '#c08a2c', b1: '#12392b', b2: '#e0ab45', b3: '#f1ead6', gold: '#e0ab45', c: [['#17503b', '#e0ab45', '#9b2a22'], ['#2f7354', '#f1ead6', '#e0ab45']], hot: '#12392b', todo: '#a89a6c', wh: '#f8f4e6' }
+    kab: { ink: '#3a1c14', g: '#efe5cf', g2: '#dfd0b0', link: '#9b2a22', b1: '#dd9f33', b2: '#9b2a22', b3: '#efe5cf', gold: '#e9b04a', c: [['#9b2a22', '#dd9f33', '#24457a'], ['#24457a', '#bd4632', '#dd9f33'], ['#2f7354', '#dd9f33', '#9b2a22']], hot: '#9b2a22', todo: '#8f7247' },
+    souf: { ink: '#4a2413', g: '#ecd2a2', g2: '#dbb87c', link: '#b85424', b1: '#b85424', b2: '#e0a040', b3: '#ecd2a2', gold: '#e3a33c', c: [['#d98645', '#e3a33c', '#2b5f86'], ['#c9703a', '#e3a33c', '#3c6b3a']], hot: '#b3431f', todo: '#946c2f', wh: '#f8efdc', leaf: '#3c6b3a' },
+    msa: { ink: '#0d3a3a', g: '#edf0e4', g2: '#cfdacb', link: '#0f6660', b1: '#0f6660', b2: '#d9a437', b3: '#edf0e4', gold: '#d9a437', c: [['#0f6660', '#23456f', '#d9a437'], ['#23456f', '#0f6660', '#d9a437']], hot: '#9b2a22', todo: '#5f877c', wh: '#f8f6ec' },
+    qur: { ink: '#0c2b20', g: '#f1ead6', g2: '#dccfa8', link: '#c08a2c', b1: '#12392b', b2: '#e0ab45', b3: '#f1ead6', gold: '#e0ab45', c: [['#17503b', '#e0ab45', '#9b2a22'], ['#2f7354', '#f1ead6', '#e0ab45']], hot: '#12392b', todo: '#857748', wh: '#f8f4e6' }
   };
   /* bordure : e = distance au bord, r = position le long du bord */
   function bord(k, t, e, r) {
