@@ -112,6 +112,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @font-face{font-family:QHafs;src:url(fonts/hafs.18.woff2) format("woff2");font-display:swap}
 .qf,html[data-lang=qur] .ar,#mr-txt,.mbas,.arop,.tjvv,.rcpage,.qsur [lang=ar]{font-family:QHafs,"Noto Naskh Arabic",serif!important}
 #intro{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(130% 85% at 50% 36%,#1d3466 0%,#0c1532 52%,#050914 100%);color:#fff;overflow:hidden;transition:opacity .4s ease,transform .4s ease,filter .4s ease}
+#intro.cv{display:block;background:#0c1532}#intro.cv canvas{display:block;width:100%;height:100%}.inrow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;border-radius:16px;background:var(--card);border:2px solid transparent;margin-bottom:8px}.inrow.on{border-color:var(--p)}.inrow .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pt);color:var(--pd)}.inrow small{display:block;color:var(--mut);font-size:13px;line-height:1.35}
 #intro.out{opacity:0;transform:scale(1.06);filter:blur(8px)}
 .in-sky{position:absolute;inset:0}.in-sky i{position:absolute;bottom:-10px;width:var(--s);height:var(--s);border-radius:50%;background:#ffe6a6;box-shadow:0 0 10px #ffd27a;opacity:0;animation:inrise 1.6s ease-out var(--d) forwards}
 .in-halo{position:absolute;left:50%;top:40%;width:420px;height:420px;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,130,.32),rgba(94,200,255,.12) 42%,transparent 68%);transform:scale(.2);opacity:0;animation:inhalo 1.1s ease-out .35s forwards}
@@ -459,6 +460,7 @@ table.g td.t{font-weight:700;color:var(--pd)}
 <script src="data-tajweed.js"></script>
 <script src="recite.js"></script>
 <script src="core.js"></script>
+<script src="intro.js"></script>
 <script src="ui.js"></script>
 <script>if("serviceWorker" in navigator){const N=navigator.serviceWorker,had=!!N.controller;const fill=()=>{const k=navigator.connection;if(N.controller&&!(k&&k.saveData))N.controller.postMessage({t:"fill"})};N.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});setTimeout(fill,5000);let nf=0;const tf=setInterval(()=>{if(!document.hidden)fill();if(++nf>40)clearInterval(tf)},20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(fill,2000)});N.addEventListener("controllerchange",()=>{setTimeout(fill,4000);if(had&&!window.__rl){window.__rl=1;const R=window.RACINES,free=!R||(!R.SES&&document.getElementById("sheet").hidden);if(free&&performance.now()<60000)location.reload();}});}</script>
 </body>

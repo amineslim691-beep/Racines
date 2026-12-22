@@ -247,7 +247,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V11', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V12', d: '22 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -350,7 +350,7 @@ function renderMe() {
     ${togs.map(([k, l]) => `<label class="tog">${esc(l)}<input type="checkbox" class="sw" data-set="${k}" ${s[k] ? 'checked' : ''}></label>`).join('')}
     <label class="tog">Effets sonores<input type="checkbox" class="sw" id="sfx" ${ST.sfx ? 'checked' : ''}></label>
   </div>
-  <div class="menu" style="margin-top:14px"><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button></div>
+  <div class="menu" style="margin-top:14px"><button data-m="intro">${I('star')}Animation d’entrée<span class="go">${I('chev')}</span></button><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button></div>
   <h3 class="sec-t">Hors connexion</h3><div class="card" id="offl"></div>
   <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
   offlineCard();
@@ -364,7 +364,7 @@ function renderMe() {
     if (e.target.closest('#vac-off')) { ST.freeze = null; save(); render(); return; }
     const gx = e.target.closest('[data-gx]'); if (gx) { ST.goals.splice(+gx.dataset.gx, 1); save(); render(); return; }
     if (g) { ST.goal = +g.dataset.goal; save(); render(); }
-    if (m) ({ sounds: soundsGuide, alpha: alphaGuide, gram: gramGuide, mine: mineGuide, backup: backupGuide, relire: reviewExport })[m.dataset.m]();
+    if (m) ({ sounds: soundsGuide, alpha: alphaGuide, gram: gramGuide, mine: mineGuide, intro: introSheet, backup: backupGuide, relire: reviewExport })[m.dataset.m]();
   };
   v.onchange = e => {
     const t = e.target;
@@ -434,6 +434,12 @@ async function shareFiles(files, title) {
 }
 /* État du mode hors connexion, demandé au service worker */
 function swAsk(m) { return new Promise(res => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage(m, [ch.port2]); setTimeout(() => res(null), 4000); }); }
+function introSheet() {
+  const row = ([k, n, d]) => `<button class="inrow ${(ST.intro || 'voyage') === k ? 'on' : ''}" data-in="${k}"><span class="ic">${I(k === 'non' ? 'x' : 'play')}</span><span><b>${n}</b><small>${d}</small></span><span class="ck">${(ST.intro || 'voyage') === k ? I('check') : ''}</span></button>`;
+  openSheet(`<h2>Animation d’entrée</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une animation pour la voir : la dernière touchée est gardée.</p><div id="in-l">${INTRO.list.map(row).join('')}</div>`, r => {
+    $('#in-l', r).onclick = e => { const b = e.target.closest('[data-in]'); if (!b) return; ST.intro = b.dataset.in; save(); $('#in-l', r).innerHTML = INTRO.list.map(row).join(''); playIntro(ST.intro); };
+  });
+}
 let OFFT = 0;
 async function offlineCard() {
   clearTimeout(OFFT); const s = await swAsk({ t: 'status' }), el = $('#offl'); if (!el) return;
@@ -2189,11 +2195,16 @@ if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
 if (FRESH) mirrorRead().then(t => { if (!t || ST.welcomed || xpTotal()) return; try { restoreST(JSON.parse(t)); saveNow(); closeSheet(); render(); toast('Ta progression a été récupérée'); } catch (e) { } });
-window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
+window.RACINES = { EMB, playIntro, render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 /* ---------- Animation d’entrée : un arbre lumineux pousse de ses racines et fait éclore les 4 langues (≈ 1,5 s) ---------- */
 (function intro() {
   // joue à chaque ouverture de l'app (sur iPhone, la session peut survivre entre deux ouvertures)
-  if (window.__introDone) return; window.__introDone = 1;
+  if (window.__introDone) return; window.__introDone = 1; playIntro(ST.intro || 'voyage');
+})();
+function playIntro(kind) {
+  if (kind === 'non') return; if (kind === 'hasard') kind = pick([...INTRO.kinds, 'arbre']);
+  if (kind !== 'arbre' && window.INTRO) { INTRO.play(INTRO.has(kind) ? kind : 'voyage', EMB); return; }
+  { const o = $('#intro'); if (o) o.remove(); }
   const tips = [['kab', 40, 80], ['souf', 106, 36], ['msa', 194, 36], ['qur', 260, 80]];
   const roots = [['M150 190 C140 212 112 222 70 236', 3.6], ['M150 190 C146 220 128 246 112 274', 3.6], ['M150 192 C152 222 160 250 156 284', 3.6], ['M150 190 C156 220 176 246 196 272', 3.6], ['M150 190 C162 212 190 222 232 238', 3.6],
     ['M112 224 C100 238 96 250 90 264', 2], ['M190 224 C202 236 206 250 214 262', 2], ['M88 230 C72 234 60 244 50 258', 1.8], ['M214 232 C230 236 242 246 252 260', 1.8], ['M132 244 C122 254 120 264 118 276', 1.6], ['M170 244 C180 254 184 264 186 276', 1.6]];
@@ -2221,6 +2232,6 @@ window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mush
   el.addEventListener('click', () => el.remove());
   setTimeout(() => el.classList.add('out'), 1450);
   setTimeout(() => el.remove(), 1850);
-})();
+}
 if (!ST.welcomed) welcome();
 }
