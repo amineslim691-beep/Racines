@@ -25,8 +25,10 @@
   const poly = (c, p, col) => { c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.closePath(); c.fillStyle = col; c.fill(); };
 
   /* ---------- 1. Le voyage : survol en 3D (vidéo calculée image par image) du Djurdjura au Souf, puis à la mosquée, du matin à la nuit ---------- */
-  const FILM = 'video/voyage.mp4', FILMS = 5;   // durée du film en secondes ; les noms sont dessinés par-dessus, calés sur la lecture
-  function voyage(c, W, H, t, E) {
+  const FILM = 'video/voyage.mp4', FILMS = 5.5;   // durée du film en secondes ; les noms sont dessinés par-dessus, calés sur la lecture
+  function voyage(c, W, H, tt, E) {
+    const t = tt / 1.1, sf = seg(t, 4.35, .55);
+    if (sf > 0 && sf < 1) { const x = W * (1.02 - sf * .75), y = H * (.05 + sf * .13), l = W * .3, q = c.createLinearGradient(x, y, x + l, y - l * .3); q.addColorStop(0, `rgba(255,255,255,${Math.sin(sf * Math.PI)})`); q.addColorStop(1, 'rgba(190,215,255,0)'); c.strokeStyle = q; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y - l * .3); c.stroke(); }
     const show = (n, t0, t1, y, z) => { const a = out(seg(t, t0, .4)) * (1 - seg(t, t1 - .3, .3)); if (a <= 0) return; const s = fit(c, n, z, W * .8) * (1 + .05 * seg(t, t0, t1 - t0)); c.save(); c.shadowColor = 'rgba(10,20,50,.6)'; c.shadowBlur = s * .3; text(c, n[0], W / 2, y - 10 * (1 - out(seg(t, t0, .4))), s, '#fff', n[1], n[2], a); c.restore(); };
     show(NOM.kab, .2, 1.45, H * .2, 60); show(NOM.souf, 1.6, 2.7, H * .2, 92); show(NOM.msa, 2.8, 3.7, H * .2, 92);
     const k = out(seg(t, 3.8, .8)); if (k > 0) { const r = Math.min(W * .27, H * .13), z = r / 500 * (.9 + .1 * k), y = H * .2;
@@ -75,44 +77,97 @@
     const m = back(seg(t, 1.05, .4)); if (m > 0) { const r = Math.min(W * .43, 210); c.save(); c.translate(cx, cy); c.scale(m, m); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 30; star8(c, 0, 0, r, TAU / 16); c.fillStyle = '#d9b44a'; c.fill(); c.shadowBlur = 0; star8(c, 0, 0, r * .94, TAU / 16); c.fillStyle = '#fffaf0'; c.fill(); c.restore(); title(c, W, cy, t, 1.2, '#10302d', Math.min(W * .145, 68)); }
   }
 
-  /* ---------- 4. Tapis berbère : tissé rang par rang, une bande par langue ---------- */
+  /* ---------- 4. Tapis berbère : noué point par point (117 points de large), une bande par langue, puis brodé au fil d'or ---------- */
   let TP = null;
-  // ⵣ (yaz), la lettre des Imazighen, en points de tapis
-  const YAZ = ['X...X...X', 'X...X...X', 'X...X...X', 'XX..X..XX', '.XX.X.XX.', '..XXXXX..', '....X....', '..XXXXX..', '.XX.X.XX.', 'XX..X..XX', 'X...X...X', 'X...X...X', 'X...X...X'];
-  const yaz = (x, y) => !!YAZ[y + 6] && YAZ[y + 6][x + 4] === 'X';
-  /* la shahada brodée au fil d'or : médaillon centré dans la bande [y0, y1] */
-  function shahada(c, x0, x1, y0, y1, d) {
-    const w = x1 - x0, h = y1 - y0, o = document.createElement('canvas'); o.width = Math.ceil(w * d); o.height = Math.ceil(h * d); const q = o.getContext('2d'); q.scale(d, d); q.direction = 'rtl'; q.textAlign = 'center'; q.textBaseline = 'alphabetic';
-    const g = q.createLinearGradient(0, 0, 0, h), z = Math.min(h, w) / 1000; g.addColorStop(0, '#ffeeb0'); g.addColorStop(1, '#f0c84a'); q.fillStyle = g;
-    q.save(); q.translate((w - 1000 * z) / 2, (h - 1000 * z) / 2); q.scale(z, z); q.fill(new Path2D(SHPATH), 'evenodd'); q.restore();
-    const fr = (w - h) / 4; if (fr > 14) for (const x of [fr, w - fr]) for (const [dy, k] of [[0, .62], [-h * .3, .3], [h * .3, .3]]) { star8(q, x, h / 2 + dy, fr * k); q.fill(); q.save(); q.globalCompositeOperation = 'destination-out'; star8(q, x, h / 2 + dy, fr * k * .62, TAU / 16); q.fill(); q.restore(); star8(q, x, h / 2 + dy, fr * k * .34); q.fill(); }
-    q.globalCompositeOperation = 'source-atop'; q.strokeStyle = 'rgba(120,70,0,.16)'; q.lineWidth = .7; for (let a = -h; a < w; a += 2.4) { q.beginPath(); q.moveTo(a, h); q.lineTo(a + h, 0); q.stroke(); }   // fil torsadé
-    c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 2 * d; c.shadowOffsetY = d; c.drawImage(o, x0, y0, w, h); c.restore();
+  const WOOL = { ink: '#2a1613', ivory: '#efe3c8', cream: '#dcc79d', mad: '#8e2320', red: '#b23a2a', saf: '#d99a2b', gold: '#e9bd55', ind: '#1d3763', blue: '#2f5c93', sky: '#7fa6bd', rust: '#b4572a', sand: '#dda75c', sun: '#f0cf8a', palm: '#4c6b35', leaf: '#6f8d45', bark: '#5b3520', teal: '#14555a', aqua: '#2f8583', green: '#174a38', moss: '#2b6a4e', night: '#0f3429' };
+  const CAMEL = ['...............###.', '....##.........####', '...####........##..', '..######......##...', '.#########...##....', '.##############....', '#.############.....', '#.###########......', '..##.....##........', '..##.....##........', '..#.#....#.#.......', '..#.#....#.#.......', '..#..#...#..#......', '.##.##..##.##......'];
+  // ⵣ (yaz) à l'échelle k : un trait droit et deux fourches
+  const yaz = (x, y, k) => { const X = Math.abs(x) / k, Y = Math.abs(y) / k; if (Y > 13.4) return false; if (X < 1.45) return true; const g = 1.2 + 12.2 * (X / 8.6) ** 2.1, sl = 12.2 * 2.1 / 8.6 * (X / 8.6) ** 1.1; return Math.abs(Y - g) / Math.sqrt(1 + sl * sl) < 1.5; };
+  const kha = (x, y) => { const a = Math.abs(x), b = Math.abs(y); return Math.min(Math.max(a, b), (a + b) * .7071); };   // étoile à huit branches
+  const md = (v, n) => ((v % n) + n) % n;
+  function plan(N, M) {   // la couleur de chaque point
+    const f = N >> 1, A = new Array(N * M), K = WOOL, E = 11, th = 31, mid = Math.round(M * .47), t0 = mid - (th >> 1), t1 = t0 + th, SEP = 7;
+    const top = E, bot = M - E, q = Math.round(bot - Math.min(74, (bot - t1) * .58)), h1 = Math.round((t0 - top) * .55) + top, B = [[top, h1], [h1, t0], [t1, q], [q, bot]];
+    const bord = (e, r) => { if (e < 1) return K.ink; if (e < 2) return K.saf; if (e === 9) return K.saf; if (e === 10) return K.ink; const u = e - 2, m = md(r, 14), v = Math.abs(m - 7); return u <= 6 - v ? (u <= 3 - v ? K.saf : K.ivory) : (v + u > 9 ? K.ind : K.mad); };
+    const sep = (y, i) => { if (y === 0 || y === SEP - 1) return K.ink; const z = Math.abs(md(i - f, 8) - 4), v = y - 1; return Math.abs(v - z) < 1 ? K.ivory : v > z ? K.red : K.saf; };
+    for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) {
+      const e = Math.min(i, N - 1 - i), er = Math.min(r, M - 1 - r); let col;
+      if (Math.min(e, er) < E) col = er < e ? bord(er, i - f + 7) : bord(e, r - mid + 7);
+      else if (r >= t0 && r < t1) { const y = r - t0, z = Math.min(y, th - 1 - y); if (z < SEP - 2) col = z === 0 || z === 4 ? K.ink : md(i - f + (y < 9 ? z : -z) + 40, 6) < 3 ? K.mad : K.saf; else { const x = Math.abs(i - f), v = Math.abs(y - 15); const o = 49 - x; col = K.ivory; const l = kha(o - 3, y - 15); if (l < 4.6) col = l < 1.4 ? K.saf : l < 2.9 ? K.mad : l < 3.7 ? K.ivory : K.ind; else if (v === 9 && md(i - f, 4) === 0) col = K.cream; } }
+      else { const bi = B.findIndex(([p, z]) => r >= p && r < z), [p, z] = B[bi], y = r - p, L = z - p, x = i - f, ax = Math.abs(x);
+        if (bi === 1 && y < SEP) col = sep(y, i); else if (bi === 3 && y < SEP) col = sep(y, i);
+        else { const o0 = bi % 2 ? SEP : 0, cy = o0 + (L - o0 - 1) / 2, v = y - cy, av = Math.abs(v), R = (L - o0) / 2;
+          if (bi === 0) {   // Kabylie : yaz dans des losanges emboîtés, à crochets
+            col = K.ind; const S = Math.min(R - 1, 27), d = (px, k) => Math.abs(px) * .92 + av * 1 - k;
+            const c0 = ax * .8 + av, W0 = S + 4; const sx = ax - 38, cs = Math.abs(sx) + av * .8;
+            if (yaz(x, v, S / 27 * 1.12)) col = K.gold; else if (c0 < W0) col = c0 > W0 - 1.8 ? K.saf : c0 > W0 - 3.6 ? K.mad : c0 > W0 - 5 ? K.ivory : (ax > S * .42 && av < 4 && Math.abs(ax - S * .72) + av < 3) ? K.red : K.ind;
+            else if (cs < 14.5) col = cs > 13 ? K.ivory : cs > 10.5 ? K.red : cs > 9 ? K.saf : cs > 5 ? K.blue : cs > 3.4 ? K.ivory : cs > 1.6 ? K.mad : K.saf;
+                        else { const g = Math.abs(ax - 38) , w = R - av; if (w < 9 && g + 0 < w * .9 + 1 && w > 1) col = w < 3 ? K.saf : K.red; else if (w < 9 && Math.abs(g - 11) < w * .55) col = K.sky; else if (kha(ax - 20, av - R + 6) < 2.3) col = K.gold; }
+          } else if (bi === 1) {   // Souf : soleil, dunes, palmiers dattiers, coupoles, caravane
+            const u = y - o0, H = L - o0, g = H - 1 - u; const k = u / H; col = k < .16 ? K.rust : k < .2 && (i + r) % 2 ? K.rust : k < .42 ? '#c8703a' : k < .47 && (i + r) % 2 ? '#c8703a' : '#dc9350';
+            const s = Math.hypot(x, u - H * .34); if (s < 7.5) col = K.sun; else if (s < 9) col = K.saf; else if (s < 13 && md(Math.round(Math.atan2(u - H * .34, x) / Math.PI * 12), 2) && s > 10) col = K.saf;
+            const d1 = 11 + 4 * Math.sin(x * .085 + 1.2) + 1.6 * Math.sin(x * .19), d2 = 6 + 2.6 * Math.sin(x * .12 - 1); if (g < d1) col = d1 - g < 1.2 ? K.sun : K.sand;
+            for (const c of [-1, 1]) { const dx = x - c * 17, b = 11, sz = 6; if (Math.abs(dx) <= sz && g >= b - 2 && g < b + 5) col = Math.abs(dx) < 1.6 && g < b + 2 ? K.blue : K.ivory; const q = Math.hypot(dx, g - b - 4.5); if (g >= b + 5 && q < sz - .2) col = q > sz - 1.5 && dx > 0 ? K.cream : K.ivory; if (Math.abs(dx) < .6 && g > b + 9 && g < b + 13) col = K.saf; }
+            for (const [px, hh] of [[-37, Math.min(H - 12, 27)], [37, Math.min(H - 12, 27)]]) { const dx = x - px - Math.sin(g * .09) * 1.2 * Math.sign(px), ab = Math.abs(dx); if (ab < 1.6 && g > 7 && g < hh) col = md(g, 3) ? K.bark : '#7c4c2c'; const w = g - hh; for (const [sp, up, dr] of [[11.5, 5.5, .115], [10.5, 1.6, .105], [6, 7.6, .16]]) { const yy = up * (1 - Math.exp(-ab * .5)) - dr * ab * ab * .8; if (ab <= sp && Math.abs(w - yy) < (ab < 3 ? 1.1 : 1.5) + (md(Math.round(ab), 2) ? .5 : -.35)) col = w > yy ? K.leaf : K.palm; } if (w < 0 && w > -4.5 && Math.abs(ab - 2.6) < 1.1) col = K.saf; }
+            if (g < d2 + 1) col = d2 - g < .4 ? K.sun : '#cf8f45';
+            for (let c = 0; c < 3; c++) { const cx = Math.round(x + 34 - c * 24), cyy = 14 - g - 0; const row = CAMEL[cyy]; if (row && row[cx] === '#') col = cyy >= 1 && cyy <= 5 && cx > 2 && cx < 9 ? [K.mad, K.saf, K.ind][cyy % 3] : K.bark; }
+          } else if (bi === 2) {   // arabe : entrelacs d'étoiles à huit branches
+            const S = Math.min(30, Math.max(22, L - 5)), X = md(x + S / 2, S) - S / 2, z8 = kha(X, v) / S * 30, x2 = md(x, S) - S / 2, z9 = kha(x2, v) / S * 30, zz = kha(x2, av - S / 2) / S * 30, zc = kha(X, av - S / 2) / S * 30; col = K.teal;
+            if (z8 < 13) col = z8 > 11.4 ? K.gold : z8 > 10 ? K.teal : z8 > 8.6 ? K.ivory : z8 > 5.6 ? K.aqua : z8 > 4.4 ? K.gold : z8 > 2 ? K.mad : K.ivory; else if (z9 < 5.4) col = z9 > 4 ? K.ivory : z9 > 2 ? K.saf : K.teal; else if (zz < 6.2) col = zz > 4.7 ? K.gold : zz > 2.4 ? K.aqua : K.ivory; if (av > R - 2.4) col = md(i - f, 4) < 2 ? K.gold : K.teal;
+          } else {   // Coran : champ vert, rosace dentelée autour de la calligraphie, écoinçons
+            const RR = Math.min(R - 1.5, 45), rr = Math.hypot(x, v), an = Math.atan2(v, x), dent = Math.abs(md(an / TAU * 28, 1) - .5) * 2; col = K.green; if (rr < RR - 3.4) col = rr > RR - 5 ? K.gold : K.night; else if (rr < RR - 3.4 + 4.4 * dent) col = rr < RR - 3.4 + 4.4 * dent - 1.5 ? K.mad : K.saf;
+            else { const w = R - av, qx = 47 - ax; const cr = qx + w; if (cr < 26 && cr > 24) col = K.gold; else if (cr <= 24 && cr > 21) col = K.mad; else if (cr <= 21 && cr > 19.6) col = K.gold; else if (cr <= 19.6) { const k1 = kha(qx - 6.5, w - 7.5); col = k1 < 5.2 ? (k1 > 3.9 ? K.gold : k1 > 2 ? K.ivory : K.mad) : K.moss; } else if (kha(ax - 41, v) < 4.4 && RR < 37 && R > 30) { const k2 = kha(ax - 41, v); col = k2 > 3.2 ? K.gold : k2 > 1.6 ? K.night : K.ivory; } else if ((md(x, 6) + md(Math.round(v), 6)) === 0) col = K.moss; } } } }
+      A[r * N + i] = col; }
+    const cy3 = B[3][0] + SEP + (B[3][1] - B[3][0] - SEP - 1) / 2 + .5; return { A, mid, cy3, R3: Math.min((B[3][1] - B[3][0] - SEP) / 2 - 1.5, 45) - 6.2 };
+  }
+  // fil de satin : la forme est remplie d'un dégradé puis striée comme une broderie, avec relief
+  function satin(w, h, d, draw, cols, ang) {
+    const mk = () => { const o = document.createElement('canvas'); o.width = Math.ceil(w * d); o.height = Math.ceil(h * d); const q = o.getContext('2d'); q.scale(d, d); return [o, q]; };
+    const [o, q] = mk(), g = q.createLinearGradient(0, 0, w * .25, h); cols.forEach((k, i) => g.addColorStop(i / (cols.length - 1), k)); q.fillStyle = g; draw(q); q.globalCompositeOperation = 'source-atop'; q.lineWidth = .55;
+    const ca = Math.cos(ang), sa = Math.sin(ang), D = w + h; for (let u = -D, i = 0; u < D; u += 1.15, i++) { q.strokeStyle = i % 2 ? 'rgba(70,30,0,.26)' : 'rgba(255,250,225,.24)'; q.beginPath(); q.moveTo(w / 2 + ca * u - sa * D, h / 2 + sa * u + ca * D); q.lineTo(w / 2 + ca * u + sa * D, h / 2 + sa * u - ca * D); q.stroke(); }
+    // biseau : clair en haut à gauche, sombre en bas à droite
+    const edge = (dx, dy, col) => { const [m, k] = mk(); k.fillStyle = col; draw(k); k.globalCompositeOperation = 'destination-out'; k.setTransform(1, 0, 0, 1, dx * d, dy * d); k.drawImage(o, 0, 0); q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.drawImage(m, 0, 0); q.restore(); }; edge(.5, .5, 'rgba(255,252,232,.6)'); edge(-.5, -.5, 'rgba(80,35,0,.4)'); return o;
+  }
+  function nom(W, d) {
+    const fs = Math.min(W * .182, 92), tw = W * .72, thh = fs * 1.5, ti = satin(tw, thh, d, k => { k.font = `700 ${fs}px AlmendraB,Georgia,serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('Racines', tw / 2, thh * .53); }, ['#b5352a', '#8e1f1c', '#6d1414'], .5);
+    return { ti, tw, thh };
   }
   function carpet(W, H, d) {
-    const N = 45, s = W / N, M = Math.ceil(H / s) + 1, mid = Math.floor(M / 2), hb = 6, f = N >> 1, o = document.createElement('canvas'); o.width = Math.ceil(W * d); o.height = Math.ceil(M * s * d); const c = o.getContext('2d'); c.scale(d, d);
-    const pal = [['#1b4f8c', C.gold, C.red, C.cream], ['#c0602a', '#f6dfb4', '#3f7d3c', '#fff1d6'], ['#0b645c', '#e3bd53', '#083f3a', '#e9f5f1'], ['#1a5a3e', '#f0d777', '#0f3324', '#f4e7c3']];
-    const t1 = mid - hb, b0 = mid + hb + 1, B = [[0, t1 >> 1], [t1 >> 1, t1], [b0, b0 + Math.round((M - b0) * .38)], [b0 + Math.round((M - b0) * .38), M]];
-    for (let r = 0; r < M; r++) { const band = B.findIndex(([a, b]) => r >= a && r < b), p = pal[Math.max(0, band)], [a0, a1] = B[Math.max(0, band)], L = a1 - a0, y = r - a0;
-      for (let i = 0; i < N; i++) { const e = Math.min(i, N - 1 - i), m = ((i - f) % 14 + 21) % 14 - 7, au = Math.abs(m), q = y - (L - 1) / 2, aq = Math.abs(q), h = L / 2 - 3; let col;
-        if (band < 0) { const z = Math.abs(r - mid); col = z === hb ? C.gold : z === hb - 1 ? C.red : '#fbf4e4'; }
-        else if (e < 1) col = C.cream; else if (e < 4) col = (r + e) % 4 < 2 ? C.red : C.gold;
-        else if (y === 0 || y === L - 1) col = p[3]; else if (y === 1 || y === L - 2) col = i % 2 ? p[1] : p[2];
-        else if (band === 0) { const v = Math.round(q - .1), mm = m === -7 ? 7 : m, z = Math.abs(Math.abs(mm) - 7) + Math.abs(v); col = yaz(mm, v) ? '#ffd23f' : z < 1 ? p[3] : z < 2 ? C.red : p[0]; }   // yaz
-        else if (band === 1) col = aq > h - 2 ? (q > 0 ? p[1] : p[0]) : au < 1 && q > -2 ? '#7a3f1c' : q < 1 && au <= 5 && Math.abs(q + 3 - Math.abs(au - 2.5) * .9) < 1.6 ? p[2] : au === 2 && Math.abs(q - 1.5) < 1 ? '#f0c27a' : p[0];
-        else if (band === 2) { const w = Math.min(Math.max(au, aq), (au + aq) * .72) * 5 / Math.min(5, (L - 5) / 2 * .72 + .4); col = w < 1.2 ? p[2] : w < 2.4 ? p[3] : w < 4.1 ? p[1] : w < 5 ? p[3] : p[0]; }
-        else col = p[0];
-        c.fillStyle = (i + r) % 2 ? mix(col, '#000000', .1) : col; c.fillRect(i * s, r * s, s + .6, s + .6); c.fillStyle = 'rgba(255,255,255,.09)'; c.fillRect(i * s, r * s, s, s * .28); } }
-    const [a0, a1] = B[3], vis = Math.min(a1, H / s); shahada(c, 5 * s, W - 5 * s, (a0 + 2.4) * s, (vis - 1.4) * s, d);
-    return { o, s, M, mid };
+    const N = 117, s = W / N, M = Math.round(H / s), sy = H / M, P = plan(N, M), R = rnd(11), o = document.createElement('canvas'), nw = Math.ceil(W * d), nh = Math.ceil(H * d); o.width = nw; o.height = nh; const c = o.getContext('2d');
+    // laine teinte à la main : chaque point varie un peu, chaque rang aussi (abrash)
+    const sm = document.createElement('canvas'); sm.width = N; sm.height = M; const sc = sm.getContext('2d'), im = sc.createImageData(N, M), HX = {}; let ab = 0;
+    for (let r = 0; r < M; r++) { ab = ab * .86 + (R() - .5) * .05; for (let i = 0; i < N; i++) { const k = P.A[r * N + i], h = HX[k] || (HX[k] = hex(k)), v = 1 + ab + (R() - .5) * .15, w = (R() - .5) * 9, j = (r * N + i) * 4; im.data[j] = h[0] * v + w; im.data[j + 1] = h[1] * v; im.data[j + 2] = h[2] * v - w; im.data[j + 3] = 255; } } sc.putImageData(im, 0, 0);
+    c.imageSmoothingEnabled = false; c.drawImage(sm, 0, 0, nw, nh);
+    // relief du nœud : deux brins en V, sillon entre les points
+    const kx = nw / N, ky = nh / M, G = 4, t = document.createElement('canvas'); t.width = Math.ceil(kx * G) * 2; t.height = Math.ceil(ky * G) * 2; const q = t.getContext('2d'); q.scale(t.width / G, t.height / G);
+    for (let a = -1; a <= G; a++) for (let b = -1; b <= G; b++) { q.save(); q.translate(a + .5, b + .5); q.fillStyle = 'rgba(20,6,2,.34)'; q.fillRect(-.5, -.5, 1, 1); for (const e of [-1, 1]) { q.save(); q.translate(e * .24, 0); q.rotate(-e * .42); const g = q.createLinearGradient(-.24, 0, .24, 0); g.addColorStop(0, 'rgba(255,246,225,.34)'); g.addColorStop(.55, 'rgba(255,246,225,.12)'); g.addColorStop(1, 'rgba(20,6,2,.16)'); q.globalCompositeOperation = 'destination-out'; q.fillStyle = '#000'; q.beginPath(); q.ellipse(0, 0, .25, .62, 0, 0, TAU); q.fill(); q.globalCompositeOperation = 'source-over'; q.fillStyle = g; q.beginPath(); q.ellipse(0, 0, .25, .62, 0, 0, TAU); q.fill(); q.restore(); } q.restore(); }
+    c.imageSmoothingEnabled = true; c.save(); c.scale(kx * G / t.width, ky * G / t.height); c.fillStyle = c.createPattern(t, 'repeat'); c.fillRect(0, 0, nw * 2, nh * 2 * t.height / t.width + nh * 2); c.restore();
+    // ombres douces d'un tapis posé
+    const v = c.createRadialGradient(nw / 2, nh * .45, nh * .2, nw / 2, nh * .5, nh * .75); v.addColorStop(0, 'rgba(255,225,170,.10)'); v.addColorStop(.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(15,4,0,.42)'); c.fillStyle = v; c.fillRect(0, 0, nw, nh);
+    const r3 = P.R3 * s * .985, sh = satin(r3 * 2, r3 * 2, d, k => { k.save(); k.scale(r3 / 500, r3 / 500); k.fill(new Path2D(SHPATH), 'evenodd'); k.restore(); }, ['#fff2c0', '#f6d272', '#e2ad42', '#f8dc8c'], .7);
+    return { o, s, sy, M, nw, nh, sh, r3, cy: P.cy3 * sy, ty: (P.mid + .5) * sy };
   }
   function tapis(c, W, H, t) {
-    const d = Math.min(2, devicePixelRatio || 1), key = W + 'x' + H ; if (!TP || TP.k !== key) TP = Object.assign(carpet(W, H, d), { k: key }); const { o, s, M, mid } = TP;
-    c.fillStyle = '#3a1410'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(255,220,170,.13)'; c.lineWidth = 1; for (let x = s / 2; x < W; x += s) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }   // fils de chaîne
-    const e = seg(t, .02, 1.3), n = (e - Math.sin(e * TAU) / TAU * .5) * (M + 4), rows = [];
-    for (let r = M - 1; r >= 0; r--) { const a = cl((n - (M - 1 - r)) / 4); if (a <= 0) break; if (a < 1) rows.push([r, a]); const w = W * a, x = r % 2 ? W - w : 0; c.drawImage(o, x * d, r * s * d, Math.max(1, w * d), s * d, x, r * s, w, s + .5); }
-    for (const [r, a] of rows) { const x = r % 2 ? W * (1 - a) : W * a, g = c.createRadialGradient(x, r * s, 0, x, r * s, 60); g.addColorStop(0, 'rgba(255,240,190,.45)'); g.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = g; c.fillRect(x - 60, r * s - 60, 120, 120); }
-    title(c, W, (mid + 1.15) * s, t, 1.1, '#8c2417', Math.min(s * 8.6, 96), '700 @ AlmendraB,Georgia,serif');
+    const d = Math.min(2, devicePixelRatio || 1), key = W + 'x' + H; if (!TP || TP.k !== key) TP = Object.assign(carpet(W, H, d), { k: key }); const { o, s, sy } = TP; let f1 = true; try { f1 = document.fonts.check('700 40px AlmendraB'); } catch (e) { }
+    if (!TP.ti || (f1 && !TP.f1 && t < 1.35)) Object.assign(TP, nom(W, d), { f1 });   // refait si la police arrive après coup
+    const zt = 1 + .07 * (1 - out(seg(t, 0, 3))); c.save(); c.translate(W / 2, H / 2); c.scale(zt, zt); c.translate(-W / 2, -H / 2);
+    const e = seg(t, .05, 1.55), y = H - (e - Math.sin(e * TAU) / TAU * .45) * (H + 60) + 20;   // front de tissage
+    if (e < 1) {   // métier à tisser : fils de chaîne tendus
+      const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1d0d0a'); bg.addColorStop(1, '#3a1a12'); c.fillStyle = bg; c.fillRect(-W * .1, -H * .1, W * 1.2, H * 1.2); const w = s * 2; for (let i = 0, x = w / 2; x < W; x += w, i++) { c.strokeStyle = i % 2 ? 'rgba(236,216,176,.42)' : 'rgba(236,216,176,.26)'; c.lineWidth = s * .55; c.beginPath(); c.moveTo(x, -H * .1); c.lineTo(x + Math.sin(i * 1.3 + t * 9) * .5, y + 30); c.stroke(); }
+      const lg = c.createRadialGradient(W / 2, y, 0, W / 2, y, W * .9); lg.addColorStop(0, 'rgba(255,190,100,.34)'); lg.addColorStop(1, 'rgba(255,190,100,0)'); c.fillStyle = lg; c.fillRect(0, 0, W, H); }
+    // partie tissée, front en dents : chaque colonne avance à son rythme
+    if (e >= 1) c.drawImage(o, 0, 0, W, H); else { const cw = 3 * s, n = Math.ceil(W / cw), y0 = i => Math.round((y + Math.sin(i * .9) * 7 + Math.sin(i * 2.3 + 1) * 5 + Math.sin(i * .33 + t * 5) * 12) / sy) * sy; c.save(); c.beginPath(); c.moveTo(0, H + 1); for (let i = 0; i < n; i++) { const b = Math.max(0, y0(i)); c.lineTo(i * cw, b); c.lineTo((i + 1) * cw, b); } c.lineTo(W, H + 1); c.closePath(); c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 14; c.shadowOffsetY = -3; c.fillStyle = '#5a2018'; c.fill(); c.restore(); c.clip(); c.drawImage(o, 0, 0, W, H); c.restore();
+      // brins de laine encore libres au-dessus du front
+      const CC = [WOOL.red, WOOL.saf, WOOL.ivory, WOOL.blue, WOOL.aqua, WOOL.moss]; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const b = y0(i), x = (i + .5) * cw, l = 9 + 9 * Math.abs(Math.sin(i * 7.1)); if (b < -20) continue; c.strokeStyle = CC[(i * 5) % 6]; c.lineWidth = s * .75; c.beginPath(); c.moveTo(x, b + 2); c.quadraticCurveTo(x + Math.sin(i * 3 + t * 14) * 5, b - l * .6, x + Math.sin(i * 1.7 + t * 11) * 9, b - l); c.stroke(); }
+      // navette dorée qui va et vient
+      const nx = W * (.5 + .48 * Math.sin(t * 13)), ny = y - 3, dir = Math.cos(t * 13) > 0 ? 1 : -1; const tr = c.createLinearGradient(nx, 0, nx - dir * 170, 0); tr.addColorStop(0, 'rgba(255,214,120,.95)'); tr.addColorStop(1, 'rgba(255,214,120,0)'); c.strokeStyle = tr; c.lineWidth = 2; c.beginPath(); c.moveTo(nx, ny); c.quadraticCurveTo(nx - dir * 85, ny - 9, nx - dir * 170, ny + 3); c.stroke(); c.fillStyle = '#8a5a2c'; c.beginPath(); c.ellipse(nx, ny, 17, 4.6, 0, 0, TAU); c.fill(); c.fillStyle = '#ffd77e'; c.beginPath(); c.ellipse(nx, ny - .6, 9, 2, 0, 0, TAU); c.fill(); }
+    // broderies : la calligraphie puis le nom, dévoilés par un trait de lumière
+    const sew = (im, x, y1, w, h, t0, dur, rtl) => { const k = io(seg(t, t0, dur)); if (k <= 0) return; const fx = rtl ? x + w * (1 - k) : x + w * k, m = d; c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 5 * d; c.shadowOffsetY = 1.6 * d; const pw = im.width * k; if (pw >= 1) c.drawImage(im, rtl ? im.width - pw : 0, 0, pw, im.height, rtl ? fx : x, y1, w * k, h); c.restore();
+      if (k < 1) { const g = c.createRadialGradient(fx, y1 + h / 2, 0, fx, y1 + h / 2, h * .62); g.addColorStop(0, 'rgba(255,240,190,.55)'); g.addColorStop(1, 'rgba(255,220,140,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(fx - h, y1 - h * .2, h * 2, h * 1.4); c.fillStyle = '#fff6d8'; for (let i = 0; i < 12; i++) { const a = (t * 3.1 + i * .37) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(fx + (rtl ? 1 : -1) * a * 34 + Math.sin(i * 9) * 8, y1 + h * (.12 + .76 * ((i * .618) % 1)) - a * 10, 1.7 * (1 - a) + .3, 0, TAU); c.fill(); } c.restore(); } };
+    sew(TP.sh, W / 2 - TP.r3, TP.cy - TP.r3, TP.r3 * 2, TP.r3 * 2, .75, .95, true); sew(TP.ti, W / 2 - TP.tw / 2, TP.ty - TP.thh / 2, TP.tw, TP.thh, 1.35, .75, false);
+    // la laine ondule et prend la lumière
+    if (e > .5) { const u = seg(t, 1.5, 1.5), a = Math.sin(u * Math.PI); if (a > 0) { const x = -W * .6 + u * W * 2.2, g = c.createLinearGradient(x - W * .5, 0, x + W * .5, H * .28); g.addColorStop(0, 'rgba(30,8,0,0)'); g.addColorStop(.25, `rgba(30,8,0,${.26 * a})`); g.addColorStop(.5, `rgba(255,236,190,${.30 * a})`); g.addColorStop(.72, `rgba(30,8,0,${.2 * a})`); g.addColorStop(1, 'rgba(30,8,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } }
+    c.restore();
   }
 
   function yazV(c, x, y, r, col) { c.save(); c.strokeStyle = col; c.lineWidth = r * .24; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x, y + r); for (const e of [-1, 1]) { c.moveTo(x - r * .8, y + e * r); c.bezierCurveTo(x - r * .8, y + e * r * .05, x + r * .8, y + e * r * .05, x + r * .8, y + e * r); } c.stroke(); c.restore(); }
@@ -128,15 +183,15 @@
     for (let i = 1; i <= 4; i++) { const k = io(seg(t, i * D - .04, .4)); if (k <= 0) break; c.save(); c.beginPath(); c.arc(W * from[i][0], H * from[i][1], Math.max(.1, k * mr * 1.02), 0, TAU); c.clip(); c.fillStyle = i < 4 ? S[i][2] : '#fffaf0'; c.fillRect(0, 0, W, H); if (i < 4) scene(i); else { const cs = [C.kab, C.souf, C.msa, C.gold]; cs.forEach((col, j) => { const e = back(seg(t, 1.72 + j * .05, .3)), w = Math.min(W * .15, 66); c.fillStyle = col; c.beginPath(); c.roundRect ? c.roundRect(W / 2 + (j - 1.5) * (w + 8) - w * e / 2, H * .5 + 52, Math.max(.1, w * e), 9, 5) : c.rect(W / 2 + (j - 1.5) * (w + 8) - w * e / 2, H * .5 + 52, w * e, 9); c.fill(); }); title(c, W, H * .5, t, 1.55, '#1b2a3a', Math.min(W * .2, 96)); } c.restore(); }
   }
 
-  const SC = { voyage: [voyage, 6], etoiles: [stars, 2.1], zellige: [zellige, 2.05], tapis: [tapis, 2.0], saluts: [saluts, 2.3] };
-  const LIST = [['hasard', 'Au hasard', 'Une différente à chaque ouverture'], ['voyage', 'Le voyage', 'Survol en 3D : le Djurdjura enneigé, les dunes et coupoles du Souf, la mosquée au bord de l’eau, la nuit'], ['etoiles', 'Poussière d’étoiles', 'Les quatre langues en étoiles se rejoignent en « Racines »'], ['zellige', 'Zellige', 'Une mosaïque se pose, un quart par langue'], ['tapis', 'Tapis berbère', 'Il se tisse rang par rang : yaz, palmiers du Souf, étoiles, shahada'], ['saluts', 'Quatre langues', 'Une couleur et un nom par langue, plein écran'], ['arbre', 'L’arbre', 'L’ancienne animation, hors tirage au hasard'], ['non', 'Aucune', 'L’appli s’ouvre directement']];
+  const SC = { voyage: [voyage, 6.8], etoiles: [stars, 2.1], zellige: [zellige, 2.05], tapis: [tapis, 3.3], saluts: [saluts, 2.3] };
+  const LIST = [['hasard', 'Au hasard', 'Une différente à chaque ouverture'], ['voyage', 'Le voyage', 'Survol en 3D : village kabyle et Djurdjura, caravane et coupoles du Souf, mosquée au bord de l’eau, nuit étoilée'], ['etoiles', 'Poussière d’étoiles', 'Les quatre langues en étoiles se rejoignent en « Racines »'], ['zellige', 'Zellige', 'Une mosaïque se pose, un quart par langue'], ['tapis', 'Tapis berbère', 'Noué point par point : yaz, caravane du Souf, étoiles, puis la calligraphie brodée au fil d’or'], ['saluts', 'Quatre langues', 'Une couleur et un nom par langue, plein écran'], ['arbre', 'L’arbre', 'L’ancienne animation, hors tirage au hasard'], ['non', 'Aucune', 'L’appli s’ouvre directement']];
   function setup(cv) { const W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); return [c, W, H]; }
   function icons(EMB) { const E = {}; for (const k in EMB) { const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(EMB[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" ')); E[k] = im; } return E; }
   function play(kind, EMB) {
     if (kind === 'voyage') { playFilm(EMB); return; }
     const old = document.getElementById('intro'); if (old) old.remove(); const [fn, D] = SC[kind], el = document.createElement('div'); el.id = 'intro'; el.className = 'cv'; const cv = document.createElement('canvas'); el.appendChild(cv); document.body.appendChild(el);
     const [c, W, H] = setup(cv), E = icons(EMB); let t0 = 0, dead = false, bye = false; const end = () => { if (bye) return; bye = true; el.classList.add('out'); setTimeout(() => { dead = true; el.remove(); }, 380); };
-    el.addEventListener('click', end); fn(c, W, H, 0, E);
+    el.addEventListener('click', end); if (kind !== 'tapis') fn(c, W, H, 0, E);
     const tick = n => { if (dead) return; if (!t0) t0 = n; const t = (n - t0) / 1000; c.clearRect(0, 0, W, H); try { fn(c, W, H, t, E); } catch (e) { console.error(e); end(); return; } if (t > D) end(); requestAnimationFrame(tick); };
     const go = () => { if (!t0) requestAnimationFrame(tick); }; let started = false; const once = () => { if (!started) { started = true; go(); } };
     try { Promise.all([['700 40px Ruqaa', NOM.msa[0]], ['40px Tifi', NOM.kab[0]], ['700 40px AlmendraB', 'Racines']].map(a => document.fonts.load(...a))).then(once, once); } catch (e) { once(); } setTimeout(once, 700); setTimeout(end, D * 1000 + 1500);   // filet de sécurité
