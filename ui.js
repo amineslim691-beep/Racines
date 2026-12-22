@@ -247,7 +247,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V14', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V15', d: '22 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
