@@ -13,6 +13,13 @@
     msa: { ink: '#0d3a3a', g: '#edf0e4', g2: '#cfdacb', link: '#0f6660', b1: '#0f6660', b2: '#d9a437', b3: '#edf0e4', gold: '#d9a437', c: [['#0f6660', '#23456f', '#d9a437'], ['#23456f', '#0f6660', '#d9a437']], hot: '#9b2a22', todo: '#5f877c', wh: '#f8f6ec' },
     qur: { ink: '#0c2b20', g: '#f1ead6', g2: '#dccfa8', link: '#c08a2c', b1: '#12392b', b2: '#e0ab45', b3: '#f1ead6', gold: '#e0ab45', c: [['#17503b', '#e0ab45', '#9b2a22'], ['#2f7354', '#f1ead6', '#e0ab45']], hot: '#12392b', todo: '#857748', wh: '#f8f4e6' }
   };
+  /* de nuit : laine sombre, motifs un peu plus vifs. gi = filet clair à l'intérieur des motifs */
+  const N2 = { kab: { ink: '#120907', g: '#2c1814', g2: '#40261f', b3: '#4a2c24', todo: '#8a674a', gi: '#e8d9b8', b2: '#ad3226', hot: '#ad3226', link: '#c04a3a', c: [['#ad3226', '#e0a83e', '#3a64a0'], ['#34609c', '#c9523c', '#e0a83e'], ['#358460', '#e0a83e', '#ad3226']] },
+    souf: { ink: '#150a05', g: '#331d10', g2: '#4b2d19', b3: '#5a3820', todo: '#97703f', gi: '#f0dcb4', link: '#cf6a35' },
+    msa: { ink: '#050f10', g: '#10282a', g2: '#1c3e40', b3: '#1e4547', todo: '#5f918a', gi: '#e9efe2', b1: '#17807a', link: '#2a9c92', c: [['#17807a', '#3a64a0', '#d9a437'], ['#34609c', '#17807a', '#d9a437']] },
+    qur: { ink: '#040e0a', g: '#0f2a20', g2: '#1b4232', b3: '#e6d8b0', b1: '#1b6149', todo: '#7d9478', gi: '#f1ead6', c: [['#1f7355', '#e0ab45', '#ad3226'], ['#358460', '#f1ead6', '#e0ab45']], hot: '#1b6149' } };
+  for (const k in T) { T[k].gi = T[k].g; N2[k] = Object.assign({}, T[k], N2[k]); }
+  const TH = k => (window.RUG && RUG.dark ? N2 : T)[k];
   /* bordure : e = distance au bord, r = position le long du bord */
   function bord(k, t, e, r) {
     if (e < 1) return t.ink; if (e === E - 1) return t.ink; if (e < 2) return t.b1; const u = e - 2;
@@ -31,8 +38,8 @@
     if (k === 'kab') { const d = ax * .92 + Math.abs(y); if (d >= 17.5) return null;
       if (s === 'todo') return d > 15.9 ? t.todo : q ? (d > 13.6 && d < 15 ? t.todo : d < 4 ? t.todo : t.g2) : d > 14.4 ? t.g : t.g2;
       if (s === 'cur') { if (d > 15.8) return t.ink; if (d > 14.2) return t.b1; return yaz(x, y, .62) ? t.gold : t.hot; }
-      if (q) return d > 15.8 ? t.ink : d > 12.5 ? t.gold : d > 11 ? t.g : d > 5 ? t.b2 : d > 3 ? t.g : t.gold;
-      return d > 15.8 ? t.ink : d > 12 ? c[0] : d > 10.4 ? t.g : d > 6 ? c[1] : d > 4.4 ? t.g : c[2]; }
+      if (q) return d > 15.8 ? t.ink : d > 12.5 ? t.gold : d > 11 ? t.gi : d > 5 ? t.b2 : d > 3 ? t.gi : t.gold;
+      return d > 15.8 ? t.ink : d > 12 ? c[0] : d > 10.4 ? t.gi : d > 6 ? c[1] : d > 4.4 ? t.gi : c[2]; }
     if (k === 'souf') { const d = Math.hypot(x * .98, y); if (d >= 17.2) return null;
       if (s === 'todo') return d > 15.7 ? t.todo : q ? (d > 12.6 && d < 14 ? t.todo : d < 4 ? t.todo : t.g2) : t.g2;
       if (d > 15.6) return t.ink; if (d > 14) return t.b2;
@@ -64,7 +71,7 @@
   const sideX = i => i % 2 ? -17 : 17;
   /* une étape : bande du titre puis un nœud par leçon. r0 = premier rang (pour que la bordure se suive) */
   function unit(cv, k, W, d, nodes, o) {
-    const t = T[k], M = BAND + nodes.length * STEP + (o.last ? 12 : 0), A = new Array(N * M), r0 = o.r0 || 0, p0 = o.i0 || 0;
+    const t = TH(k), M = BAND + nodes.length * STEP + (o.last ? 12 : 0), A = new Array(N * M), r0 = o.r0 || 0, p0 = o.i0 || 0;
     for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) {
       const e = Math.min(i, N - 1 - i), er = o.last ? M - 1 - r : 99, x = i - F; let col;
       if (Math.min(e, er) < E) col = bord(k, t, Math.min(e, er), er < e ? x + 6 : r + r0);
@@ -79,10 +86,10 @@
     }
     knit(cv, A, M, W, d, r0 + 7);
   }
-  function head(cv, k, W, d, M) { const t = T[k], A = new Array(N * M); for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const e = Math.min(i, N - 1 - i), m = Math.min(e, r); A[r * N + i] = m < E ? bord(k, t, m, r < e ? i - F + 6 : r - M) : field(k, t, i - F, r - M); } knit(cv, A, M, W, d, 3); }
+  function head(cv, k, W, d, M) { const t = TH(k), A = new Array(N * M); for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const e = Math.min(i, N - 1 - i), m = Math.min(e, r); A[r * N + i] = m < E ? bord(k, t, m, r < e ? i - F + 6 : r - M) : field(k, t, i - F, r - M); } knit(cv, A, M, W, d, 3); }
   /* tapis de prière : mihrab vert sur champ d'ivoire */
   function mihrab(cv, W, d, M) {
-    const t = T.kab, A = new Array(N * M), top = 19, sp = 76, w = 41;
+    const t = TH('kab'), A = new Array(N * M), top = 19, sp = 76, w = 41;
     for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const e = Math.min(i, N - 1 - i), m = Math.min(e, r); let col;
       if (m < E) col = bord('kab', t, m, r < e ? i - F + 6 : r); else { const x = Math.abs(i - F), hw = r > sp ? w : r < top ? -9 : w * Math.pow(1 - Math.pow(1 - (r - top) / (sp - top), 1.9), .72), z = Math.round(hw) - x;
         if (z > 4) col = md(i - F, 8) === 0 && md(r + md(Math.floor((i - F) / 8), 2) * 4, 8) === 0 ? '#2b6a4e' : '#12392b'; else if (z > 3) col = '#e9b04a'; else if (z > 1) col = '#9b2a22'; else if (z > 0) col = '#e9b04a';
@@ -90,6 +97,6 @@
       A[r * N + i] = col; } knit(cv, A, M, W, d, 5);
   }
   /* galon horizontal, utilisé en fond répété (CSS) */
-  function strip(k) { const t = T[k], n = k === 'kab' ? 12 : k === 'souf' ? 10 : 14, z = 7, s = 6, cv = document.createElement('canvas'); cv.width = n * s; cv.height = z * s; const c = cv.getContext('2d'); for (let r = 0; r < z; r++) for (let i = 0; i < n; i++) { c.fillStyle = r === 0 ? t.ink : bord(k, t, 8 - r, i); c.fillRect(i * s, r * s, s, s); c.fillStyle = 'rgba(40,18,6,.16)'; c.fillRect(i * s, r * s + s - 1, s, 1); c.fillRect(i * s + s / 2 - .5, r * s, 1, s); c.fillStyle = 'rgba(255,250,235,.14)'; c.fillRect(i * s, r * s, s, 1); } return `url(${cv.toDataURL()})`; }
+  function strip(k) { const t = TH(k), n = k === 'kab' ? 12 : k === 'souf' ? 10 : 14, z = 7, s = 6, cv = document.createElement('canvas'); cv.width = n * s; cv.height = z * s; const c = cv.getContext('2d'); for (let r = 0; r < z; r++) for (let i = 0; i < n; i++) { c.fillStyle = r === 0 ? t.ink : bord(k, t, 8 - r, i); c.fillRect(i * s, r * s, s, s); c.fillStyle = 'rgba(40,18,6,.16)'; c.fillRect(i * s, r * s + s - 1, s, 1); c.fillRect(i * s + s / 2 - .5, r * s, 1, s); c.fillStyle = 'rgba(255,250,235,.14)'; c.fillRect(i * s, r * s, s, 1); } return `url(${cv.toDataURL()})`; }
   window.RUG = { N, STEP, BAND, E, F, sideX, unit, head, mihrab, strip, T };
 })();

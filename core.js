@@ -196,14 +196,35 @@ function ctxAudio(it) {
   for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
   return null;
 }
-function hearCtx(a) { try { curAudio = mkAudio(a.f); curAudio.play().catch(() => { }); } catch (e) { } }
+function hearCtx(a) { try { if (HAS_TTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); curAudio = mkAudio(a.f); curAudio.play().catch(() => { }); } catch (e) { } }
 function canHear(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
 function canListen(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
 let curAudio = null, PLAYER = null;
+/* Son solide : sort même quand l'iPhone est en silencieux (si le système le permet), et si la lecture directe échoue ou traîne,
+   le fichier est chargé en entier puis relancé. En dernier recours, un message dit pourquoi. */
+let MICS = [];
+function audioMode(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } }
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) try { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async c => { audioMode('play-and-record'); const s = await g(c); MICS.push(s); return s; }; } catch (e) { }
+const micLive = () => { MICS = MICS.filter(s => s.getTracks().some(t => t.readyState === 'live')); return MICS.length > 0; };
+function solidPlayer(a) {
+  const native = a.play.bind(a), blobs = new Map(); let turn = 0; a.preload = 'auto'; a.setAttribute('playsinline', '');
+  a.play = () => { const my = ++turn, src = a._want || a.src, mine = () => my === turn && (a._want || a.src) === src; if (!micLive()) audioMode('playback'); const own = !/^(https?:|blob:|data:)/.test(src);
+    return new Promise((res, rej) => {
+      let done = false, tried = !own; const ok = () => { if (!done) { done = true; clear(); res(); } }, ko = e => { if (!done) { done = true; clear(); rej(e); } };
+      const clear = () => { clearTimeout(w); a.removeEventListener('playing', ok); a.removeEventListener('error', bad); };
+      const again = async why => { if (done) return; if (!mine()) { ko(new DOMException('remplacé', 'AbortError')); return; } if (tried) { if (why === 'lent') return; ko(why); if (own && typeof soundFail === 'function') soundFail(why); return; } tried = true;
+        try { let u = blobs.get(src); if (!u) { const f = await fetch(src); if (!f.ok) throw new Error('fichier ' + f.status); const b = await f.blob(); u = URL.createObjectURL(new Blob([b], { type: /\.wav$/.test(src) ? 'audio/wav' : 'audio/mpeg' })); if (blobs.size > 30) { const [k, v] = blobs.entries().next().value; URL.revokeObjectURL(v); blobs.delete(k); } blobs.set(src, u); }
+          if (done || !mine()) { ko(new DOMException('remplacé', 'AbortError')); return; } const rt = a.playbackRate; a.src = u; a.playbackRate = rt; await native(); ok(); } catch (e) { if (e && e.name === 'AbortError' && !mine()) { ko(e); return; } again(e); } };
+      const bad = () => again(a.error || new Error('lecture')), w = setTimeout(() => { if (!done && !a.paused && a.readyState < 3) again('lent'); }, 900);
+      a.addEventListener('playing', ok); if (own) a.addEventListener('error', bad);
+      native().then(ok, e => { if (e && e.name === 'AbortError') { if (!tried && mine() && !a.paused) return; if (!mine() || a.paused) ko(e); return; } again(e); });
+    }); };
+  return a;
+}
 /* Un seul lecteur réutilisé : l'iPhone n'autorise l'enchaînement automatique (verset après verset) que sur un lecteur déjà lancé par un toucher */
 function mkAudio(src) {
-  const a = PLAYER || (PLAYER = new Audio()); a.onended = a.onloadedmetadata = a.onerror = null; try { a.pause(); } catch (e) { }
-  a.src = src; a.playbackRate = 1;
+  const a = PLAYER || (PLAYER = solidPlayer(new Audio())); a.onended = a.onloadedmetadata = a.onerror = null; try { a.pause(); } catch (e) { }
+  a._want = src; a.src = src; a.playbackRate = 1;
   a.onerror = () => { if (/^https?:/.test(src) && typeof toastAudio === 'function') toastAudio(); };
   return a;
 }
@@ -212,10 +233,12 @@ function hear(it, slow) {
     if (curAudio) { curAudio.pause(); curAudio = null; }
     if (audioSrc(it)) { curAudio = mkAudio(audioSrc(it)); curAudio.playbackRate = slow ? 0.7 : 1; curAudio.play().catch(() => { }); return true; }
     if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(ttsText(it).replace(/…/g, ' '));
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); if (!micLive()) audioMode('playback');
+      const u = window.__utt = new SpeechSynthesisUtterance(ttsText(it).replace(/…/g, ' '));   // gardé en mémoire : sinon l'iPhone peut couper la voix
       u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = slow ? 0.55 : 0.85;
-      speechSynthesis.speak(u); return true;
+      let st = false; u.onstart = () => { st = true; }; u.onend = u.onerror = () => { st = true; document.dispatchEvent(new Event('sonfini')); };
+      setTimeout(() => { if (!st && window.__utt === u && !speechSynthesis.speaking) { document.dispatchEvent(new Event('sonfini')); if (typeof soundFail === 'function') soundFail('voix'); } }, 2500);
+      speechSynthesis.resume(); speechSynthesis.speak(u); return true;
     }
   } catch (e) { }
   return false;

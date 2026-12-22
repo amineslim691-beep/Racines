@@ -14,7 +14,7 @@ const IC = {
   abc: '<path d="M4 18 8 6l4 12M5.5 14h5M15 6v12h3a3 3 0 0 0 0-6h-3m0 0h2.5a3 3 0 0 0 0-6H15"/>', gram: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/>',
   save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0"/><path d="M10 10a2 2 0 0 1 4 0"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/>',
-  trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 14v4M8 20h8"/>', moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
+  trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 14v4M8 20h8"/>', sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.800 1.800M17.200 17.200 19 19M19 5l-1.800 1.800M6.800 17.200 5 19"/>', moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
   book: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
 };
 const I = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -60,13 +60,21 @@ function confetti() {
 }
 const ctxBtn = (it, cls = '') => `<button class="spk ctxb ${cls}" data-ctxit="${esc(it.id)}" data-lang="${it.lang}" aria-label="Écouter dans une phrase">${I('ear')}</button>`;
 const spkBtn = (it, cls = '', slow = false) => !canHear(it) && !slow && ctxAudio(it) ? ctxBtn(it, cls) : canHear(it) ? `<button class="spk ${cls} ${slow ? 'slow' : ''}" data-hear="${esc(it.id)}" data-lang="${it.lang}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Écouter lentement' : 'Écouter'}">${I(slow ? 'slow' : 'speak')}</button>` : '';
+/* le bouton bat tant que le son joue : on voit que l'appli l'a bien lancé */
+const quiet = () => $$('.playing').forEach(x => x.classList.remove('playing'));
+let _sq = 0;
+function sounding(b) { quiet(); b.classList.add('playing'); const my = ++_sq, a = curAudio; if (a) { const end = () => { if (my === _sq) quiet(); a.removeEventListener('ended', end); }; a.addEventListener('ended', end); } setTimeout(() => { if (my === _sq) quiet(); }, 12000); }
+document.addEventListener('sonfini', quiet);
+let _sf = 0;
+function soundFail(why) { quiet(); const t = Date.now(); if (t - _sf < 5000) return; _sf = t; toast(why === 'voix' ? 'La voix arabe de ton téléphone ne répond pas. Vérifie le bouton silencieux et le volume.' : navigator.onLine === false ? 'Ce son n’est pas encore téléchargé. Il sera là à la prochaine connexion.' : `Le son n’a pas pu se lancer (${esc((why && (why.name || why.message)) || 'inconnu')}${why && why.code ? ' ' + why.code : ''}).`, 5200); }
+window.soundFail = soundFail;   // appelé par le lecteur (core.js)
 let TMP = {}; // items temporaires (dialogues) adressables par data-hear
 function findIt(id, lang) { return TMP[id] || XT[id] || itemById(id, lang); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hear]'); if (!b) return;
-  const it = findIt(b.dataset.hear, b.dataset.lang); if (it) hear(it, !!b.dataset.slow);
+  const it = findIt(b.dataset.hear, b.dataset.lang); if (!it) return; if (hear(it, !!b.dataset.slow)) sounding(b); else soundFail('voix');
 });
-document.addEventListener('click', e => { const b = e.target.closest('[data-ctxit]'); if (!b) return; const it = findIt(b.dataset.ctxit, b.dataset.lang); const a = it && ctxAudio(it); if (a) hearCtx(a); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ctxit]'); if (!b) return; const it = findIt(b.dataset.ctxit, b.dataset.lang); const a = it && ctxAudio(it); if (a) { hearCtx(a); sounding(b); } });
 document.addEventListener('change', e => {
   const i = e.target.closest('input[data-up]'); if (!i || !i.files[0]) return;
   const it = findIt(i.dataset.up, i.dataset.lang); if (!it) return;
@@ -79,11 +87,22 @@ const extLinks = it => {
   return `${!it.sent ? `<a class="mini" href="https://forvo.com/word/${q}/#kab" target="_blank" rel="noopener">${I('link')}Forvo</a>` : ''}<a class="mini" href="https://tatoeba.org/fr/sentences/search?from=kab&to=fra&has_audio=yes&query=${q}" target="_blank" rel="noopener">${I('link')}Tatoeba</a>`;
 };
 
+/* ---------- Mode clair / sombre ---------- */
+const DARKQ = matchMedia('(prefers-color-scheme: dark)'), themeOf = () => ST.theme === 'clair' || ST.theme === 'sombre' ? ST.theme : DARKQ.matches ? 'sombre' : 'clair';
+function applyTheme(redraw) {
+  const d = themeOf() === 'sombre'; document.documentElement.dataset.theme = d ? 'dark' : 'light'; RUG.dark = d; renderTop.k = null; try { localStorage.setItem('racines-theme', ST.theme || 'auto'); } catch (e) { }
+  const m = $('meta[name=theme-color]'); if (m) m.content = d ? '#1b0f0c' : '#f3ebda'; if (redraw) { const y = scrollY; render(); scrollTo(0, y); }
+}
+function setTheme(t) { ST.theme = t; save(); document.documentElement.classList.add('fondu'); applyTheme(true); setTimeout(() => document.documentElement.classList.remove('fondu'), 400); }
+DARKQ.addEventListener && DARKQ.addEventListener('change', () => { if (ST.theme !== 'clair' && ST.theme !== 'sombre') applyTheme(true); });
+$('#thbtn').onclick = () => { setTheme(themeOf() === 'sombre' ? 'clair' : 'sombre'); toast(themeOf() === 'sombre' ? 'Mode sombre' : 'Mode clair', 1200); };
+
 /* ---------- En-tête ---------- */
 function renderTop() {
   document.documentElement.dataset.lang = ST.lang;
   const Lg = L();
   $('#langbtn').innerHTML = `${esc(Lg.name)}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+  { const k = themeOf() === 'sombre'; $('#thbtn').innerHTML = I(k ? 'sun' : 'moon'); $('#thbtn').setAttribute('aria-label', k ? 'Passer en mode clair' : 'Passer en mode sombre'); }
   const s = streakNow();
   $('#st-fire').className = 'stat fire' + (s ? '' : ' off'); $('#st-fire').innerHTML = I('flame') + `${s} jour${s > 1 ? 's' : ''}`;
   const g = Math.min(1, xpToday() / ST.goal), C = 2 * Math.PI * 16;
@@ -269,14 +288,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V20', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V21', d: '22 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Des boutons qui se voient', 'Tout ce qui se touche a maintenant un fond, un bord et du relief.'],
-  ['Un onglet Ateliers', 'Parler, grammaire, histoires, dictionnaire et guides. L’onglet Coran n’apparaît plus que dans le Coran.'],
-  ['Les 114 sourates en un geste', 'Un vrai bouton en haut du Coran, une recherche et tes sourates juste en dessous.'],
-  ['Un tapis plus lisible', 'Les leçons sont numérotées, celles finies sont cochées, et « Commencer » montre la suivante.'],
-  ['Des textes plus grands', 'Les petites écritures sont agrandies et plus foncées, et les icônes sont revenues en bas.']
+  ['Un mode sombre', 'Touche la lune en haut de l’écran. Dans Moi, tu peux choisir Clair, Sombre ou Auto.'],
+  ['Des boutons qui s’enfoncent', 'Quand tu appuies, le bouton descend sous ton doigt, même les motifs du tapis.'],
+  ['Un son plus solide', 'Le bouton bat pendant que le son joue. S’il ne peut pas se lancer, l’appli réessaie toute seule, puis te dit pourquoi.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -381,6 +398,7 @@ function renderMe() {
     <button data-m="relire">${I('chat')}Faire relire par un proche<span class="go">${I('chev')}</span></button>
   </div>
   <h3 class="sec-t">Réglages</h3>
+  <div class="card"><b>Apparence</b><div class="seg">${[['clair', 'sun', 'Clair'], ['sombre', 'moon', 'Sombre'], ['auto', 'clock', 'Auto']].map(([k, ic, n]) => `<button class="chip ${(ST.theme || 'auto') === k ? 'on' : ''}" data-th="${k}">${I(ic)}${n}</button>`).join('')}</div><p class="mut" style="margin:10px 0 0">Auto suit le réglage de ton téléphone.</p></div>
   <div class="card" style="padding-block:6px">
     ${togs.map(([k, l]) => `<label class="tog">${esc(l)}<input type="checkbox" class="sw" data-set="${k}" ${s[k] ? 'checked' : ''}></label>`).join('')}
     <label class="tog">Effets sonores<input type="checkbox" class="sw" id="sfx" ${ST.sfx ? 'checked' : ''}></label>
@@ -394,6 +412,7 @@ function renderMe() {
   $('#app-ver').textContent = `Racines ${APP_VERSION.v} · ${APP_VERSION.d}`;
   v.onclick = e => {
     const g = e.target.closest('[data-goal]'), m = e.target.closest('[data-m]');
+    const th = e.target.closest('[data-th]'); if (th) { setTheme(th.dataset.th); return; }
     if (e.target.closest('#goal-add')) { goalSheet(); return; }
     if (e.target.closest('#vac-on')) { vacSheet(); return; }
     if (e.target.closest('#vac-off')) { ST.freeze = null; save(); render(); return; }
@@ -779,7 +798,7 @@ function finish() {
   $('#ses-prog').style.width = '100%';
   sBody.innerHTML = `<div class="end"><div style="width:110px;height:110px;margin:0 auto;border-radius:30px;overflow:hidden;box-shadow:0 8px 0 var(--line)">${EMB[ST.lang]}</div><h2>${esc(title)}</h2><p class="mut">${esc(sub)}</p>
     <div class="kpis"><div class="x1"><b>+${xp}</b><span>XP</span></div><div class="x2"><b>${acc} %</b><span>précision</span></div><div class="x3"><b>${secs >= 60 ? Math.floor(secs / 60) + ' min' : secs + ' s'}</b><span>durée</span></div></div>
-    ${SES.best >= 5 ? `<p style="font-weight:700;color:#8a211c">${I('flame')} Meilleure série : ${SES.best}</p>` : ''}
+    ${SES.best >= 5 ? `<p style="font-weight:700;color:var(--pd)">${I('flame')} Meilleure série : ${SES.best}</p>` : ''}
     ${SES.wrong.length ? `<div class="card" style="text-align:left"><b>À retravailler</b><ul class="wl">${SES.wrong.slice(0, 6).map(it => `<li><span>${M(it)}<div class="fr">${esc(it.f)}</div></span><span class="acts">${spkBtn(it, 'sm')}</span></li>`).join('')}</ul></div>` : ''}</div>`;
   setFoot(nx ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Retour', 'ghost', 'e-back')}${footBtn('Leçon suivante', '', 'e-next')}</div>` : footBtn('Continuer', '', 'e-back'));
   $('#e-back').onclick = closeSes;
@@ -2229,10 +2248,37 @@ document.addEventListener('keydown', e => {
 });
 ORDER.forEach(prepLang);
 if (!LANGS[ST.lang]) ST.lang = 'kab';
+applyTheme(false);
 render();
 audioInit(render);
 if (FRESH) mirrorRead().then(t => { if (!t || ST.welcomed || xpTotal()) return; try { restoreST(JSON.parse(t)); saveNow(); closeSheet(); render(); toast('Ta progression a été récupérée'); } catch (e) { } });
 window.RACINES = { version: APP_VERSION.v, newsSheet, EMB, playIntro, render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
+/* ---------- Boutons qui s'enfoncent ----------
+   La classe « press » est posée dès que le doigt touche (l'état :active d'iOS arrive trop tard) et reste au moins le temps d'être vue. */
+(function press() {
+  const Q = 'button,a.mini,a.today,nav.tabs a,label.mini,.sw', MIN = 120; let el = null, t0 = 0, pid = -1;
+  /* un motif du tapis est découpé dans le tissage pour pouvoir s'enfoncer lui aussi */
+  function dip(k) {
+    if (k.querySelector('.kd')) return; const c = k.parentElement.querySelector('canvas'); if (!c || !c.width) return; const s = c.width / c.clientWidth, w = k.offsetWidth, h = k.offsetHeight, d = document.createElement('span'), q = document.createElement('canvas');
+    q.width = Math.round(w * s); q.height = Math.round(h * s); q.getContext('2d').drawImage(c, Math.round(k.offsetLeft * s), Math.round(k.offsetTop * s), q.width, q.height, 0, 0, q.width, q.height); d.className = 'kd'; d.appendChild(q); k.prepend(d); void d.offsetWidth;
+  }
+  const up = (x, now) => { const f = () => { x.classList.remove('press'); if (x.classList.contains('knot')) setTimeout(() => { if (!x.classList.contains('press')) { const d = x.querySelector('.kd'); if (d) d.remove(); } }, 260); }; const w = now ? 0 : MIN - (performance.now() - t0); w > 0 ? setTimeout(f, w) : f(); };
+  document.addEventListener('pointerdown', e => {
+    if (e.button) return; const x = e.target.closest(Q); if (el) up(el, true); el = null; if (!x || x.disabled) return;
+    el = x; pid = e.pointerId; t0 = performance.now(); if (x.classList.contains('knot')) dip(x); x.classList.add('press');
+  }, { passive: true, capture: true });
+  const end = now => e => { if (!el || e.pointerId !== pid) return; const x = el; el = null; up(x, now); };
+  document.addEventListener('pointerup', end(false), true); document.addEventListener('pointercancel', end(true), true);
+  /* le doigt glisse hors du bouton : il remonte */
+  document.addEventListener('pointermove', e => { if (!el || e.pointerId !== pid) return; const b = el.getBoundingClientRect(); if (e.clientX < b.left - 12 || e.clientX > b.right + 12 || e.clientY < b.top - 12 || e.clientY > b.bottom + 18) { const x = el; el = null; up(x, true); } }, { passive: true, capture: true });
+  /* changement d'écran : on laisse voir l'enfoncement avant de partir (jamais pour le son ni le micro, qui doivent suivre le doigt) */
+  const WAIT = 'nav.tabs a,a[href^="#"],.langbtn,.lchoice,.menu button,.mlist button,.qsur button,.tool,.sitc,.dlg,.lvl,.ts-g,.close,.mihb [data-q=read],.qmore [data-q=read]'; let pass = false;
+  document.addEventListener('click', e => {
+    if (navigator.vibrate && e.detail && e.target.closest(Q)) try { navigator.vibrate(9); } catch (x) { }
+    if (pass || !e.isTrusted || !e.detail) return; const x = e.target.closest(WAIT); if (!x || x.disabled) return; const w = MIN - (performance.now() - t0); if (w < 15) return;
+    e.preventDefault(); e.stopImmediatePropagation(); const tg = e.target; setTimeout(() => { if (!tg.isConnected) return; pass = true; try { tg.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } finally { pass = false; } }, w);
+  }, true);
+})();
 /* ---------- Animation d’entrée (voir intro.js) ---------- */
 (function intro() {
   // joue à chaque ouverture de l'app (sur iPhone, la session peut survivre entre deux ouvertures)

@@ -33,6 +33,6 @@
   N.addEventListener('controllerchange', () => {
     setTimeout(fill, 4000); if (!had || window.__rl) return; window.__rl = 1; ended = false;
     const go = () => { try { sessionStorage.setItem('noIntro', '1'); } catch (e) { } location.reload(); };
-    calm(() => { if (free() && performance.now() - t0 < 90000) { bar('Mise à jour installée', 100); setTimeout(go, 700); } else { bar('Nouvelle version prête : touche ici', 100); if (el) { el.style.cursor = 'pointer'; el.onclick = go; } hide(9000); } });
+    calm(() => { if (free() && performance.now() - t0 < 90000) { bar('Mise à jour installée', 100); setTimeout(go, 700); } else { bar('Nouvelle version prête : touche ici', 100); if (el) { el.style.cssText = 'cursor:pointer'; el.onclick = go; } hide(9000); } });
   });
 })();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Racines">
+<script>try{var t=localStorage.getItem('racines-theme');document.documentElement.dataset.theme=t==='sombre'||(t!=='clair'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3ebda">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -139,6 +140,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <div class="wrap topin">
     <button class="langbtn" id="langbtn" aria-label="Changer de langue"></button>
     <span style="flex:1"></span>
+    <button class="thbtn" id="thbtn"></button>
     <span class="stat fire" id="st-fire" title="Jours de suite"></span>
     <span class="ring" id="st-ring" title="Objectif du jour"></span>
   </div>
