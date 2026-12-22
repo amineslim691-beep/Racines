@@ -22,8 +22,8 @@ const BADGE_IC = { story: 'book', gram: 'gram', plume: 'abc', first: 'star', per
 
 /* ---------- Emblèmes et frises ---------- */
 const EMB = {
-  qur: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1d4b3a"/><path d="M14 16c5-3 10-3 14 1 4-4 9-4 14-1v24c-5-3-10-3-14 1-4-4-9-4-14-1z" fill="#f4e7c3"/><path d="M28 17v24" stroke="#c9a227" stroke-width="2"/><path d="M18 21h6M18 25h6M18 29h6M32 21h6M32 25h6M32 29h6" stroke="#1d4b3a" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>`,
-  kab: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1f5fa8"/><path d="M28 7 49 43H7z" fill="#f2b705"/><path d="M28 19 40 40H16z" fill="#d8442b"/><path d="M28 29 33 38H23z" fill="#1f5fa8"/><circle cx="12" cy="49" r="3" fill="#f6f0e2"/><circle cx="28" cy="49" r="3" fill="#f6f0e2"/><circle cx="44" cy="49" r="3" fill="#f6f0e2"/></svg>`,
+  qur: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1d4b3a"/><path transform="translate(5 5) scale(.046)" fill="#f5dc8a" fill-rule="evenodd" d="${window.SHPATH || ''}"/></svg>`,
+  kab: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#1f5fa8"/><path d="M28 11v34M15 11c0 20.5 26 20.5 26 0M15 45c0-20.5 26-20.5 26 0" stroke="#ffd23f" stroke-width="5" stroke-linecap="round" fill="none"/></svg>`,
   souf: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#f6dfb4"/><circle cx="42" cy="14" r="6" fill="#f2b705"/><path d="M0 44c10-8 22-8 30-3s18 5 26-2v17H0z" fill="#d99a4e"/><path d="M8 44a12 12 0 0 1 24 0z" fill="#fff8ec" stroke="#b85c1c" stroke-width="2"/><rect x="8" y="43" width="24" height="9" fill="#fff8ec" stroke="#b85c1c" stroke-width="2"/><path d="M44 52V30" stroke="#6b4423" stroke-width="2.5"/><path d="M44 30c-6-4-11-2-13 1M44 30c6-4 11-2 13 1M44 30c-3-6-8-8-11-7M44 30c3-6 8-8 11-7" stroke="#2e6b3f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
   msa: `<svg viewBox="0 0 56 56"><rect width="56" height="56" fill="#0d6b62"/><g transform="translate(28 28)"><rect x="-15" y="-15" width="30" height="30" fill="#d9b44a"/><rect x="-15" y="-15" width="30" height="30" fill="#d9b44a" transform="rotate(45)"/><circle r="9" fill="#0d6b62"/><circle r="4" fill="#d9b44a"/></g></svg>`
 };
@@ -247,7 +247,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V13', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V14', d: '22 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
