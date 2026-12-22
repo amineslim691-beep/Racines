@@ -247,7 +247,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V12', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V13', d: '22 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -434,10 +434,11 @@ async function shareFiles(files, title) {
 }
 /* État du mode hors connexion, demandé au service worker */
 function swAsk(m) { return new Promise(res => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage(m, [ch.port2]); setTimeout(() => res(null), 4000); }); }
+const introSel = () => ST.introA || 'hasard';   // au hasard par défaut
 function introSheet() {
-  const row = ([k, n, d]) => `<button class="inrow ${(ST.intro || 'voyage') === k ? 'on' : ''}" data-in="${k}"><span class="ic">${I(k === 'non' ? 'x' : 'play')}</span><span><b>${n}</b><small>${d}</small></span><span class="ck">${(ST.intro || 'voyage') === k ? I('check') : ''}</span></button>`;
-  openSheet(`<h2>Animation d’entrée</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une animation pour la voir : la dernière touchée est gardée.</p><div id="in-l">${INTRO.list.map(row).join('')}</div>`, r => {
-    $('#in-l', r).onclick = e => { const b = e.target.closest('[data-in]'); if (!b) return; ST.intro = b.dataset.in; save(); $('#in-l', r).innerHTML = INTRO.list.map(row).join(''); playIntro(ST.intro); };
+  const row = ([k, n, d]) => { const on = introSel() === k, seul = k === 'non' || k === 'hasard'; return `<div class="inrow ${on ? 'on' : ''}"><button class="see" data-in="${k}"><span class="ic">${I(k === 'non' ? 'x' : k === 'hasard' ? 'star' : 'play')}</span><span><b>${n}</b><small>${d}</small></span></button><button class="kp" data-kp="${k}" aria-pressed="${on}">${on ? 'Choisie' : 'Choisir'}</button></div>`; };
+  openSheet(`<h2>Animation d’entrée</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une animation pour la voir. « Choisir » la garde à chaque ouverture ; sinon elles changent au hasard.</p><div id="in-l">${INTRO.list.map(row).join('')}</div>`, r => {
+    $('#in-l', r).onclick = e => { const k = e.target.closest('[data-kp]'), b = e.target.closest('[data-in]'); if (k) { ST.introA = k.dataset.kp; save(); $('#in-l', r).innerHTML = INTRO.list.map(row).join(''); } else if (b) playIntro(b.dataset.in); };
   });
 }
 let OFFT = 0;
@@ -2199,10 +2200,10 @@ window.RACINES = { EMB, playIntro, render, tjRule, tjIdx, shadowSheet, shadowPoo
 /* ---------- Animation d’entrée : un arbre lumineux pousse de ses racines et fait éclore les 4 langues (≈ 1,5 s) ---------- */
 (function intro() {
   // joue à chaque ouverture de l'app (sur iPhone, la session peut survivre entre deux ouvertures)
-  if (window.__introDone) return; window.__introDone = 1; playIntro(ST.intro || 'voyage');
+  if (window.__introDone) return; window.__introDone = 1; playIntro(introSel());
 })();
 function playIntro(kind) {
-  if (kind === 'non') return; if (kind === 'hasard') kind = pick([...INTRO.kinds, 'arbre']);
+  if (kind === 'non') return; if (kind === 'hasard') { kind = pick(INTRO.kinds.filter(k => k !== ST.introL)); ST.introL = kind; save(); }   // jamais deux fois de suite la même
   if (kind !== 'arbre' && window.INTRO) { INTRO.play(INTRO.has(kind) ? kind : 'voyage', EMB); return; }
   { const o = $('#intro'); if (o) o.remove(); }
   const tips = [['kab', 40, 80], ['souf', 106, 36], ['msa', 194, 36], ['qur', 260, 80]];
