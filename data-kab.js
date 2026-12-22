@@ -46,7 +46,7 @@ LANGS.kab = {
         ['aman', 'eau'], ['aɣrum', 'pain'], ['aksum', 'viande'], ['seksu', 'couscous'], ['ayefki', 'lait'], ['tamemt', 'miel'],
         ['zzit', 'huile'], ['lqahwa', 'café'], ['latay', 'thé'], ['tazart', 'figues sèches'], ['tiẓurin', 'raisin'], ['tamellalt', 'œuf'],
         ['Bɣiɣ ad sweɣ aman.', "Je veux boire de l'eau."], ['Bɣiɣ ad ččeɣ.', 'Je veux manger.'],
-        ['Fk-iyi aɣrum, ma ulac aɣilif.', "Donne-moi du pain, s'il te plaît."], ['Tanemmirt, ṛwiɣ.', "Merci, j'ai assez mangé."]
+        ['Efk-iyi aɣrum, ma ulac aɣilif.', "Donne-moi du pain, s'il te plaît."], ['Tanemmirt, ṛwiɣ.', "Merci, j'ai assez mangé."]
       ] },
     { id: 'lieu', title: 'Axxam d taddart', sub: 'La maison et le village',
       tip: `<p>Après une préposition ou un verbe, le nom change parfois de forme : {{axxam}} → {{deg uxxam}} (dans la maison). C'est l'« état d'annexion », très fréquent en kabyle.</p>`,
@@ -79,8 +79,8 @@ LANGS.kab = {
     { id: 'souk', title: 'Au marché', sub: 'Acheter, compter',
       tip: `<p>{{yella}} = il y a ; {{ulac}} = il n'y a pas. {{Yella waman ?}} : y a-t-il de l'eau ? Remarque {{aman}} → {{waman}} après le verbe.</p>`,
       items: [
-        ['Acḥal i yeswa ?', 'Combien ça coûte ?'], ['Yeɣla aṭas !', "C'est trop cher !"], ['aṭas', 'beaucoup'], ['cwiṭ', 'un peu'],
-        ['idrimen', 'argent'], ['Ur sɛiɣ ara idrimen.', "Je n'ai pas d'argent."], ['Fk-iyi yiwet n lqahwa.', 'Donne-moi un café.'],
+        ['Acḥal i yeswa ?', 'Combien ça coûte ?'], ['Ɣlay aṭas !', "C'est trop cher !"], ['aṭas', 'beaucoup'], ['cwiṭ', 'un peu'],
+        ['idrimen', 'argent'], ['Ur sɛiɣ ara idrimen.', "Je n'ai pas d'argent."], ['Efk-iyi yiwet n lqahwa.', 'Donne-moi un café.'],
         ['Yella waman ?', "Y a-t-il de l'eau ?"], ['Ulac aman.', "Il n'y a pas d'eau."], ['Ih', 'oui'], ['Ala', 'non']
       ] },
     { id: 'comp', title: 'Comprendre', sub: 'Poser des questions',
@@ -111,7 +111,7 @@ LANGS.kab = {
       { b: 'Azul ! Amek telliḍ ?', f: 'Bonjour ! Comment vas-tu ?' },
       { me: [['Labas, tanemmirt.', 'Ça va, merci.', 1], ['Ar azekka.', 'À demain.'], ['Iḍ ameggaz.', 'Bonne nuit.']] },
       { b: 'Amek i k-qqaren ?', f: "Comment tu t'appelles ?" },
-      { me: [['Isem-iw Yidir.', "Je m'appelle Yidir.", 1], ['Ur ẓriɣ ara.', 'Je ne sais pas.'], ['Yeɣla aṭas !', "C'est trop cher !"]] },
+      { me: [['Isem-iw Yidir.', "Je m'appelle Yidir.", 1], ['Ur ẓriɣ ara.', 'Je ne sais pas.'], ['Ɣlay aṭas !', "C'est trop cher !"]] },
       { b: 'Ansi i d-tekkiḍ ?', f: "D'où viens-tu ?" },
       { me: [['Nekk seg Tizi Wezzu.', 'Je suis de Tizi Ouzou.', 1], ['Bɣiɣ ad ččeɣ.', 'Je veux manger.'], ['Ulac aman.', "Il n'y a pas d'eau."]] },
       { b: 'Ansuf yis-k !', f: 'Bienvenue !' },
@@ -125,7 +125,7 @@ LANGS.kab = {
       { b: 'Tebɣiḍ aman ?', f: "Tu veux de l'eau ?" },
       { me: [['Ih, ma ulac aɣilif.', "Oui, s'il te plaît.", 1], ['Ala, ur fhimeɣ ara.', 'Non, je ne comprends pas.'], ['Acḥal i yeswa ?', 'Combien ça coûte ?']] },
       { b: 'Yelha seksu ?', f: 'Le couscous est bon ?' },
-      { me: [['Ih, yelha aṭas !', 'Oui, il est très bon !', 1], ['Yeɣla aṭas !', "C'est trop cher !"], ['Ar tufat.', 'À la prochaine.']] },
+      { me: [['Ih, yelha aṭas !', 'Oui, il est très bon !', 1], ['Ɣlay aṭas !', "C'est trop cher !"], ['Ar tufat.', 'À la prochaine.']] },
       { b: 'Ečč cwiṭ nniḍen !', f: 'Mange encore un peu !' },
       { me: [['Tanemmirt, ṛwiɣ.', "Merci, j'ai assez mangé.", 1], ['Azul !', 'Bonjour !'], ['Anda yella baba ?', 'Où est mon père ?']] }
     ] },
@@ -143,7 +143,7 @@ LANGS.kab = {
       { b: 'Ih, tella. Tazart n tmurt !', f: 'Oui, il y en a. Des figues du pays !' },
       { me: [['Acḥal i teswa ?', 'Combien elles coûtent ?', 1], ['Anda yella uxxam-ik ?', 'Où est ta maison ?'], ['Iḍ ameggaz.', 'Bonne nuit.']] },
       { b: 'Rebɛa.', f: 'Quatre (cents dinars).' },
-      { me: [['Yeɣla aṭas !', "C'est trop cher !", 1], ['Yeḥma lḥal.', 'Il fait chaud.'], ['Ansuf yis-k.', 'Bienvenue.']] },
+      { me: [['Ɣlay aṭas !', "C'est trop cher !", 1], ['Yeḥma lḥal.', 'Il fait chaud.'], ['Ansuf yis-k.', 'Bienvenue.']] },
       { b: 'Ulac aɣilif, tlata.', f: "Pas de souci, trois (cents)." },
       { me: [['Yelha, tanemmirt !', "C'est bien, merci !", 1], ['Ala, ur yelhi ara.', "Non, ce n'est pas bien."], ['Ad ruḥeɣ.', "Je m'en vais."]] }
     ] }
@@ -158,10 +158,10 @@ LANGS.kab = {
     persons: ['nekk', 'kečč', 'kemm', 'netta', 'nettat', 'nekkni', 'kenwi', 'kennemti', 'nutni', 'nutenti'],
     tenses: { acc: 'Accompli (passé)', ina: 'Inaccompli (habitude, en cours)', fut: 'Futur' },
     verbs: {
-      'ruḥ – aller': { acc: 'ruḥeɣ truḥeḍ truḥeḍ yeruḥ teruḥ nruḥ truḥem truḥemt ruḥen ruḥent', fut: 'ad·ruḥeɣ ad·truḥeḍ ad·truḥeḍ ad·yeruḥ ad·teruḥ ad·nruḥ ad·truḥem ad·truḥemt ad·ruḥen ad·ruḥent' },
+      'ruḥ – aller': { acc: 'ruḥeɣ truḥeḍ truḥeḍ iruḥ truḥ nruḥ truḥem truḥemt ruḥen ruḥent', fut: 'ad·ruḥeɣ ad·truḥeḍ ad·truḥeḍ ad·iruḥ ad·truḥ ad·nruḥ ad·truḥem ad·truḥemt ad·ruḥen ad·ruḥent' },
       'xdem – faire, travailler': { acc: 'xedmeɣ txedmeḍ txedmeḍ yexdem texdem nexdem txedmem txedmemt xedmen xedment', ina: 'xeddmeɣ txeddmeḍ txeddmeḍ ixeddem txeddem nxeddem txeddmem txeddmemt xeddmen xeddment', fut: 'ad·xedmeɣ ad·txedmeḍ ad·txedmeḍ ad·yexdem ad·texdem ad·nexdem ad·txedmem ad·txedmemt ad·xedmen ad·xedment' },
       'ečč – manger': { acc: 'ččiɣ teččiḍ teččiḍ yečča tečča nečča teččam teččamt ččan ččant', fut: 'ad·ččeɣ ad·teččeḍ ad·teččeḍ ad·yečč ad·tečč ad·nečč ad·teččem ad·teččemt ad·ččen ad·ččent' },
-      'sew – boire': { acc: 'swiɣ teswiḍ teswiḍ yeswa teswa neswa teswam teswamt swan swant', fut: 'ad·sweɣ ad·tesweḍ ad·tesweḍ ad·yesu ad·tesu ad·nesu ad·teswem ad·teswemt ad·swen ad·swent' },
+      'sew – boire': { acc: 'swiɣ teswiḍ teswiḍ yeswa teswa neswa teswam teswamt swan swant', fut: 'ad·sweɣ ad·tesweḍ ad·tesweḍ ad·isew ad·tsew ad·nsew ad·teswem ad·teswemt ad·swen ad·swent' },
       'bɣu – vouloir': { acc: 'bɣiɣ tebɣiḍ tebɣiḍ yebɣa tebɣa nebɣa tebɣam tebɣamt bɣan bɣant' },
       'ini – dire': { acc: 'niɣ tenniḍ tenniḍ yenna tenna nenna tennam tennamt nnan nnant', fut: 'ad·iniɣ ad·tiniḍ ad·tiniḍ ad·yini ad·tini ad·nini ad·tinim ad·tinimt ad·inin ad·inint' },
       'as – venir': { acc: 'usiɣ-d tusiḍ-d tusiḍ-d yusa-d tusa-d nusa-d tusam-d tusamt-d usan-d usant-d', fut: 'ad·d-aseɣ ad·d-taseḍ ad·d-taseḍ ad·d-yas ad·d-tas ad·d-nas ad·d-tasem ad·d-tasemt ad·d-asen ad·d-asent' }

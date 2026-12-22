@@ -7,7 +7,7 @@
     U(1, { id: 'k1-ussan', title: 'Ussan n ddurt', sub: 'Les jours de la semaine',
       tip: `<p>Au quotidien, les jours ont des noms d'origine arabe. « Le jour de… » se dit {{ass n}} : {{ass n lǧemɛa}}, le vendredi.</p>`,
       items: [
-        ['Lḥed', 'dimanche'], ['Letnayen', 'lundi'], ['Ttlata', 'mardi'], ['Larbeɛ', 'mercredi'], ['Lexmis', 'jeudi'], ['Lǧemɛa', 'vendredi'], ['Ssebt', 'samedi'],
+        ['Lḥed', 'dimanche'], ['Letnayen', 'lundi'], ['Ttlata', 'mardi'], ['Larebɛa', 'mercredi'], ['Lexmis', 'jeudi'], ['Lǧemɛa', 'vendredi'], ['Ssebt', 'samedi'],
         ['Ass-a d lǧemɛa.', "Aujourd'hui, c'est vendredi."], ['Azekka d ssebt.', 'Demain, c’est samedi.']
       ] }),
     U(1, { id: 'k1-nb2', title: 'De 11 à 100', sub: 'Les nombres et l’âge',
@@ -19,7 +19,7 @@
     U(2, { id: 'k2-axxam', title: 'Axxam-iw', sub: 'Ma maison, pièce par pièce',
       tip: `<p>La maison kabyle traditionnelle s'organise autour de la cour, {{afrag}}. Pour dire « ma maison est grande » : {{Axxam-iw d ameqqran}}, avec {{d}} à la place du verbe être.</p>`,
       items: [
-        ['takuzint', 'cuisine'], ['ṭṭabla', 'table'], ['akursi', 'chaise'], ['usu', 'lit'], ['taq', 'fenêtre'], ['afrag', 'cour'],
+        ['takuzint', 'cuisine'], ['ṭṭabla', 'table'], ['akursi', 'chaise'], ['usu', 'lit'], ['ṭṭaq', 'fenêtre'], ['afrag', 'cour'],
         ['Axxam-iw d ameqqran.', 'Ma maison est grande.'], ['Qqim ɣef ukursi.', 'Assieds-toi sur la chaise.']
       ] }),
     U(2, { id: 'k2-urar', title: 'Urar d wayen ḥemmleɣ', sub: 'Loisirs et goûts',
@@ -37,7 +37,7 @@
   );
   K.stories.push({ id: 'k2s2', lvl: 2, title: 'Ass n ssebt', sub: 'Un samedi en famille', lines: [
     ['Ass-a d ssebt, ulac axeddim.', "Aujourd'hui c'est samedi, il n'y a pas de travail."], ['Gma d nekk nruḥ ad nurar takurt.', 'Mon frère et moi sommes allés jouer au ballon.'],
-    ['Syin, nuɣal-d ɣer uxxam.', 'Ensuite, nous sommes rentrés à la maison.'], ['Yemma tessewwa imensi.', 'Maman a préparé le dîner.'],
+    ['Syin, nuɣal-d ɣer uxxam.', 'Ensuite, nous sommes rentrés à la maison.'], ['Yemma tesseww imensi.', 'Maman a préparé le dîner.'],
     ['Nečča akk deg tkuzint.', 'Nous avons tous mangé dans la cuisine.'], ['Deg yiḍ, ɣriɣ adlis.', "La nuit, j'ai lu un livre."]],
     qs: [['Quel jour est-ce ?', ['Vendredi', 'Samedi', 'Lundi'], 1], ['Que font les deux frères ?', ['Ils jouent au ballon', 'Ils travaillent', 'Ils vont au marché'], 0],
       ['Où mangent-ils ?', ['Dans la cour', 'Au restaurant', 'Dans la cuisine'], 2], ['Que fait le narrateur la nuit ?', ['Il lit un livre', 'Il regarde un match', 'Il dort tôt'], 0]] });
@@ -78,7 +78,7 @@
     U(3, { id: 's3-tbi3a', title: 'Et-tbi3a', sub: 'Parler du caractère',
       tip: `<p>On décrit le caractère avec {{3andou}} (il a) : {{3andou es-sbar}}, il est patient. {{Galbou mli7}} : il a bon cœur.</p>`,
       items: [
-        ['Dryef.', 'ظريف', 'Il est gentil.'], ['Galbou mli7.', 'قلبو مليح', 'Il a bon cœur.'], ['3andha es-sbar.', 'عندها الصبر', 'Elle est patiente.'],
+        ['Dhrif.', 'ظريف', 'Il est gentil.'], ['Galbou mli7.', 'قلبو مليح', 'Il a bon cœur.'], ['3andha es-sbar.', 'عندها الصبر', 'Elle est patiente.'],
         ['Ma 3andouch es-sbar.', 'ما عندوش الصبر', "Il n'est pas patient."], ['Kelemtou wa7da.', 'كلمتو وحدة', "Il n'a qu'une parole."]
       ] })
   );
@@ -103,7 +103,7 @@
       items: [
         ['الْأَحَدُ', 'al-a7ad', 'dimanche'], ['الِاثْنَيْنِ', 'al-ithnayn', 'lundi'], ['الثُّلَاثَاءُ', 'ath-thoulâthâ’', 'mardi'], ['الْأَرْبِعَاءُ', 'al-arbi3â’', 'mercredi'],
         ['الْخَمِيسُ', 'al-khamîs', 'jeudi'], ['الْجُمُعَةُ', 'al-joumou3a', 'vendredi'], ['السَّبْتُ', 'as-sabt', 'samedi'],
-        ['أَيُّ يَوْمٍ هُوَ الْيَوْمَ؟', 'ayyou yawmin houwa l-yawm ?', 'Quel jour sommes-nous ?'], ['الْيَوْمَ يَوْمُ الْجُمُعَةِ.', 'al-yawma yawmou l-joumou3a', "Aujourd'hui, c'est vendredi."]
+        ['أَيُّ يَوْمٍ هَذَا؟', 'ayyou yawmin hâdhâ ?', 'Quel jour sommes-nous ?'], ['الْيَوْمُ يَوْمُ الْجُمُعَةِ.', 'al-yawmou yawmou l-joumou3a', "Aujourd'hui, c'est vendredi."]
       ] }),
     U(1, { id: 'a1-nb2', title: 'De 11 à 100', sub: 'Les nombres et l’âge',
       tip: `<p><span class="ar">كَمْ عُمْرُكَ؟</span> = quel âge as-tu ? (« combien ta vie ? »). Réponse : <span class="ar">عُمْرِي</span> + nombre + <span class="ar">سَنَةً</span>.</p>`,
@@ -131,14 +131,14 @@
       ] })
   );
   A.stories.push({ id: 'a2s2', lvl: 2, title: 'يَوْمُ السَّبْتِ', sub: 'Un samedi en famille', lines: [
-    ['الْيَوْمَ يَوْمُ السَّبْتِ، لَا عَمَلَ.', 'al-yawma yawmou s-sabt, lâ 3amal', "Aujourd'hui c'est samedi, pas de travail."], ['ذَهَبْتُ مَعَ أَخِي لِنَلْعَبَ كُرَةَ الْقَدَمِ.', 'dhahabtou ma3a akhî linal3aba kourata l-qadam', 'Je suis allé avec mon frère jouer au football.'],
+    ['الْيَوْمُ يَوْمُ السَّبْتِ، لَا عَمَلَ.', 'al-yawmou yawmou s-sabt, lâ 3amal', "Aujourd'hui c'est samedi, pas de travail."], ['ذَهَبْتُ مَعَ أَخِي لِنَلْعَبَ كُرَةَ الْقَدَمِ.', 'dhahabtou ma3a akhî linal3aba kourata l-qadam', 'Je suis allé avec mon frère jouer au football.'],
     ['ثُمَّ رَجَعْنَا إِلَى الْبَيْتِ.', 'thoumma raja3nâ ilâ l-bayt', 'Puis nous sommes rentrés à la maison.'], ['طَبَخَتْ أُمِّي الْعَشَاءَ.', 'Tabakhat oummî l-3achâ’', 'Ma mère a préparé le dîner.'],
     ['أَكَلْنَا جَمِيعًا فِي الْمَطْبَخِ.', 'akalnâ jamî3an fî l-maTbakh', 'Nous avons tous mangé dans la cuisine.'], ['فِي اللَّيْلِ، قَرَأْتُ كِتَابًا.', 'fî l-layl, qara’tou kitâban', "La nuit, j'ai lu un livre."]],
     qs: [['Quel jour est-ce ?', ['Vendredi', 'Samedi', 'Lundi'], 1], ['Que font les deux frères ?', ['Ils jouent au football', 'Ils travaillent', 'Ils vont au marché'], 0],
       ['Où mangent-ils ?', ['Dans le salon', 'Au restaurant', 'Dans la cuisine'], 2], ['Que fait le narrateur la nuit ?', ['Il lit un livre', 'Il regarde un match', 'Il dort tôt'], 0]] });
   A.dialogues.push({ id: 'a2d3', lvl: 2, title: 'Faire connaissance', sub: 'Âge et loisirs', lines: [
     { b: 'كَمْ عُمْرُكَ؟', tr: 'kam 3oumrouka ?', f: 'Quel âge as-tu ?' },
-    { me: [['عُمْرِي ثَلَاثُونَ سَنَةً.', '3oumrî thalâthoûna sana', "J'ai trente ans.", 1], ['الْيَوْمَ يَوْمُ الْجُمُعَةِ.', 'al-yawma yawmou l-joumou3a', "Aujourd'hui c'est vendredi."], ['بَيْتِي كَبِيرٌ.', 'baytî kabîr', 'Ma maison est grande.']] },
+    { me: [['عُمْرِي ثَلَاثُونَ سَنَةً.', '3oumrî thalâthoûna sana', "J'ai trente ans.", 1], ['الْيَوْمُ يَوْمُ الْجُمُعَةِ.', 'al-yawmou yawmou l-joumou3a', "Aujourd'hui c'est vendredi."], ['بَيْتِي كَبِيرٌ.', 'baytî kabîr', 'Ma maison est grande.']] },
     { b: 'مَاذَا تُحِبُّ؟', tr: 'mâdhâ tou7ibbou ?', f: "Qu'est-ce que tu aimes ?" },
     { me: [['أُحِبُّ كُرَةَ الْقَدَمِ.', 'ou7ibbou kourata l-qadam', "J'aime le football.", 1], ['هِيَ صَبُورَةٌ.', 'hiya Saboûra', 'Elle est patiente.'], ['السَّبْتُ', 'as-sabt', 'Samedi']] },
     { b: 'وَأَنَا أَيْضًا! هَلْ نَلْعَبُ غَدًا؟', tr: 'wa anâ ayDan ! hal nal3abou ghadan ?', f: 'Moi aussi ! On joue demain ?' },

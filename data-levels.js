@@ -16,15 +16,15 @@
     L2({ id: 'k2-abrid', title: 'Deg ubrid', sub: 'Se déplacer, demander son chemin',
       tip: `<p>{{ɣer}} = vers, à (direction) : {{ɣer Tizi Wezzu}}. {{s}} = avec, en (moyen) : {{s takeṛṛust}} (en voiture). « À pied » se dit {{ɣef uḍar}}.</p>`,
       items: [
-        ['Anwa abrid ɣer Tizi Wezzu ?', 'Quelle est la route de Tizi Ouzou ?'], ['Kemmel srid.', 'Continue tout droit.'], ['Ẓẓi ɣer yeffus.', 'Tourne à droite.'],
-        ['Ẓẓi ɣer zelmeḍ.', 'Tourne à gauche.'], ['Yebɛed ?', "C'est loin ?"], ['Yeqreb.', "C'est près."], ['takeṛṛust', 'voiture'], ['lkar', 'car, bus'],
+        ['Anwa abrid ɣer Tizi Wezzu ?', 'Quelle est la route de Tizi Ouzou ?'], ['Kemmel srid.', 'Continue tout droit.'], ['Zzi ɣer yeffus.', 'Tourne à droite.'],
+        ['Zzi ɣer zelmeḍ.', 'Tourne à gauche.'], ['Yebɛed ?', "C'est loin ?"], ['Yeqreb.', "C'est près."], ['takeṛṛust', 'voiture'], ['lkar', 'car, bus'],
         ['Ad nruḥ s takeṛṛust.', 'On ira en voiture.'], ['Ad nruḥ ɣef uḍar.', 'On ira à pied.'], ['Rǧu-yi da.', 'Attends-moi ici.'], ['syin', 'ensuite']
       ] }),
     L2({ id: 'k2-lhal', title: 'Lḥal', sub: 'Le temps qu’il fait',
       tip: `<p>Beaucoup de phrases sur le temps commencent par {{yella}} (il y a) ou par le verbe {{yekkat}} (« il frappe ») : {{yekkat ugeffur}}, il pleut.</p>`,
       items: [
-        ['Yekkat wedfel.', 'Il neige.'], ['Yella waḍu.', 'Il y a du vent.'], ['Tella tafukt.', 'Il fait soleil.'], ['Yesmeḍ lḥal.', 'Il fait froid.'],
-        ['asigna', 'nuage'], ['aḍu', 'vent'], ['Ass-a yeḥma lḥal aṭas.', "Aujourd'hui il fait très chaud."], ['Deg tegrest, yekkat wedfel ɣef Jerjer.', "En hiver, il neige sur le Djurdjura."]
+        ['Yekkat wedfel.', 'Il neige.'], ['Yella waḍu.', 'Il y a du vent.'], ['Tella tafukt.', 'Il fait soleil.'], ['Semmeḍ lḥal.', 'Il fait froid.'],
+        ['asigna', 'nuage'], ['aḍu', 'vent'], ['Ass-a yeḥma lḥal aṭas.', "Aujourd'hui il fait très chaud."], ['Deg tegrest, yekkat wedfel ɣef Ǧerǧer.', "En hiver, il neige sur le Djurdjura."]
       ] }),
     L2({ id: 'k2-lqecc', title: 'Llebsa', sub: 'Les vêtements',
       tip: `<p>{{els}} = s'habiller, mettre (un vêtement) : {{lseɣ}} (j'ai mis), {{ad lseɣ}} (je mettrai). La {{taqendurt taqbaylit}}, la robe kabyle, se porte aux fêtes.</p>`,
@@ -66,7 +66,7 @@
     L3({ id: 'k3-inzan', title: 'Inzan', sub: 'Proverbes kabyles',
       tip: `<p>Les {{inzan}} (proverbes) ponctuent la conversation des anciens. En placer un au bon moment fait toujours sourire.</p>`,
       items: [
-        ['Win yebɣan tament, ad yeṣber i tuqqsin n tzizwa.', 'Qui veut le miel supporte les piqûres d’abeilles.'],
+        ['Win yebɣan tament, ad yeṣber i tuqqsa n tzizwa.', 'Qui veut le miel supporte les piqûres d’abeilles.'],
         ['Ulac abbu mebla times.', 'Pas de fumée sans feu.'], ['Afus deg ufus.', 'Main dans la main (ensemble, on y arrive).'],
         ['Ayen yuran, ad yeḍru.', 'Ce qui est écrit arrivera.'], ['inzan', 'proverbes'], ['anza', 'proverbe']
       ] })
@@ -74,7 +74,7 @@
   K.stories.push(
     { id: 'k2s', lvl: 2, title: 'Ass n Lyes', sub: 'La journée de Lyes', lines: [
       ['Ass-a, Lyes yekker zik.', "Aujourd'hui, Lyes s'est levé tôt."], ['Yeswa lqahwa, yečča aɣrum.', 'Il a bu le café, il a mangé du pain.'],
-      ['Syin, yeddem takeṛṛust, yeruḥ ɣer uxeddim.', 'Ensuite, il a pris la voiture et il est allé au travail.'], ['Yexdem armi d tameddit.', "Il a travaillé jusqu'au soir."],
+      ['Syin, yeddem takeṛṛust, iruḥ ɣer uxeddim.', 'Ensuite, il a pris la voiture et il est allé au travail.'], ['Yexdem armi d tameddit.', "Il a travaillé jusqu'au soir."],
       ['Mi d-yuɣal ɣer uxxam, yessawel i yemma-s.', 'Quand il est rentré à la maison, il a appelé sa mère.'], ['Yenna-yas : « Azekka ad d-aseɣ ɣer taddart. »', 'Il lui a dit : « Demain, je viendrai au village. »']],
       qs: [['Quand Lyes s’est-il levé ?', ['Tard', 'Tôt', 'À midi'], 1], ['Comment va-t-il au travail ?', ['En voiture', 'À pied', 'En bus'], 0],
         ['Qui appelle-t-il le soir ?', ['Son père', 'Son frère', 'Sa mère'], 2], ['Que fera-t-il demain ?', ['Il viendra au village', 'Il travaillera', 'Il dormira'], 0]] },
@@ -89,7 +89,7 @@
   K.dialogues.push(
     { id: 'k2d1', lvl: 2, title: 'Abrid ɣer Tizi', sub: 'Demander son chemin', lines: [
       { me: [['Semmeḥ-iyi, anwa abrid ɣer Tizi Wezzu ?', 'Pardon, quelle est la route de Tizi Ouzou ?', 1], ['Ččiɣ imensi.', "J'ai dîné."], ['Yekkat wedfel.', 'Il neige.']] },
-      { b: 'Kemmel srid, syin ẓẓi ɣer yeffus.', f: 'Continue tout droit, puis tourne à droite.' },
+      { b: 'Kemmel srid, syin zzi ɣer yeffus.', f: 'Continue tout droit, puis tourne à droite.' },
       { me: [['Yebɛed ?', "C'est loin ?", 1], ['Siwel-iyi.', 'Appelle-moi.'], ['Lseɣ abernus.', "J'ai mis le burnous."]] },
       { b: 'Ala, yeqreb aṭas.', f: "Non, c'est tout près." },
       { me: [['Tanemmirt aṭas !', 'Merci beaucoup !', 1], ['Ur qbileɣ ara.', "Je ne suis pas d'accord."], ['Ad nruḥ ɣef uḍar.', 'On ira à pied.']] },
@@ -99,7 +99,7 @@
       { b: 'Allo, azul ! Amek telliḍ ?', f: 'Allô, salut ! Comment vas-tu ?' },
       { me: [['Labas ! Ur k-sliɣ ara mliḥ.', "Ça va ! Je ne t'entends pas bien.", 1], ['Kemmel srid.', 'Continue tout droit.'], ['Yesɛa baba tafunast.', 'Mon père a une vache.']] },
       { b: 'Tura tesliḍ-iyi ?', f: "Tu m'entends maintenant ?" },
-      { me: [['Ih, tura sliɣ-k.', "Oui, maintenant je t'entends.", 1], ['Ẓẓi ɣer zelmeḍ.', 'Tourne à gauche.'], ['Ahat.', 'Peut-être.']] },
+      { me: [['Ih, tura sliɣ-k.', "Oui, maintenant je t'entends.", 1], ['Zzi ɣer zelmeḍ.', 'Tourne à gauche.'], ['Ahat.', 'Peut-être.']] },
       { b: 'Ad nemlil azekka ?', f: 'On se voit demain ?' },
       { me: [['Ih, ad k-ssiwleɣ taṣebḥit.', "Oui, je t'appellerai le matin.", 1], ['Ččiɣ imensi.', "J'ai dîné."], ['Ur k-sliɣ ara.', "Je ne t'entends pas."]] }
     ] },
@@ -109,7 +109,7 @@
       { b: 'S tidet ?', f: 'Vraiment ?' },
       { me: [['Ih, s tidet. Bɣiɣ ad hedreɣ akked tawacult-iw.', 'Oui, vraiment. Je veux parler avec ma famille.', 1], ['Ur k-sliɣ ara.', "Je ne t'entends pas."], ['Ad nruḥ s takeṛṛust.', 'On ira en voiture.']] },
       { b: 'Tesɛiḍ lḥeqq ! Afus deg ufus !', f: 'Tu as raison ! Main dans la main !' },
-      { me: [['Tanemmirt, ayen yuran ad yeḍru !', 'Merci, ce qui est écrit arrivera !', 1], ['Ẓẓi ɣer yeffus.', 'Tourne à droite.'], ['Iḍelli ur xdimeɣ ara.', "Hier je n'ai pas travaillé."]] }
+      { me: [['Tanemmirt, ayen yuran ad yeḍru !', 'Merci, ce qui est écrit arrivera !', 1], ['Zzi ɣer yeffus.', 'Tourne à droite.'], ['Iḍelli ur xdimeɣ ara.', "Hier je n'ai pas travaillé."]] }
     ] }
   );
 
@@ -177,7 +177,7 @@
     L3({ id: 's3-mthal', title: 'Lemthal', sub: 'Proverbes',
       tip: `<p>Ces proverbes se disent dans tout le Maghreb ; au Souf, on les prononce avec le g à la place du q.</p>`,
       items: [
-        ['Elli fat mat.', 'اللي فات مات', 'Ce qui est passé est mort (tournons la page).'], ['Koul 3otla fiha khir.', 'كل عطلة فيها خير', 'Chaque retard a du bon.'],
+        ['Elli fat mat.', 'اللي فات مات', 'Ce qui est passé est mort (tournons la page).'], ['Koul 3atla fiha khir.', 'كل عطلة فيها خير', 'Chaque retard a du bon.'],
         ['Es-sbar mefta7 el-faraj.', 'الصبر مفتاح الفرج', 'La patience est la clé du soulagement.'], ['Elli ma y3refek ykhassrek.', 'اللي ما يعرفك يخسرك', 'Qui ne te connaît pas te sous-estime.'],
         ['Elli 7ab yakel el-3sel ysber l-garss en-n7al.', 'اللي حب ياكل العسل يصبر لقرص النحل', 'Qui veut le miel supporte la piqûre des abeilles.']
       ] })
@@ -198,7 +198,7 @@
   );
   S.dialogues.push(
     { id: 's2d1', lvl: 2, title: 'Win trig el-Wad ?', sub: 'Demander son chemin', lines: [
-      { me: [['Smahli, win trig el-Wad ?', 'سامحلي، وين طريق الوادي؟', 'Pardon, où est la route d’El Oued ?', 1], ['T3achit.', 'تعشيت', "J'ai dîné."], ['Kayen er-ri7.', 'كاين الريح', 'Il y a du vent.']] },
+      { me: [['Sam7li, win trig el-Wad ?', 'سامحلي، وين طريق الوادي؟', 'Pardon, où est la route d’El Oued ?', 1], ['T3achit.', 'تعشيت', "J'ai dîné."], ['Kayen er-ri7.', 'كاين الريح', 'Il y a du vent.']] },
       { b: 'Rou7 toul, w ba3d dour 3la limin.', ar: 'روح طول، و بعد دور على اليمين', f: 'Va tout droit, puis tourne à droite.' },
       { me: [['B3id ?', 'بعيد؟', "C'est loin ?", 1], ['3ayetli.', 'عيطلي', 'Appelle-moi.'], ['Lbest el-bernous.', 'لبست البرنوس', "J'ai mis le burnous."]] },
       { b: 'La, grib yaser.', ar: 'لا، قريب ياسر', f: "Non, c'est tout près." },
@@ -337,20 +337,20 @@
     L2({ id: 'k2-tanalt', title: 'Deg tkuzint', sub: 'À la cuisine',
       tip: `<p>{{sewwu}} = cuisiner, préparer : {{sewweɣ}} (j'ai préparé), {{ad sewweɣ}} (je vais préparer). La cuillère se dit {{taɣenjawt}} (pluriel {{tiɣenjawin}}).</p>`,
       items: [
-        ['Sewweɣ seksu.', "J'ai préparé du couscous."], ['tasilt', 'marmite'], ['taɣenjawt', 'cuillère'], ['tabsit', 'assiette'],
-        ['Fk-iyi lemleḥ.', 'Passe-moi le sel.'], ['Yeḥma waman.', "L'eau est chaude."], ['Ad sewweɣ lqahwa ?', 'Je fais du café ?'], ['Yelha uɣrum-im, a yemma.', 'Ton pain est bon, maman.']
+        ['Sewweɣ seksu.', "J'ai préparé du couscous."], ['tasilt', 'marmite'], ['taɣenjawt', 'cuillère'], ['aḍebsi', 'assiette'],
+        ['Efk-iyi lemleḥ.', 'Passe-moi le sel.'], ['Yeḥma waman.', "L'eau est chaude."], ['Ad sewweɣ lqahwa ?', 'Je fais du café ?'], ['Yelha uɣrum-im, a yemma.', 'Ton pain est bon, maman.']
       ] }),
     L2({ id: 'k2-tamurt', title: 'Tamurt-nneɣ', sub: 'La nature de Kabylie',
       tip: `<p>{{-nneɣ}} = notre : {{tamurt-nneɣ}} (notre pays), {{taddart-nneɣ}} (notre village). Le Sébaou, la grande rivière de Tizi Ouzou, se dit {{asif n Sibaw}}.</p>`,
       items: [
-        ['adrar n Jerjer', 'le Djurdjura'], ['asif n Sibaw', 'le Sébaou'], ['tizgi', 'forêt'], ['aɣbalu', 'source'], ['tazemmurt', 'olivier (l’arbre)'],
+        ['adrar n Ǧerǧer', 'le Djurdjura'], ['asif n Sibaw', 'le Sébaou'], ['tizgi', 'forêt'], ['aɣbalu', 'source'], ['tazemmurt', 'olivier (l’arbre)'],
         ['taddart-nneɣ', 'notre village'], ['Taddart-nneɣ tecbeḥ aṭas.', 'Notre village est très beau.']
       ] }),
     L3({ id: 'k3-acku', title: 'Acku, maca, ma', sub: 'Relier ses idées',
       tip: `<p>Les petits mots de liaison : {{acku}} (parce que), {{maca}} (mais), {{ma}} (si), {{ihi}} (donc), {{imi}} (puisque). Avec eux, on passe des phrases courtes aux vraies explications.</p>`,
       items: [
         ['acku', 'parce que'], ['maca', 'mais'], ['ma', 'si'], ['ihi', 'donc'], ['imi', 'puisque'], ['akud', 'le temps (durée)'],
-        ['Ur d-usiɣ ara acku ḥelkeɣ.', "Je ne suis pas venu parce que j'étais malade."], ['Bɣiɣ ad ruḥeɣ, maca ur sɛiɣ ara akud.', "Je veux y aller, mais je n'ai pas le temps."],
+        ['Ur d-usiɣ ara acku helkeɣ.', "Je ne suis pas venu parce que j'étais malade."], ['Bɣiɣ ad ruḥeɣ, maca ur sɛiɣ ara akud.', "Je veux y aller, mais je n'ai pas le temps."],
         ['Ma yekkat ugeffur, ad neqqim deg uxxam.', "S'il pleut, on restera à la maison."]
       ] }),
     L3({ id: 'k3-isurifen', title: 'Tirga', sub: 'Parler de ses projets',

@@ -11,7 +11,7 @@ LANGS.souf = {
         ['Assalamou 3alikoum', 'السلام عليكم', 'Bonjour (la paix sur vous)'], ['Sa77itou', 'صحيتو', 'Salut ! (aussi : merci)'],
         ['Wech7alek ?', 'وشحالك؟', 'Comment vas-tu ?', 'à plusieurs : wech7alkoum ?'], ['Labas, el7amdoulillah.', 'لاباس، الحمد لله', 'Ça va, Dieu merci.'],
         ['Rak labas ?', 'راك لاباس؟', 'Tu vas bien ? (à un homme)', 'à une femme : raki labas ?'], ['Ya3tik essa77a.', 'يعطيك الصحة', 'Merci (Dieu te donne la santé).'],
-        ['Ysallmek.', 'يسلمك', 'Merci à toi (réponse).'], ['Marhba bik.', 'مرحبا بيك', 'Bienvenue.'], ['Smahli.', 'سامحلي', 'Pardon, excuse-moi.'],
+        ['Ysallmek.', 'يسلمك', 'Merci à toi (réponse).'], ['Mar7ba bik.', 'مرحبا بيك', 'Bienvenue.'], ['Sam7li.', 'سامحلي', 'Pardon, excuse-moi.'],
         ['Fil-amân.', 'في الأمان', 'Au revoir.'], ['Tesba7 3la khir.', 'تصبح على خير', 'Bonne nuit.']
       ] },
     { id: 'moi', title: 'Naya souffi', sub: 'Se présenter',
@@ -114,8 +114,8 @@ LANGS.souf = {
       { me: [['Tay mna3na3, yarham waldik.', 'تاي منعنع، يرحم والديك', "Du thé à la menthe, s'il te plaît.", 1], ['Gaddech hadha ?', 'قداش هذا؟', 'Combien ça coûte ?'], ['Okhroj !', 'اخرج', 'Sors !']] }
     ] },
     { id: 'd2', title: 'Fi soug', sub: 'Marchander des dattes', lines: [
-      { b: 'Marhba ! Wech techti ?', ar: 'مرحبا! وش تشتي؟', f: 'Bienvenue ! Que veux-tu ?' },
-      { me: [['Nechti tmar.', 'نشتي تمر', 'Je veux des dattes.', 1], ['Nesken fi Fransa.', 'نسكن في فرنسا', "J'habite en France."], ['Smahli.', 'سامحلي', 'Pardon.']] },
+      { b: 'Mar7ba ! Wech techti ?', ar: 'مرحبا! وش تشتي؟', f: 'Bienvenue ! Que veux-tu ?' },
+      { me: [['Nechti tmar.', 'نشتي تمر', 'Je veux des dattes.', 1], ['Nesken fi Fransa.', 'نسكن في فرنسا', "J'habite en France."], ['Sam7li.', 'سامحلي', 'Pardon.']] },
       { b: 'Tmar el-ghout, bnin yaser !', ar: 'تمر الغوط، بنين ياسر', f: 'Des dattes du ghout, très bonnes !' },
       { me: [['Gaddech ?', 'قداش؟', 'Combien ?', 1], ['Wech bik ?', 'وشبيك؟', "Qu'est-ce que tu as ?"], ['Rgod !', 'ارقد', 'Dors !']] },
       { b: 'Khamsin.', ar: 'خمسين', f: 'Cinquante.' },
@@ -128,7 +128,7 @@ LANGS.souf = {
       { me: [['Ma fhemtech. 3awed, yarham waldik.', 'ما فهمتش. عاود يرحم والديك', "Je n'ai pas compris. Répète, s'il te plaît.", 1], ['Bnin yaser !', 'بنين ياسر', "C'est très bon !"], ['Barka.', 'بركة', 'Ça suffit.']] },
       { b: 'Wagtech… jit… mel Fransa ?', ar: 'وقتاش… جيت… من فرنسا؟', f: 'Quand… es-tu arrivé… de France ?' },
       { me: [['Elbare7.', 'البارح', 'Hier.', 1], ['Ak7al.', 'أكحل', 'Noir.'], ['Ga3mez !', 'قعمز', 'Assieds-toi !']] },
-      { b: 'Marhba bik fi blad-ek !', ar: 'مرحبا بيك في بلادك', f: 'Bienvenue dans ton pays !' },
+      { b: 'Mar7ba bik fi blad-ek !', ar: 'مرحبا بيك في بلادك', f: 'Bienvenue dans ton pays !' },
       { me: [['Ya3tik essa77a !', 'يعطيك الصحة', 'Merci !', 1], ['Ghali yaser !', 'غالي ياسر', 'Trop cher !'], ['Ma nagdech.', 'مانقدش', 'Je ne peux pas.']] }
     ] },
     { id: 'd4', title: 'Le repas', sub: 'Kol, kol !', lines: [

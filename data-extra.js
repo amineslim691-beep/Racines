@@ -7,14 +7,14 @@
     { id: 'emo', title: 'Iḥulfan', sub: 'Les émotions',
       tip: `<p>Beaucoup d'émotions se disent avec un verbe conjugué : {{ferḥeɣ}} = je suis content (litt. « je me suis réjoui »). Pour « il est content » : {{yefreḥ}} ; « elle est contente » : {{tefreḥ}}.</p>`,
       items: [
-        ['Ferḥeɣ.', 'Je suis content.'], ['Ḥzeneɣ.', 'Je suis triste.'], ['Ɛyiɣ.', 'Je suis fatigué.'], ['Ugadeɣ.', "J'ai peur."],
+        ['Ferḥeɣ.', 'Je suis content.'], ['Ḥezneɣ.', 'Je suis triste.'], ['Ɛyiɣ.', 'Je suis fatigué.'], ['Ugadeɣ.', "J'ai peur."],
         ['Rfiɣ.', 'Je suis fâché.'], ['Yefreḥ.', 'Il est content.'], ['Tefreḥ.', 'Elle est contente.'],
         ['Ḥemmleɣ-k.', "Je t'aime (à un homme)."], ['Ḥemmleɣ-kem.', "Je t'aime (à une femme)."], ['Ḥemmleɣ-kem a yemma.', "Je t'aime, maman."]
       ] },
     { id: 'sante', title: 'Tazmert', sub: 'La santé',
       tip: `<p>{{Yeqreḥ-iyi…}} = … me fait mal. On met la partie du corps après : {{Yeqreḥ-iyi uqerru}} (j'ai mal à la tête), {{Yeqreḥ-iyi uɛebbuḍ}} (j'ai mal au ventre).</p>`,
       items: [
-        ['ṭṭbib', 'médecin'], ['ddwa', 'médicament'], ['sbiṭar', 'hôpital'], ['aṭan', 'maladie'], ['Ḥelkeɣ.', 'Je suis malade.'],
+        ['ṭṭbib', 'médecin'], ['ddwa', 'médicament'], ['sbiṭar', 'hôpital'], ['aṭṭan', 'maladie'], ['Helkeɣ.', 'Je suis malade.'],
         ['Yeqreḥ-iyi uqerru.', "J'ai mal à la tête."], ['Yeqreḥ-iyi uɛebbuḍ.', "J'ai mal au ventre."], ['Bɣiɣ ad ruḥeɣ ɣer ṭṭbib.', 'Je veux aller chez le médecin.']
       ] },
     { id: 'fete', title: 'Tameɣra', sub: 'Fêtes et mariages',
@@ -72,14 +72,14 @@
     { id: 's1', title: 'Yidir deg tmurt', sub: 'Yidir rentre au pays', lines: [
       ['Yidir d aqcic n Tizi Wezzu.', 'Yidir est un garçon de Tizi Ouzou.'], ['Yezdeɣ di Fransa.', 'Il habite en France.'],
       ['Anebdu-a, yuɣal ɣer tmurt.', 'Cet été, il est rentré au pays.'], ['Yemma-s tefreḥ aṭas.', 'Sa mère est très contente.'],
-      ['Tessewwa seksu.', 'Elle a préparé du couscous.'], ['Yečča, yeswa, yenna-yas : « Tanemmirt, a yemma ! »', 'Il a mangé, il a bu, et il lui a dit : « Merci, maman ! »'],
+      ['Tesseww seksu.', 'Elle a préparé du couscous.'], ['Yečča, yeswa, yenna-yas : « Tanemmirt, a yemma ! »', 'Il a mangé, il a bu, et il lui a dit : « Merci, maman ! »'],
       ['Azekka, ad yali ɣer udrar.', 'Demain, il montera à la montagne.']],
       qs: [['Où habite Yidir ?', ['En France', 'À Tizi Ouzou', 'À Alger'], 0], ['Comment est sa mère ?', ['Fatiguée', 'Très contente', 'Fâchée'], 1],
         ['Qu’a-t-elle préparé ?', ['Du café', 'Du pain', 'Du couscous'], 2], ['Que fera Yidir demain ?', ['Il montera à la montagne', 'Il rentrera en France', 'Il dormira'], 0]] },
     { id: 's2', title: 'Ass n ssuq', sub: 'Le jour du marché', lines: [
       ['Ass-a d ass n ssuq.', "Aujourd'hui, c'est jour de marché."], ['Nekk d baba nruḥ ɣer ssuq.', 'Mon père et moi sommes allés au marché.'],
       ['Nwala tazart d tiẓurin.', 'Nous avons vu des figues sèches et du raisin.'], ['Baba yenna : « Acḥal i teswa tazart ? »', 'Mon père a dit : « Combien coûtent les figues ? »'],
-      ['Amsewwaq yenna : « Rebɛa. »', 'Le vendeur a dit : « Quatre. »'], ['Baba yenna : « Yeɣla aṭas ! »', "Mon père a dit : « C'est trop cher ! »"],
+      ['Amzenzu yenna : « Rebɛa. »', 'Le vendeur a dit : « Quatre. »'], ['Baba yenna : « Ɣlay aṭas ! »', "Mon père a dit : « C'est trop cher ! »"],
       ['Ar taggara, nuɣ-d tazart s tlata.', 'À la fin, nous avons acheté les figues pour trois.']],
       qs: [['Avec qui le narrateur va-t-il au marché ?', ['Sa mère', 'Son père', 'Son frère'], 1], ['Qu’ont-ils vu ?', ['Des figues et du raisin', 'Des olives et du miel', 'Du pain et du lait'], 0],
         ['Qu’a dit le père du prix ?', ['C’est bien', 'C’est gratuit', 'C’est trop cher'], 2], ['Pour combien ont-ils acheté ?', ['Trois', 'Quatre', 'Dix'], 0]] }

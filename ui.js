@@ -41,6 +41,14 @@ function toast(html, ms = 2600) {
   const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; document.body.appendChild(t);
   setTimeout(() => t.remove(), ms);
 }
+let _ta = 0;
+function toastAudio() { const t = Date.now(); if (t - _ta < 4000) return; _ta = t; toast(navigator.onLine === false ? 'Pas de connexion : la récitation de cette sourate se lit en ligne' : 'Cette récitation n’a pas pu être chargée', 3200); }
+window.toastAudio = toastAudio;
+function playA(fail) { curAudio.play().catch(e => { if (!e || e.name !== 'AbortError') fail && fail(); }); }
+/* Garde l'écran allumé (récitation, écoute mains libres, lecture en boucle) */
+let WL = null, WLon = false;
+async function wake(on) { WLon = on; try { if (on && !WL && navigator.wakeLock && !document.hidden) { WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => { WL = null; }); if (!WLon) wake(false); } else if (!on && WL) { const w = WL; WL = null; await w.release(); } } catch (e) { WL = null; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && WLon) wake(true); });
 function badgeToasts(list) { list.forEach((b, i) => setTimeout(() => toast(`${I(BADGE_IC[b[0]] || 'star')} Badge débloqué : <b>${esc(b[1])}</b>`, 3200), 400 + i * 1400)); }
 function openSheet(html, bind) {
   const s = $('#sheet'), old = $('#sheet-in'), fresh = old.cloneNode(false); old.replaceWith(fresh); $('#sheet-in').innerHTML = `<button class="close" data-close aria-label="Fermer">${I('x')}</button><div class="grab"></div>` + html; s.hidden = false;
@@ -100,33 +108,13 @@ function langPicker() {
 
 /* ---------- Écran Apprendre ---------- */
 const ZIG = [0, 52, 78, 52, 0, -52, -78, -52];
-/* ---------- Installation sur Android (Samsung, Chrome) ---------- */
-let INSTALL_EVT = null;
-const IS_ANDROID = /Android/i.test(navigator.userAgent);
-const IS_SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);
-const IS_APP = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if ($('#v-learn.on, #v-me.on')) render(); });
-window.addEventListener('appinstalled', () => { INSTALL_EVT = null; toast('Racines est installée : ouvre-la depuis son icône'); render(); });
-function installHTML(force) {
-  return ''; // retiré à la demande (app installée)
-  if (!IS_ANDROID || IS_APP() || (!force && ST.hideInstall)) return '';
-  const how = IS_SAMSUNG ? 'Dans Samsung Internet : touche l’icône <b>⬇ Installer</b> dans la barre d’adresse, ou le menu <b>☰</b> → <b>Ajouter la page à</b> → <b>Écran d’accueil</b>.' : 'Dans Chrome : menu <b>⋮</b> → <b>Installer l’application</b> (si Chrome propose « Ajouter à l’écran d’accueil », choisis ensuite <b>Installer</b> et non « Créer un raccourci »).';
-  return `<div class="card instcard"><b>${I('save')} Installer Racines comme une vraie application</b><p style="font-size:14px;margin:6px 0">Tu l’utilises dans le navigateur. Une fois installée, elle s’ouvre en plein écran, sans barre d’adresse, et marche hors connexion.</p>
-    ${INSTALL_EVT ? `<button class="btn wide" id="inst-go">${I('check')}Installer maintenant</button>` : `<p class="mut" style="font-size:13.5px;margin:0">${how}</p>`}
-    <p class="mut" style="font-size:12.5px;margin:8px 0 0">Si tu as déjà une icône Racines qui ouvre le navigateur, supprime-la d’abord : c’est un simple raccourci. Ta progression est gardée tant que tu restes sur ${IS_SAMSUNG ? 'Samsung Internet' : 'le même navigateur'}.</p>
-    ${force ? '' : `<button class="mini" id="inst-x" style="margin-top:8px">Plus tard</button>`}</div>`;
-}
-function installWire(root) {
-  const g = $('#inst-go', root); if (g) g.onclick = async () => { const ev = INSTALL_EVT; if (!ev) return; ev.prompt(); try { const r = await ev.userChoice; if (r.outcome === 'accepted') INSTALL_EVT = null; } catch (e) { } render(); };
-  const x = $('#inst-x', root); if (x) x.onclick = () => { ST.hideInstall = 1; save(); render(); };
-}
 function renderLearn() {
   const Lg = L(), nx = nextLesson(), due = dueItems().length;
   const heroTitle = nx ? (Object.keys(P().done).length ? 'On continue ?' : `${Lg.greet} !`) : 'Tout est fini, bravo !';
   const p = P(), lv = p.lvlView || 1, lmax = p.lvlMax || 1;
   const heroSub = nx ? `Niveau ${nx.u.lvl || 1} · ${nx.u.title} · leçon ${nx.i + 1}/${lessonsOf(nx.u).length}` : 'Révise et joue pour garder tes mots.';
   let h = `<div class="hero"><svg class="deco" viewBox="0 0 56 56">${EMB[ST.lang].replace(/<svg[^>]*>|<\/svg>/g, '').replace(/<rect width="56" height="56"[^>]*\/>/, '')}</svg>
-    <h2>${esc(heroTitle)}</h2><p>${esc(heroSub)}</p><div class="row">
+    <h2>${/[\u0600-\u06FF]/.test(heroTitle) ? `<span class="qf" lang="ar" dir="rtl">${esc(heroTitle.replace(/\s*!$/, ''))}</span>` : esc(heroTitle)}</h2><p>${esc(heroSub)}</p><div class="row">
     ${nx ? `<button class="btn" data-go="${nx.u.id}:${nx.i}">${I('play')}Continuer</button>` : ''}
     ${due ? `<button class="btn sec" data-act="review">${I('scale')}${due} à revoir</button>` : ''}</div></div>` + todayHTML() + quranCard() + questsHTML() + famHTML() + toolsHTML();
   h += `<div class="lvls">${[1, 2, 3].map(l => { const pc = Math.round(levelPct(ST.lang, l) * 100), lk = l > lmax; return `<button class="lvl ${l === lv ? 'on' : ''} ${lk ? 'lock' : ''}" data-lv="${l}"><b>${lk ? I('lock') : ''}Niveau ${l}</b><small>${LVL[l]}</small><span class="bar"><i style="width:${pc}%"></i></span></button>`; }).join('')}</div>
@@ -135,7 +123,7 @@ function renderLearn() {
     h += `<div class="lockcard"><span class="ic" style="display:inline-grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--pt);color:var(--pd)">${I('crown')}</span><h3>Niveau ${lv} · ${LVL[lv]}</h3>
       <p class="mut">Il s'ouvre quand tu as fini 70 % du niveau ${lv - 1} (${Math.round(levelPct(ST.lang, lv - 1) * 100)} % pour l'instant). Tu peux aussi passer le test de niveau.</p>
       <div class="row"><button class="btn" data-act="place">${I('target')}Passer le test de niveau</button><button class="btn ghost" data-act="unlock">Ouvrir quand même</button></div></div>`;
-    $('#v-learn').innerHTML = installHTML() + h; installWire($('#v-learn')); return;
+    $('#v-learn').innerHTML = h; return;
   }
   const units = D().units.filter(u => (u.lvl || 1) === lv);
   if (P().mine.length) units.push({ id: 'mine', title: 'Mes mots', sub: 'Ajoutés par toi', items: mineItems(ST.lang), mine: true });
@@ -152,7 +140,7 @@ function renderLearn() {
     h += `</div></div>`;
   });
   h += `<p class="mut" style="font-size:13px;text-align:center;margin-top:20px">Contenu préparé par Claude. Fais vérifier les tournures par un proche qui parle la langue, et ajoute tes propres mots dans « Moi ».</p>`;
-  $('#v-learn').innerHTML = installHTML() + h; installWire($('#v-learn'));
+  $('#v-learn').innerHTML = h;
 }
 $('#v-learn').addEventListener('click', e => {
   const tl = e.target.closest('[data-tool]'); if (tl) { openTool(tl.dataset.tool); return; }
@@ -183,7 +171,7 @@ function unitGuide(u) {
 function renderReview() {
   const lr = learned(), due = dueItems(), ms = mastered();
   const weak = lr.slice().sort((a, b) => { const A = srsGet(a), B = srsGet(b); return (A.b - B.b) || (B.ko - A.ko); }).slice(0, 12);
-  $('#v-review').innerHTML = `<h2 style="font-size:26px">Réviser</h2><p class="mut" style="margin:4px 0 14px">Les mots reviennent juste avant que tu les oublies : 1 jour, 2 jours, 4 jours, 8 jours…</p>
+  $('#v-review').innerHTML = `<h2 style="font-size:26px">Réviser</h2><p class="mut" style="margin:4px 0 14px">Les mots reviennent juste avant que tu les oublies : l’écart s’allonge à chaque bonne réponse, et raccourcit après une erreur.</p>
   <div class="dico"><input class="inp" id="dico-q" type="search" placeholder="Chercher un mot (en français ou en ${esc(langName())})" autocomplete="off" autocapitalize="off" spellcheck="false"><ul class="wl" id="dico-r"></ul></div><p hidden></p>
   <div class="card" style="display:flex;align-items:center;gap:16px;margin-bottom:14px"><div style="flex:1"><div class="big">${due.length}</div><div class="mut">à revoir maintenant</div></div>
     <button class="btn" data-r="due" ${due.length ? '' : 'disabled'}>${I('play')}Réviser</button></div>
@@ -259,7 +247,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V10', d: '21 décembre 2026' };
+const APP_VERSION = { v: 'V11', d: '22 décembre 2026' };
 
 /* ---------- Onglet Coran ---------- */
 function renderQuran() {
@@ -335,7 +323,7 @@ function renderMe() {
   const s = SET(), Lg = L();
   const togs = ST.lang === 'kab' ? [['std', 'Orthographe standard (ɣ, ɛ, č…) au lieu de la simplifiée'], ['pron', 'Afficher l’aide « se dit »']]
     : ST.lang === 'souf' ? [['ar', 'Afficher l’écriture arabe']] : [['tr', 'Afficher la translittération'], ['harakat', 'Afficher les voyelles (harakat)']];
-  $('#v-me').innerHTML = `<h2 style="font-size:26px;margin-bottom:16px">Moi</h2>${installHTML(true)}
+  $('#v-me').innerHTML = `<h2 style="font-size:26px;margin-bottom:16px">Moi</h2>
   <div class="tiles" style="margin-bottom:14px">
     <div class="card"><div class="big" style="color:#f08a00">${streakNow()}</div><div class="mut">jours de suite · record ${ST.streak.best || 0}</div></div>
     <div class="card"><div class="big">${xpTotal()}</div><div class="mut">XP au total</div></div>
@@ -363,8 +351,10 @@ function renderMe() {
     <label class="tog">Effets sonores<input type="checkbox" class="sw" id="sfx" ${ST.sfx ? 'checked' : ''}></label>
   </div>
   <div class="menu" style="margin-top:14px"><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button></div>
-  <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste dans ce navigateur, sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
-  const v = $('#v-me'); installWire(v);
+  <h3 class="sec-t">Hors connexion</h3><div class="card" id="offl"></div>
+  <p class="mut" style="font-size:13px;margin-top:16px">Ta progression reste sur ce téléphone. Fais une sauvegarde de temps en temps.</p>`;
+  offlineCard();
+  const v = $('#v-me');
   v.insertAdjacentHTML('beforeend', '<p class="mut" id="app-ver" style="text-align:center;font-size:12px;margin:18px 0 4px">Version …</p>');
   $('#app-ver').textContent = `Racines ${APP_VERSION.v} · ${APP_VERSION.d}`;
   v.onclick = e => {
@@ -438,14 +428,34 @@ function mineGuide() {
     $('#m-l', r).onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; if (b.dataset.sure) { P().mine = P().mine.filter(x => x.id !== b.dataset.del); delete P().srs[b.dataset.del]; save(); $('#m-l', r).innerHTML = list(); } else { b.dataset.sure = 1; b.textContent = 'Supprimer ?'; b.classList.add('f'); } };
   });
 }
+async function shareFiles(files, title) {
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent)) try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
+}
+/* État du mode hors connexion, demandé au service worker */
+function swAsk(m) { return new Promise(res => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage(m, [ch.port2]); setTimeout(() => res(null), 4000); }); }
+let OFFT = 0;
+async function offlineCard() {
+  clearTimeout(OFFT); const s = await swAsk({ t: 'status' }), el = $('#offl'); if (!el) return;
+  if (!s || !s.all) { el.innerHTML = '<p class="mut" style="margin:0;font-size:14px">Le mode hors connexion se prépare à la prochaine ouverture.</p>'; return; }
+  const mo = x => Math.round(x / 1e6), a = s.have + s.mhave, b = s.all + s.mall, ok = a >= b;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px"><span>${ok ? 'Tout est gardé sur le téléphone' : s.have >= s.all ? 'Leçons et Coran prêts sans internet' : 'Préparation des leçons et du Coran'}</span><span class="mut">${mo(a)} / ${mo(b)} Mo</span></div><div class="prog"><i style="width:${a / b * 100}%"></i></div>${ok ? '' : `<button class="btn ghost wide" id="offl-b" style="margin-top:12px" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Téléchargement en cours…' : 'Tout télécharger, récitation comprise (Wi-Fi conseillé)'}</button>`}<p class="mut" style="font-size:12.5px;margin:8px 0 0">La récitation audio des sourates longues reste en ligne.</p>`;
+  const bt = $('#offl-b'); if (bt) bt.onclick = () => { navigator.serviceWorker.controller.postMessage({ t: 'fill', big: true }); bt.disabled = true; bt.textContent = 'Téléchargement en cours…'; OFFT = setTimeout(offlineCard, 1500); };
+  if (s.busy) OFFT = setTimeout(offlineCard, 2000);
+}
 function backupGuide() {
-  openSheet(`<h2>Sauvegarde</h2><p class="mut" style="font-size:14px">Copie ce texte dans tes notes. Pour tout restaurer, colle-le ici puis touche « Restaurer ». Les audios que tu as ajoutés ne sont pas inclus.</p>
+  openSheet(`<h2>Sauvegarde</h2><p class="mut" style="font-size:14px">Garde un fichier de sauvegarde (Fichiers, Drive, message à toi-même…) : il sert aussi à passer ta progression sur un autre téléphone. Les audios que tu as ajoutés ne sont pas inclus.</p>
+  <div style="display:grid;gap:10px;margin:10px 0 16px"><button class="btn wide" id="bk-f">${I('save')}Enregistrer un fichier</button><label class="btn ghost wide">${I('upload')}Restaurer un fichier<input type="file" id="bk-i" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+  <p class="mut" style="font-size:14px">Ou en texte à copier-coller :</p>
   <textarea class="inp" id="bk" rows="5" style="font-size:13px;font-family:ui-monospace,monospace" spellcheck="false"></textarea>
   <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="bk-c">Copier</button><button class="btn ghost" id="bk-r">Restaurer</button></div><p class="mut" id="bk-m" style="font-size:14px"></p>`,
   r => {
     $('#bk', r).value = JSON.stringify(ST);
     $('#bk-c', r).onclick = async () => { try { await navigator.clipboard.writeText($('#bk', r).value); $('#bk-m', r).textContent = 'Copié dans le presse-papiers.'; } catch (e) { $('#bk', r).select(); $('#bk-m', r).textContent = 'Texte sélectionné : copie-le à la main.'; } };
-    $('#bk-r', r).onclick = () => { try { const o = JSON.parse($('#bk', r).value); if (!o.per) throw 0; ST = Object.assign(ST, o); for (const k of ORDER) ST.per[k] = Object.assign(blankLang(), ST.per[k] || {}); save(); render(); $('#bk-m', r).textContent = 'Progression restaurée.'; } catch (e) { $('#bk-m', r).textContent = 'Ce texte ne ressemble pas à une sauvegarde.'; } };
+    const back = txt => { try { restoreST(JSON.parse(txt)); saveNow(); mirror(); render(); $('#bk-m', r).textContent = 'Progression restaurée.'; toast(`${I('check')} Progression restaurée`); } catch (e) { $('#bk-m', r).textContent = 'Ce contenu ne ressemble pas à une sauvegarde.'; toast('Ce contenu ne ressemble pas à une sauvegarde'); } };
+    $('#bk-r', r).onclick = () => back($('#bk', r).value);
+    $('#bk-i', r).onchange = async e => { const f = e.target.files[0]; if (f) back(await f.text()); };
+    $('#bk-f', r).onclick = () => shareFiles([new File([JSON.stringify(ST)], `racines-sauvegarde-${today()}.json`, { type: 'application/json' })], 'Sauvegarde Racines');
   });
 }
 
@@ -456,8 +466,9 @@ let SES = null;
 const ses = $('#ses'), sBody = $('#ses-body'), sFoot = $('#ses-foot'), sFin = $('#ses-fin');
 function openSes() { ses.hidden = false; document.body.style.overflow = 'hidden'; }
 let REC_STOP = null;
-function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } try { vrecStop(true); } catch (e) { } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sFin.onclick = null; document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
+function closeSes() { if (REC_STOP) { REC_STOP(); REC_STOP = null; } try { vrecStop(true); } catch (e) { } if (SES && SES.timer) clearInterval(SES.timer); SES = null; ses.hidden = true; sFin.innerHTML = ''; sBody.innerHTML = ''; sBody.onclick = null; sFin.onclick = null; wake(false); document.body.style.overflow = ''; try { speechSynthesis.cancel(); } catch (e) { } render(); }
 $('#ses-x').onclick = () => {
+  if (SES && SES.kind === 'rc' && SES.stopAsk && SES.stopAsk()) return;   // récitation en cours : on montre d'abord le résultat
   if (SES && ['lesson', 'defi', 'review', 'practice', 'gram', 'dialog', 'place', 'nat', 'sit', 'today', 'sons', 'prov', 'sura', 'tj', 'pron', 'hq'].includes(SES.kind) && SES.i > 1 && !SES.ended) {
     openSheet(`<h2>Quitter la séance ?</h2><p class="mut">Ce que tu as fait dans cette séance ne sera pas compté.</p><div style="display:grid;gap:10px;margin-top:16px"><button class="btn wide" data-close>Continuer la séance</button><button class="btn ghost wide" id="q-y">Quitter</button></div>`, r => { $('#q-y', r).onclick = () => { closeSheet(); closeSes(); }; });
   } else closeSes();
@@ -465,11 +476,13 @@ $('#ses-x').onclick = () => {
 const langName = () => L().name.toLowerCase().replace('arabe littéraire', 'arabe');
 function distract(it, n, key) {
   const same = it.letter ? allItems().filter(x => x.letter) : allItems().filter(x => !x.letter);
-  const seen = new Set([key(it)]), out = [];
+  const seen = new Set([key(it)]), out = [], nf = norm(it.f), nt = norm(it.t);
   const pref = shuf(same.filter(x => x.u === it.u && x.sent === it.sent)).concat(shuf(same.filter(x => x.sent === it.sent)), shuf(same));
-  for (const x of pref) { if (out.length >= n) break; const k = key(x); if (!seen.has(k) && x.id !== it.id) { seen.add(k); out.push(x); } }
+  for (const x of pref) { if (out.length >= n) break; const k = key(x); if (!seen.has(k) && x.id !== it.id && norm(x.f) !== nf && (it.letter || mainText(x) !== mainText(it)) && !(norm(x.t) === nt && x.f === it.f)) { seen.add(k); out.push(x); } }
   return out;
 }
+/* n éléments sans doublon de mot ni de traduction (sinon une paire juste serait refusée) */
+function distinct(list, n) { const a = new Set(), b = new Set(), o = []; for (const x of list) { const t = mainText(x), f = norm(it2f(x)); if (o.length >= n) break; if (a.has(t) || b.has(f)) continue; a.add(t); b.add(f); o.push(x); } return o; }
 function exTypes(it, allow) {
   let t = ['t2f', 'f2t'];
   if (canHear(it)) t.push('listen');
@@ -486,18 +499,19 @@ function mkSteps(items, mode) {
       st.push({ type: pick(exTypes(it).filter(t => t === 't2f' || t === 'listen')) || 't2f', it });
       if (i % 2 === 1) st.push({ type: 'f2t', it: items[i - 1] });
     });
-    if (items.length >= 3) st.push({ type: 'pairs', items: shuf(items).slice(0, 5) });
+    if (items.length >= 3) st.push({ type: 'pairs', items: distinct(shuf(items), 5) });
     const tail = items.map(it => ({ type: pick(exTypes(it).filter(t => t !== 't2f')), it }));
     const old = shuf(learned().filter(x => !items.includes(x) && x.letter === items[0].letter)).slice(0, 2).map(it => ({ type: pick(exTypes(it)), it }));
     st.push(...shuf(tail.concat(old)));
   } else {
     const allow = mode === 'review' ? null : mode;
     items.forEach(it => st.push({ type: pick(exTypes(it, allow)), it }));
-    if (!allow && items.length >= 5) st.splice(Math.min(4, st.length), 0, { type: 'pairs', items: shuf(items).slice(0, 5) });
+    if (!allow && items.length >= 5) st.splice(Math.min(4, st.length), 0, { type: 'pairs', items: distinct(shuf(items), 5) });
   }
   return st;
 }
 function startSes(kind, steps, meta = {}) {
+  if (!steps.length) { toast('Pas encore assez de mots pour cet exercice'); return; }
   SES = Object.assign({ kind, steps, i: 0, ok: 0, ko: 0, xp: 0, combo: 0, best: 0, t0: Date.now(), retried: new Set(), wrong: [], strong: kind !== 'lesson' }, meta);
   openSes(); renderStep();
 }
@@ -508,7 +522,7 @@ function startLesson(u, i) {
 function startDefi(u) {
   const items = shuf(u.items);
   const steps = items.map(it => ({ type: pick(exTypes(it).filter(t => t !== 'speak')), it }));
-  steps.splice(5, 0, { type: 'pairs', items: items.slice(0, 5) });
+  steps.splice(5, 0, { type: 'pairs', items: distinct(items, 5) });
   startSes('defi', steps, { key: u.id + ':defi', title: 'Défi : ' + u.title, unit: u });
 }
 function startReview() {
@@ -539,7 +553,7 @@ function renderStep() {
   SES.answered = false;
   ({ intro: rIntro, t2f: rT2F, f2t: rF2T, listen: rListen, pairs: rPairs, write: rWrite, build: rBuild, speak: rSpeak, gq: rGQ, gtype: rGQ })[s.type](s);
 }
-function nextStep() { SES.i++; if (SES.i >= SES.steps.length) finish(); else renderStep(); }
+function nextStep() { if (!SES) return; SES.i++; if (SES.i >= SES.steps.length) finish(); else renderStep(); }
 const GOOD = { qur: ['مَا شَاءَ اللّٰه !', 'Bravo !', 'Excellent !', 'بَارَكَ اللّٰهُ فِيكَ !', 'Parfait !'], kab: ['Ayuz !', 'Bravo !', 'Excellent !', 'Parfait !', 'Tu gères !'], souf: ['Sa77a !', 'Bravo !', 'Excellent !', 'Parfait !', 'Bel7ag, bravo !'], msa: ['أَحْسَنْتَ ! Bravo !', 'Excellent !', 'Parfait !', 'Bravo !', 'Tu gères !'] };
 function answer(ok, it, extra = '') {
   if (SES.answered) return; SES.answered = true;
@@ -608,7 +622,7 @@ function rPairs(s) {
     if (sel.dataset.p === b.dataset.p) { [sel, b].forEach(o => { o.classList.remove('sel'); o.classList.add('ok'); setTimeout(() => { o.classList.remove('ok'); o.classList.add('gone'); }, 250); }); sfx('ok'); left--; SES.combo++; SES.best = Math.max(SES.best, SES.combo); setProg(); }
     else { [sel, b].forEach(o => { o.classList.remove('sel'); o.classList.add('ko'); setTimeout(() => o.classList.remove('ko'), 400); }); sfx('ko'); err++; SES.combo = 0; setProg(); }
     sel = null;
-    if (!left) setTimeout(() => { SES.answered = false; SES.xp += Math.max(1, 5 - err); err ? (SES.ko++, SES.ok++) : SES.ok++; SES.answered = true; setFoot(`<div class="fbt"><span class="ic">${I('check')}</span><div><h3>${err ? 'Toutes les paires !' : 'Sans faute !'}</h3><p>${err ? `${err} erreur${err > 1 ? 's' : ''} en route` : 'Bien joué'}</p></div></div>${footBtn('Continuer', 'okc')}`, 'good'); $('#fb-go').onclick = nextStep; sfx('win'); }, 300);
+    if (!left) setTimeout(() => { if (!SES) return; SES.answered = false; SES.xp += Math.max(1, 5 - err); err ? (SES.ko++, SES.ok++) : SES.ok++; SES.answered = true; setFoot(`<div class="fbt"><span class="ic">${I('check')}</span><div><h3>${err ? 'Toutes les paires !' : 'Sans faute !'}</h3><p>${err ? `${err} erreur${err > 1 ? 's' : ''} en route` : 'Bien joué'}</p></div></div>${footBtn('Continuer', 'okc')}`, 'good'); $('#fb-go').onclick = nextStep; sfx('win'); }, 300);
   };
 }
 const it2f = x => x.letter ? x.f.split(' (')[0] : x.f;
@@ -644,10 +658,10 @@ async function vrecStart() {
   return new Promise(res => { VREC.rec.onstop = () => { try { VREC.stream.getTracks().forEach(t => t.stop()); } catch (e) { } VREC.stream = null; const b = new Blob(ch, { type: VREC.rec.mimeType || 'audio/mp4' }); if (VREC.url) URL.revokeObjectURL(VREC.url); VREC.url = URL.createObjectURL(b); VREC.blob = b; res(b); }; VREC.rec.start(); });
 }
 function vrecStop(silent) { try { if (VREC.rec && VREC.rec.state === 'recording') { if (silent) VREC.rec.onstop = null; VREC.rec.stop(); } } catch (e) { } if (silent) { try { VREC.stream && VREC.stream.getTracks().forEach(t => t.stop()); } catch (e) { } VREC.stream = null; } }
-function vrecPlayMine(onend) { if (!VREC.url) return; try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } curAudio = new Audio(VREC.url); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
+function vrecPlayMine(onend) { if (!VREC.url) return; try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } curAudio = mkAudio(VREC.url); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
 function hearThen(it, cb) {
   const src = audioSrc(it);
-  if (src) { qStop(); curAudio = new Audio(src); curAudio.onended = cb; curAudio.play().catch(() => cb && cb()); return; }
+  if (src) { qStop(); curAudio = mkAudio(src); curAudio.onended = cb; playA(cb); return; }
   if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ttsText(it)); if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } u.rate = .85; u.onend = () => setTimeout(cb, 250); speechSynthesis.speak(u); return; } catch (e) { } }
   cb && cb();
 }
@@ -661,7 +675,7 @@ function rSpeak(s) {
     if (recording) { recording = false; vrecStop(); return; }
     try { recording = true; $('#sp-mic').classList.add('on'); $('#sp-mic').innerHTML = I('x'); $('#sp-msg').textContent = 'J’écoute… touche pour arrêter';
       await vrecStart(); $('#sp-mic').classList.remove('on'); $('#sp-mic').innerHTML = I('mic'); $('#sp-msg').textContent = 'Enregistré ! Touche « Voir la réponse » puis compare.'; showCmp(); if ($('#sp-rev').innerHTML) compareVoices(it);
-    } catch (e) { recording = false; toast('Micro refusé : autorise-le dans Réglages › Safari'); }
+    } catch (e) { recording = false; toast('Micro refusé : autorise-le dans les réglages du téléphone'); }
   };
   setFoot(footBtn('Voir la réponse', '', 'fb-go'));
   $('#fb-go').onclick = () => {
@@ -825,7 +839,7 @@ function gamePairs() {
   gameShell(); const pool = gamePool(); let round = 0, pen = 0; const t0 = Date.now();
   const R = () => {
     if (!SES || SES.ended) return;
-    const its = shuf(pool).slice(0, 5), L1 = shuf(its), R1 = shuf(its); let sel = null, left = 5;
+    const its = distinct(shuf(pool), 5), L1 = shuf(its), R1 = shuf(its); let sel = null, left = its.length;
     sBody.innerHTML = `<div class="gscore"><span>Manche ${round + 1}/3</span><span class="big" id="g-c">0.0 s</span></div><div class="pairs"><div class="opts">${L1.map(x => `<button class="opt" data-p="${esc(x.id)}" data-s="l">${M(x)}</button>`).join('')}</div><div class="opts">${R1.map(x => `<button class="opt" data-p="${esc(x.id)}" data-s="r">${esc(it2f(x))}</button>`).join('')}</div></div>`;
     sBody.querySelector('.pairs').onclick = e => {
       const b = e.target.closest('.opt'); if (!b || b.classList.contains('gone')) return;
@@ -1053,7 +1067,7 @@ const sndLab = c => ST.lang === 'kab' && SNDLAB[c] ? ` <small class="mut" style=
 function soundsSheet() {
   const ps = soundPairs();
   if (!ps.length) { openSheet(`<h2>Sons difficiles</h2><p class="mut">Il n’y a pas encore assez de mots avec une voix pour cet exercice.</p>`); return; }
-  openSheet(`<h2>Sons difficiles</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les sons qui se confondent quand on n’a pas l’habitude. Écoute les exemples, puis entraîne ton oreille : c’est en les entendant bien qu’on arrive à les dire.${ST.lang === 'kab' ? ' Les exemples utilisent les vraies voix kabyles et sont écrits en orthographe standard, pour bien voir le son.' : ' Les exemples sont lus par la voix arabe de ton iPhone.'}</p>
+  openSheet(`<h2>Sons difficiles</h2><p class="mut" style="margin-top:-4px;font-size:14px">Les sons qui se confondent quand on n’a pas l’habitude. Écoute les exemples, puis entraîne ton oreille : c’est en les entendant bien qu’on arrive à les dire.${ST.lang === 'kab' ? ' Les exemples utilisent les vraies voix kabyles et sont écrits en orthographe standard, pour bien voir le son.' : ' Les exemples sont lus par la voix arabe de ton téléphone.'}</p>
     <button class="btn wide" data-snd="all" style="margin:6px 0 14px">${I('ear')}Tout mélanger</button>
     ${ps.map((p, i) => `<div class="sndc"><div class="sndh"><span class="sndl" ${ST.lang !== 'kab' ? 'lang="ar"' : ''}>${esc(p.a)}${sndLab(p.a)}</span><span class="mut">ou</span><span class="sndl" ${ST.lang !== 'kab' ? 'lang="ar"' : ''}>${esc(p.b)}${sndLab(p.b)}</span><button class="mini f" data-snd="${i}">${I('play')}S’entraîner</button></div>
       <p style="font-size:14px;margin:6px 0 8px">${esc(p.ex)}</p>${ST.lang === 'kab' ? '' : ''}
@@ -1108,7 +1122,7 @@ function recSheet() {
     <div class="card" style="margin:10px 0"><b>${mine}</b> mots déjà enregistrés · <b>${miss.length}</b> ${ST.lang === 'kab' ? 'sans aucune voix' : 'sans voix de la famille'}</div>
     ${ok ? `<div style="display:grid;gap:10px"><button class="btn wide" data-rec="miss" ${miss.length ? '' : 'disabled'}>${I('mic')}${ST.lang === 'kab' ? 'Enregistrer les mots sans voix' : 'Commencer'} (${miss.length})</button>${ST.lang === 'kab' ? `<button class="btn ghost wide" data-rec="all">Tout le reste (${all.length})</button>` : ''}</div>`
       : `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil (la version GitHub) pour enregistrer.</p>`}
-    <p class="credit" style="margin-top:12px">Les enregistrements restent sur ton iPhone. Ils ne partent nulle part et ne sont pas dans la sauvegarde texte.</p>`,
+    <p class="credit" style="margin-top:12px">Les enregistrements restent sur ton téléphone. Ils ne partent nulle part et ne sont pas dans la sauvegarde texte.</p>`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-rec]'); if (!b) return; closeSheet(); recMode(b.dataset.rec === 'miss' ? miss : all); }));
 }
 function recMode(list) {
@@ -1138,7 +1152,7 @@ function recMode(list) {
         rec.ondataavailable = e => e.data.size && chunks.push(e.data);
         rec.onstop = () => { const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }); if (blob.size < 800) { draw(); return; } audioPut(akey(it), blob, () => { SES.ok++; sfx('ok'); addXP(1); hear(it); setTimeout(() => { if (SES && SES.kind === 'rec' && SES.i < list.length - 1 && list[SES.i] === it) { SES.i++; } draw(); }, 1400); }); };
         rec.start(); draw('rec');
-      } catch (e) { toast('Micro refusé : autorise-le dans Réglages › Safari'); }
+      } catch (e) { toast('Micro refusé : autorise-le dans les réglages du téléphone'); }
     };
   };
   draw();
@@ -1149,8 +1163,8 @@ function recMode(list) {
 const QCLEAN = s => String(s).replace(/ٱ/g, 'ا').replace(/[ۖ-ٰۭۥۦ]/g, '').replace(/ۥ|ۦ/g, '');
 const QPAD = (n, k = 3) => String(n).padStart(k, '0');
 let QSEQ = 0;
-function qStop() { QSEQ++; try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } $$('.qv.play').forEach(el => el.classList.remove('play')); }
-function qPlay(f, onend) { try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } speechSynthesis && speechSynthesis.cancel(); curAudio = new Audio(f); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
+function qStop() { QSEQ++; if (!SES || SES.kind === 'game') wake(false); try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } $$('.qv.play').forEach(el => el.classList.remove('play')); }
+function qPlay(f, onend) { try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } speechSynthesis && speechSynthesis.cancel(); curAudio = mkAudio(f); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
 function qWordFile(s, a, w) { return window.QAUDIO ? `audio/qur/w/${QPAD(s)}_${QPAD(a)}_${QPAD(w)}.mp3` : null; }
 function qVerseFile(s, a) { return window.QAUDIO ? `audio/qur/v/${QPAD(s)}${QPAD(a)}.mp3` : null; }
 function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
@@ -1335,7 +1349,7 @@ function mushafIndex() {
 function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVerseFile(s, a) : `https://everyayah.com/data/Husary_64kbps/${QPAD(s)}${QPAD(a)}.mp3`; }
 function mushafRead(n, focus) {
   const [ar, tr, fr] = TAJWEED.suras[n - 1];
-  { const pq = P('qur'); pq.lastRead = { s: n, a: (focus || 0) + 1 }; save(); }
+  const mark = i => { const pq = P('qur'); if (pq.lastRead && pq.lastRead.s === n && pq.lastRead.a === i + 1) return; pq.lastRead = { s: n, a: i + 1 }; save(); }; mark(focus || 0);
   openSheet(`<button class="mini" id="tj-back">${I('chev')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
     <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
     <div class="qszrow">${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
@@ -1345,7 +1359,7 @@ function mushafRead(n, focus) {
       $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
         F.innerHTML = `<div class="loopf"><label>Du verset<select id="lp-a">${opt(1, N, 1)}</select></label><label>Au verset<select id="lp-b">${opt(1, N, Math.min(N, 3))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`;
         $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value; const seq = []; for (let p = 0; p < np; p++) for (let i = A; i <= B; i++) for (let k = 0; k < nv; k++) seq.push(i);
-          qStop(); const tk = QSEQ; const go = q => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || q >= seq.length || $('#sheet').hidden) return; const i = seq[q], el = $(`[data-mv="${i}"]`, r); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } qPlay(verseSrc(n, i + 1), () => setTimeout(() => go(q + 1), 600)); }; go(0); toast(`Boucle : ${seq.length} lectures`); };
+          qStop(); wake(true); const tk = QSEQ; const go = q => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || q >= seq.length || $('#sheet').hidden) { if (tk === QSEQ) wake(false); return; } const i = seq[q], el = $(`[data-mv="${i}"]`, r); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } qPlay(verseSrc(n, i + 1), () => setTimeout(() => go(q + 1), 600)); }; go(0); toast(`Boucle : ${seq.length} lectures`); };
       };
       $('#mr-rc', r).onclick = () => { qStop(); closeSheet(); reciteMode(n, 0); };
       $('#mr-leg', r).onclick = () => { const L = $('#mr-legend', r); L.hidden = !L.hidden; if (!L.innerHTML) L.innerHTML = `<div class="tjleg">${TAJWEED.rules.filter(x => x.ex.length).map(x => `<span><i class="tjsw tj${tjIdx(x.id)}bg"></i>${esc(x.fr)}</span>`).join('')}</div>`; };
@@ -1353,8 +1367,9 @@ function mushafRead(n, focus) {
         const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>` : '';
         $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
         if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => fv.scrollIntoView({ block: 'center' }), 60); } }
-        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv; qStop(); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
-        $('#mr-all', r).onclick = () => { qStop(); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) return; const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; go(0); };
+        { const pane = $('#sheet .pane'); let st = 0; const on = () => { clearTimeout(st); st = setTimeout(() => { if (!r.isConnected || $('#sheet').hidden) { pane.removeEventListener('scroll', on); return; } const y = pane.getBoundingClientRect().top + 90, vs = $$('[data-mv]', r); let a = 0, b = vs.length - 1; while (a < b) { const c = (a + b) >> 1; if (vs[c].getBoundingClientRect().bottom < y) a = c + 1; else b = c; } mark(a); }, 350); }; setTimeout(() => pane.addEventListener('scroll', on, { passive: true }), 700); }
+        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv; mark(i); qStop(); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
+        $('#mr-all', r).onclick = () => { qStop(); wake(true); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) { if (tk === QSEQ) wake(false); return; } const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; go(0); };
       }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
     });
 }
@@ -1372,7 +1387,7 @@ function rcTop() {
 }
 function reciteIndex() {
   const S = TAJWEED.suras;
-  openSheet(`<h2>Réciter et vérifier</h2><p class="mut" style="margin-top:-4px;font-size:14px">Récite un verset : l’appli t’écoute et te montre les mots justes, faux ou oubliés. Elle vérifie les mots, pas encore le tajwid (durées, ghounna…). La reconnaissance se fait sur ton iPhone, sans internet, après un premier téléchargement d’environ 60 Mo.</p>
+  openSheet(`<h2>Réciter et vérifier</h2><p class="mut" style="margin-top:-4px;font-size:14px">Récite un verset : l’appli t’écoute et te montre les mots justes, faux ou oubliés. Elle vérifie les mots, pas les voyelles ni le tajwid (durées, ghounna…), et peut laisser passer une erreur : elle ne remplace pas un professeur. Tout se fait sur ton téléphone, sans internet, après un premier téléchargement d’environ 150 Mo.</p>
     ${rcTop()}
     <input class="mfind" id="rc-q" placeholder="Chercher une sourate (nom ou numéro)">
     <div class="mlist">${S.map(([ar, tr, fr, n], i) => `<button data-rs="${i + 1}" data-k="${esc((i + 1) + ' ' + tr + ' ' + fr + ' ' + ar).toLowerCase()}"><span class="mn">${i + 1}</span><span><b>${esc(tr)}</b><small>${esc(fr)} · ${n} versets${(P('qur').rc || {})[i + 1] ? ` · ${(P('qur').rc)[i + 1]} validés` : ''}</small></span><span class="ar qf" dir="rtl" lang="ar">${ar}</span></button>`).join('')}</div>`,
@@ -1392,14 +1407,18 @@ function reciteMode(n, i0) {
   const okMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const [ar, tr] = TAJWEED.suras[n - 1], pq = P('qur'); pq.set = pq.set || {};
   SES = { kind: 'rc', i: i0 || 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: tr }; openSes(); $('#ses-combo').innerHTML = '';
-  let RECBUF = new Float32Array(0), RCLOG = [], doneUpto = 0, pauseDone = false, tW = [], tWs = [], vS = [], vS0 = [], vE = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
-  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, held = false;
-  const S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [];
-  REC_STOP = () => { running = false; try { mic && mic.stop(); } catch (e) { } mic = null; qStop(); };
+  let RECBUF = new Float32Array(0), RCLOG = [], pauseDone = false, tW = [], tWs = [], vS = [], vS0 = [], vE = [], M0 = null, V = [], NW = [], TJW = [], tjc = pq.set.rcTj !== false, G = [], VB = [], hide = !!pq.set.rcHide, strict = !!pq.set.rcStrict, showHeard = !!pq.set.rcHeard, mic = null, running = false, busy = false, prog = RECITE.ready('ctc') ? 1 : 0;
+  let gp = 0, cur = i0 || 0, lastLen = 0, done = false, peeks = 0, level = 0, blockedAt = null, checking = false, sess0 = 0, anc = 0, aw = 0, pref = '', pe = 0, tAdv = 0, held = false, ending = false;
+  const S = [], H = [], vT0 = [], vT1 = [], fin = [], CHK = [], BLK = [], me = SES;
+  const gone = () => SES !== me;
+  const onHide = () => { if (document.hidden && running) { stopRec(); toast('Récitation mise en pause'); } };
+  document.addEventListener('visibilitychange', onHide);
+  REC_STOP = () => { running = false; document.removeEventListener('visibilitychange', onHide); try { mic && mic.stop(); } catch (e) { } mic = null; wake(false); qStop(); };
+  SES.stopAsk = () => { if (!running || ending) return false; endAll(); return true; };
   RECITE.getASR(p => { prog = p; paintStatus(); }, 'ctc').then(() => { prog = 1; paintStatus(); }).catch(() => { prog = -1; paintStatus(); });
   const gOf = (i, k) => VB[i] + k;
   function paint() {
-    if (!SES || SES.kind !== 'rc') return;
+    if (gone()) return;
     if (!M0) { sBody.innerHTML = `<p class="mut">Chargement de la sourate…</p>`; return; }
     sBody.innerHTML = `<div class="rchead"><b>${esc(tr)}</b> <span class="ar qf" dir="rtl" lang="ar">${ar}</span></div>
       <div class="rcopts"><label><input type="checkbox" id="rc-hide" ${hide ? 'checked' : ''}> Cacher le texte</label><label><input type="checkbox" id="rc-strict" ${strict ? 'checked' : ''}> Bloquer sur les erreurs</label><label><input type="checkbox" id="rc-heard" ${showHeard ? 'checked' : ''}> Voir ce que l’appli entend</label><label><input type="checkbox" id="rc-tj" ${tjc ? 'checked' : ''}> Couleurs du tajwid</label>${qSizeHTML()}</div>
@@ -1419,7 +1438,12 @@ function reciteMode(n, i0) {
     setFoot(`<div class="rcfoot">${footBtn('Écouter', 'ghost', 'rc-l')}<button class="recb ${running ? 'on' : ''}" id="rc-b" ${okMic ? '' : 'disabled'}>${I(running ? 'x' : 'mic')}</button>${footBtn('Terminer', 'ghost', 'rc-end')}</div>`);
     $('#rc-l').onclick = () => { if (running) return; qStop(); qPlay(verseSrc(n, cur + 1)); };
     $('#rc-b').onclick = () => running ? stopRec() : startRec();
-    $('#rc-end').onclick = async () => { const m = mic; running = false; mic = null; if (m) { await finish(m); keep(m); m.stop(); } summary(); };
+    $('#rc-end').onclick = endAll;
+  }
+  async function endAll() {
+    if (ending) return; ending = true; const m = mic; running = false; mic = null; wake(false); paintStatus();
+    if (m) { m.stop(); try { await finish(m, true); } catch (e) { } keep(m); }
+    ending = false; if (!gone()) summary();
   }
   const vCls = i => `rcvs ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}`;
   function verseInner(i) { return `${V[i].map((w, k) => wordHTML(i, k)).join(' ')} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span>`; }
@@ -1434,36 +1458,45 @@ function reciteMode(n, i0) {
     const el = $('#rc-status'); if (!el) return;
     if (!okMic) { el.innerHTML = `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil.</p>`; return; }
     if (prog < 0) { el.innerHTML = `<p style="color:var(--ko)">Le module de reconnaissance n’a pas pu se charger. Vérifie ta connexion et rouvre cet écran.</p>`; return; }
-    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~130 Mo, de préférence en Wi-Fi) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (prog < 1) { el.innerHTML = `<p class="mut">Préparation du module de reconnaissance (une seule fois, ~150 Mo, de préférence en Wi-Fi) : <b>${Math.round(prog * 100)} %</b></p><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`; return; }
+    if (ending) { el.innerHTML = '<p class="mut">Analyse de la fin de ta récitation…</p>'; return; }
     if (blockedAt) { el.innerHTML = `<p class="rcblock">Erreur sur « <span dir="rtl" lang="ar">${esc(V[blockedAt[0]][blockedAt[1]])}</span> » : reprends à partir de ce mot.</p>`; return; }
     el.innerHTML = running ? `<div class="rclive"><span class="rcmeter"><i></i><i></i><i></i></span> J’écoute… verset ${cur + 1}${checking ? ' · vérification' : ''}</div>`
       : `<p class="mut">${done ? 'Sourate terminée.' : `Touche le micro et récite à partir du verset ${cur + 1}. Touche un verset pour y sauter, et un mot en pointillés ou en rouge si tu l’as bien dit mais que l’appli ne l’a pas reconnu.${hide ? ' Touche un mot caché pour le révéler.' : ''}`}</p>`;
   }
   function reanchor(at) { anc = at; aw = Math.max(0, gp - 1); pref = ''; pe = gp; }
-  function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); vS[i] = mic ? mic.length : 0; vS0[i] = null; vE[i] = null; if (i > 0) vE[i - 1] = null; setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
+  function jumpTo(i) { gp = VB[i]; reanchor(mic ? mic.length : 0); vS[i] = mic ? mic.length : 0; vS0[i] = null; vE[i] = null; if (i > 0) vE[i - 1] = null; for (let j = i; j < V.length; j++) { fin[j] = 0; if (j > i) { vS[j] = vS0[j] = vE[j] = null; } } for (let g = VB[i]; g < G.length; g++) tW[g] = tWs[g] = null; S[i] = S[i].map(s => s === 'wrong' || s === 'missing' ? 'pend' : s); H[i] = H[i].map(() => ''); for (let q = CHK.length - 1; q >= 0; q--) if (CHK[q].i >= i) CHK.splice(q, 1); setCur(); blockedAt = null; V.forEach((_, j) => paintVerse(j)); scrollCur(); paintStatus(); }
   function setCur() { let c = 0; while (c + 1 < V.length && VB[c + 1] <= gp) c++; if (gp >= G.length) { c = V.length; } const changed = c !== cur; cur = c; return changed; }
   async function startRec() {
     if (prog < 1) { toast('Le module de reconnaissance se prépare encore'); return; }
+    if (ending || running) return;
     qStop();
-    try { mic = await RECITE.liveMic(l => { level = l; const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); }); }
+    try { mic = await RECITE.liveMic(l => { level = l; const m = $('.rcmeter'); if (m) [...m.children].forEach((b, q) => b.style.transform = `scaleY(${Math.min(1, l * [12, 9, 15][q]).toFixed(2)})`); }, () => { if (running) { stopRec(); toast('Le micro a été coupé : touche-le pour reprendre'); } }); }
     catch (e) { toast('Micro refusé : autorise-le dans les réglages du navigateur'); return; }
+    if (gone()) { mic.stop(); mic = null; return; }
     if (cur >= V.length) jumpTo(0);
-    running = true; lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; tW = []; tWs = []; vS = []; vS0 = []; vE = []; vS[cur] = 0; reanchor(0); paint(); loop();
+    running = true; wake(true); lastLen = 0; sess0 = 0; blockedAt = null; vT0[cur] = 0; tW = []; tWs = []; vS = []; vS0 = []; vE = []; vS[cur] = 0; reanchor(0); paint(); loop();
   }
   function keep(m) { try { const x = m.slice(0, m.length); const o = new Float32Array(RECBUF.length + x.length); o.set(RECBUF); o.set(x, RECBUF.length); RECBUF = o.length > 16000 * 600 ? o.slice(-16000 * 600) : o; } catch (e) { } }
-  async function stopRec() { running = false; const m = mic; mic = null; if (m) { await finish(m); keep(m); m.stop(); } paint(); }
+  async function stopRec() {   // simple pause : le verset commencé n'est pas jugé, on pourra le continuer
+    if (ending) return; ending = true; running = false; const m = mic; mic = null; wake(false); paintStatus();
+    if (m) { m.stop(); try { await finish(m, false); } catch (e) { } keep(m); }
+    ending = false; paint();
+  }
   async function loop() {
     while (running && mic) {
       const L = mic.length, sil = mic.silentFor();
+      if (gone()) return;
+      if (strict && CHK.length && !busy) { while (CHK.length && running) await checkStep(mic); continue; }
       if (sil < 300) pauseDone = false;
       if (!busy && sil > 650 && !pauseDone && gp < G.length && L - anc > 16000 * 0.8) { pauseDone = true; try { await pass(mic, 'pause'); } catch (e) { console.error('RC pass error', e && e.stack || e); } }
       // silence : un mot entendu mais pas encore « fini » (son dernier son était trop près de la fin) → on réécoute un peu plus tard
       else if (!busy && sil > 650 && pauseDone && held && gp < G.length && L - lastLen > 16000 * 0.5) { try { await pass(mic, 'pause'); } catch (e) { console.error('RC pass error', e && e.stack || e); } }
-      else if (!busy && sil > 650 && pauseDone) { if (!held) lastLen = L; if (CHK.length) await runCheck(mic); else await new Promise(r => setTimeout(r, 50)); }
+      else if (!busy && sil > 650 && pauseDone) { if (!held) lastLen = L; if (CHK.length) await checkStep(mic); else await new Promise(r => setTimeout(r, 50)); }
       else if (!busy && L - anc > 16000 * 0.8 && L - lastLen > 16000 * 0.2) { try { await pass(mic); } catch (e) { console.error('RC pass error', e && e.stack || e); } }
-      else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await runCheck(mic);
+      else if (!busy && CHK.length && L - lastLen <= 16000 * 0.25) await checkStep(mic);
       else await new Promise(r => setTimeout(r, 60));
-      if (running && mic && gp >= G.length) { await finish(mic); const m = mic; mic = null; running = false; if (m) { keep(m); m.stop(); } summary(); return; }
+      if (running && mic && gp >= G.length) { await endAll(); return; }
     }
   }
   /* Une passe : l'audio depuis le début du verset en cours (le modèle, entraîné sur des versets entiers, ne reconnaît
@@ -1485,7 +1518,7 @@ function reciteMode(n, i0) {
     const hi = Math.min(G.length, gp + 14), ref = G.slice(lo, hi).map(x => x.w);
     let text = '';
     try { text = await RECITE.transcribe(m.slice(a, L), 'ctc'); } catch (e) { return; }
-    if (!SES || SES.kind !== 'rc' || (!running && mode !== 'final')) return;
+    if (gone() || (!running && mode !== 'final')) return;
     const LR = window.RC_LAST || {}, hyp = text.split(/\s+/).filter(Boolean), HW = LR.words && LR.words.length === hyp.length ? LR.words : [];
     // un mot entendu n'est « fini » que si son dernier son est au moins RC_X s avant la fin de l'audio : ce que le modèle devine
     // (la fin d'un mot commencé, le mot suivant) tombe dans le silence ajouté après l'audio, jamais assez tôt
@@ -1593,7 +1626,7 @@ function reciteMode(n, i0) {
   /* Verset terminé : validé tout de suite s'il est entièrement juste, sinon relu en arrière-plan */
   function closeVerse(i) {
     if (S[i].every(s => s === 'ok' || s === 'peek' || s === 'self')) { fin[i] = 1; record(i); return; }
-    fin[i] = 1; CHK.push(i);
+    fin[i] = 1; CHK.push({ i });
   }
   function record(i) {
     const bad = S[i].filter(s => s === 'wrong' || s === 'missing').length, key = n + ':' + (i + 1);
@@ -1602,11 +1635,24 @@ function reciteMode(n, i0) {
     else { SES.ok++; addXP(1); sfx('ok'); if (pq.mist[key]) pq.mist[key].fixed = today(); }
     save();
   }
-  async function runCheck(m) {
-    const i = CHK.shift(); if (i == null) return; if (window.RC_DEBUG) console.log('RC check start', i);
+  /* Vérification d'un verset, une fenêtre à la fois : le suivi en direct reprend la main entre deux fenêtres.
+     c.lim : ne juger que les premiers mots (pause au milieu d'un verset) ; c.tail : verset peut-être inachevé */
+  async function checkStep(m) {
+    const c = CHK[0]; if (!c) return; const i = c.i, ws = NW[i]; let end = false;
     busy = true; checking = true; paintStatus();
+    const need = k => (c.lim == null || k < c.lim) && !['ok', 'peek', 'self'].includes(S[i][k]);
     try {
-      const ws = NW[i], N = m.length;
+      if (!c.wins) { if (window.RC_DEBUG) console.log('RC check start', i); c.wins = checkWins(i, m.length); c.wi = 0; c.ok = new Set(); c.last = {}; }
+      if (c.wi < c.wins.length && ws.some((w, k) => need(k) && !c.ok.has(k))) await checkWin(c, m, ...c.wins[c.wi++]);
+      end = c.wi >= c.wins.length || !ws.some((w, k) => need(k) && !c.ok.has(k));
+    } catch (e) { c.err = (c.err || 0) + 1; end = c.err > 2; }
+    busy = false; checking = false;
+    if (gone()) { CHK.length = 0; return; }
+    if (end) { if (CHK[0] === c) CHK.shift(); conclude(c, m); }
+    paintStatus();
+  }
+  function checkWins(i, N) {
+      const ws = NW[i];
       // le verset seul : de son début (ou de la fin du verset précédent) jusqu'au début du verset suivant
       const sA = Math.max(0, vS[i] != null ? vS[i] - 4000 : (vT0[i] != null ? vT0[i] : 0));
       const sB = i > 0 && vE[i - 1] != null ? Math.max(0, vE[i - 1] + 1600) : sA;
@@ -1620,8 +1666,10 @@ function reciteMode(n, i0) {
       // en dernier recours : fenêtres glissantes de la durée probable du verset
       const est = Math.min(16000 * 12, Math.max(16000 * 2, 16000 * (0.45 * ws.length + 1.2)));
       for (let s0 = Math.min(sA, sB); s0 + est <= b && wins.length < 10; s0 += 16000 * 0.6) wins.push([s0, s0 + est]);
-      const okAll = new Set(), lastR = {};
-      for (const [wa, wb] of wins) {
+      return wins;
+  }
+  async function checkWin(c, m, wa, wb) {
+        const i = c.i, ws = NW[i], okAll = c.ok, lastR = c.last;
         const pcm = m.slice(Math.max(wa, wb - 16000 * 29), wb);
         const hyp = (await RECITE.transcribe(pcm, 'ctc')).split(/\s+/).filter(Boolean), r = RECITE.align(ws, hyp), HWc = (window.RC_LAST && window.RC_LAST.words && window.RC_LAST.words.length === hyp.length) ? window.RC_LAST.words : [];
         if (HWc.length && M0.k && M0.k[i]) {   // repêchage par alignement forcé
@@ -1635,21 +1683,29 @@ function reciteMode(n, i0) {
         const realD = pcm.length / 16000; r.st.forEach((s, k) => { if (s === 'ok' && r.hj[k] >= 0 && HWc[r.hj[k]] && HWc[r.hj[k]].te > realD - 0.04) r.st[k] = 'missing'; });
         if (window.RC_DEBUG) console.log('RC checkwin', i, (wa / 16000).toFixed(2), (wb / 16000).toFixed(2), hyp.join(' '), r.st.join(','));
         r.st.forEach((s, k) => { if (s === 'ok') okAll.add(k); else if (!lastR[k] || s === 'wrong') lastR[k] = { s, h: r.heard[k] || '' }; });
-        if (ws.every((w, k) => okAll.has(k) || S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self')) break;
-      }
-      ws.forEach((w, k) => { if (S[i][k] === 'ok' || S[i][k] === 'peek' || S[i][k] === 'self') return; if (okAll.has(k)) { S[i][k] = 'ok'; H[i][k] = ''; } else { const x = lastR[k] || { s: 'missing', h: '' }; S[i][k] = x.s === 'wrong' ? 'wrong' : 'missing'; H[i][k] = x.h; } });
-    } catch (e) { S[i] = S[i].map(s => s === 'pend' ? 'missing' : s); }
-    busy = false; checking = false; if (window.RC_DEBUG) console.log('RC check end', i, JSON.stringify(S[i]));
+  }
+  function conclude(c, m) {
+    const i = c.i, n0 = NW[i].length;
+    NW[i].forEach((w, k) => { if ((c.lim != null && k >= c.lim) || ['ok', 'peek', 'self'].includes(S[i][k])) return; if (c.ok.has(k)) { S[i][k] = 'ok'; H[i][k] = ''; } else { const x = c.last[k] || { s: 'missing', h: '' }; S[i][k] = x.s === 'wrong' ? 'wrong' : 'missing'; H[i][k] = x.h; } });
+    if (window.RC_DEBUG) console.log('RC check end', i, JSON.stringify(S[i]));
+    if (c.lim != null) { paintVerse(i); return; }
+    if (c.tail) {   // arrêt volontaire au milieu d'un verset : ce qui n'a pas été récité n'est pas une faute
+      let q = n0; while (q > 0 && S[i][q - 1] === 'missing') q--;
+      if (n0 - q > 2) { for (let k = q; k < n0; k++) S[i][k] = 'pend'; fin[i] = 0; paintVerse(i); if (!S[i].some(s => s === 'wrong' || s === 'missing')) return; }
+    }
     record(i); paintVerse(i);
-    if (strict) { const k = S[i].findIndex(s => s === 'wrong' || s === 'missing'); if (k >= 0) { blockedAt = [i, k]; gp = gOf(i, k); for (let g = gp; g < G.length; g++) { const x = G[g]; if (S[x.i][x.k] !== 'peek') S[x.i][x.k] = 'pend'; } for (let j = i; j < V.length; j++) { fin[j] = 0; vS0[j] = null; if (j > i) { vS[j] = null; vE[j] = null; } } vE[i] = null; vS[i] = m.length; CHK.length = 0; setCur(); V.forEach((_, j) => paintVerse(j)); reanchor(m.length); scrollCur(); } }
-    paintStatus();
+    if (strict && !ending) { const k = S[i].findIndex(s => s === 'wrong' || s === 'missing'); if (k >= 0) { S[i].forEach((s, q) => { if (s === 'wrong' || s === 'missing') BLK.push([i, q, s, H[i][q]]); }); blockedAt = [i, k]; gp = gOf(i, k); for (let g = gp; g < G.length; g++) { const x = G[g]; if (S[x.i][x.k] !== 'peek') S[x.i][x.k] = 'pend'; H[x.i][x.k] = ''; } for (let j = i; j < V.length; j++) { fin[j] = 0; vS0[j] = null; if (j > i) { vS[j] = null; vE[j] = null; } } vE[i] = null; vS[i] = m.length; CHK.length = 0; setCur(); V.forEach((_, j) => paintVerse(j)); reanchor(m.length); scrollCur(); } }
   }
   /* Fin de récitation : dernière analyse sans attente (tout ce qui a été dit est fini), puis le verset en cours est jugé */
-  async function finish(m) {
-    while (busy) await new Promise(r => setTimeout(r, 50));
+  async function finish(m, judge) {
+    while (busy && !gone()) await new Promise(r => setTimeout(r, 50));
     if (gp < G.length && m.length - anc > 16000 * 0.4) await pass(m, 'final');
-    if (cur < V.length && !fin[cur] && gp > VB[cur]) { vT1[cur] = m.length; if (vT0[cur] == null) vT0[cur] = anc; if (vE[cur] == null) vE[cur] = m.length; fin[cur] = 1; CHK.push(cur); doneUpto = cur + 1; }
-    while (CHK.length) await runCheck(m);
+    if (cur < V.length && !fin[cur] && gp > VB[cur]) {
+      if (vT0[cur] == null) vT0[cur] = anc; if (vE[cur] == null) vE[cur] = m.length;
+      if (judge) { vT1[cur] = m.length; fin[cur] = 1; CHK.push({ i: cur, tail: true }); }
+      else if (S[cur].some((s, k) => s === 'pend' && k < gp - VB[cur])) CHK.push({ i: cur, lim: gp - VB[cur] });
+    }
+    while (CHK.length && !gone()) await checkStep(m);
   }
   async function exportRec() {
     if (!RECBUF.length) { toast('Aucun enregistrement'); return; }
@@ -1660,24 +1716,27 @@ function reciteMode(n, i0) {
     const states = V.map((ws2, i) => `v${i + 1}: ` + ws2.map((w, k) => `${w}=${S[i][k]}${H[i][k] ? '(' + H[i][k] + ')' : ''}`).join(' ')).join('\n');
     const bnd = V.map((_, i) => `v${i + 1}: début ${vS[i] != null ? (vS[i] / 16000).toFixed(2) : '-'} s, fin ${vE[i] != null ? (vE[i] / 16000).toFixed(2) : '-'} s`).join('\n');
     const log = `Racines ${APP_VERSION.v} · sourate ${n} · ${navigator.userAgent}\n\n${states}\n\n${bnd}\n\n${RCLOG.join('\n')}`;
-    const files = [new File([buf], base + '.wav', { type: 'audio/wav' }), new File([log], base + '.txt', { type: 'text/plain' })];
-    try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Récitation Racines' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
+    shareFiles([new File([buf], base + '.wav', { type: 'audio/wav' }), new File([log], base + '.txt', { type: 'text/plain' })], 'Récitation Racines');
   }
   function summary() {
-    const N = V.length, upto = Math.max(Math.min(cur, N), doneUpto), perfect = [...Array(upto).keys()].filter(i => S[i].every(s => s === 'ok')).length;
-    const errs = []; for (let i = 0; i < upto; i++) S[i].forEach((s, k) => { if (s === 'wrong' || s === 'missing') errs.push([i, k, s]); });
+    // seuls les versets vraiment récités comptent (on peut commencer au milieu ou s'arrêter en route)
+    const N = V.length, all = [...Array(N).keys()], good = s => s === 'ok' || s === 'self', bad = s => s === 'wrong' || s === 'missing';
+    const seenV = all.filter(i => S[i].some(s => good(s) || bad(s))), part = seenV.filter(i => S[i].includes('pend') && !S[i].some(bad)), done2 = seenV.filter(i => !part.includes(i));
+    const perfect = done2.filter(i => S[i].every(good)).length, full = done2.length === N;
+    const errs = []; seenV.forEach(i => S[i].forEach((s, k) => { if (bad(s)) errs.push([i, k, s, H[i][k]]); }));
+    BLK.forEach(b => { if (!errs.some(e => e[0] === b[0] && e[1] === b[1])) errs.push(b); }); errs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const pq2 = P('qur'); pq2.rc = pq2.rc || {}; pq2.rc[n] = Math.max(pq2.rc[n] || 0, perfect);
-    if (upto === N) { pq2.rcLog = pq2.rcLog || {}; (pq2.rcLog[n] = pq2.rcLog[n] || []).push(today()); pq2.rcLog[n] = pq2.rcLog[n].slice(-60); }
-    if (upto === N && perfect === N) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); pq2.hifz[n] = h; }
+    if (full) { pq2.rcLog = pq2.rcLog || {}; (pq2.rcLog[n] = pq2.rcLog[n] || []).push(today()); pq2.rcLog[n] = pq2.rcLog[n].slice(-60); }
+    // la révision s'espace d'un cran par jour au maximum, même si la sourate est récitée plusieurs fois
+    if (full && perfect === N && !BLK.length) { pq2.hifz = pq2.hifz || {}; const h = pq2.hifz[n] || { lv: 0 }; if (h.last !== today()) { h.lv = Math.min(6, (h.lv || 0) + 1); h.last = today(); h.next = addDays(today(), [1, 3, 7, 14, 30, 60, 120][h.lv]); } pq2.hifz[n] = h; }
     save();
-    sBody.innerHTML = `<div class="end"><h2>${upto === N && !errs.length ? 'Ma châ’ Allâh, sans faute !' : 'Récitation terminée'}</h2><p class="big">${perfect} / ${upto || 0}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p></div>
-      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'pas entendu' : `entendu : <span dir="rtl" lang="ar">${esc(H[i][k] || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
+    sBody.innerHTML = `<div class="end"><h2>${full && !errs.length ? (perfect === N ? 'Ma châ’ Allâh, sans faute !' : 'Sourate terminée !') : 'Récitation terminée'}</h2><p class="big">${perfect} / ${done2.length}</p><p class="mut">versets sans erreur · ${esc(tr)}${peeks ? ` · ${peeks} mot${peeks > 1 ? 's' : ''} révélé${peeks > 1 ? 's' : ''}` : ''}</p>${part.length ? `<p class="mut">Tu t’es arrêté au milieu du verset ${part[part.length - 1] + 1} : il n’est pas compté.</p>` : ''}</div>
+      ${errs.length ? `<h3 class="sec-t">À retravailler</h3><div class="rcerrs">${errs.map(([i, k, s, h]) => `<button class="rcerr" data-ev="${i}"><span class="ar qf" dir="rtl" lang="ar">${esc(V[i][k])}</span><small>verset ${i + 1} · ${s === 'missing' ? 'pas entendu' : `entendu : <span dir="rtl" lang="ar">${esc(h || '?')}</span>`}</small></button>`).join('')}</div>` : ''}`;
     sBody.insertAdjacentHTML('beforeend', `<button class="btn ghost wide" id="rc-exp" style="margin-top:14px">${I('save')}Envoyer l’enregistrement à Claude (pour corriger la reconnaissance)</button>`);
     $('#rc-exp').onclick = () => exportRec();
     setFoot(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${footBtn('Recommencer', 'ghost', 'rc-again')}${footBtn('Fermer', '', 'rc-x')}</div>`);
     sBody.onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { qStop(); qPlay(verseSrc(n, +b.dataset.ev + 1)); } };
-    $('#rc-again').onclick = () => { sBody.onclick = null; reciteMode(n, 0); };
+    $('#rc-again').onclick = () => { sBody.onclick = null; if (REC_STOP) REC_STOP(); reciteMode(n, 0); };
     $('#rc-x').onclick = () => { sBody.onclick = null; closeSes(); render(); };
   }
   paint();
@@ -1706,19 +1765,20 @@ function qSearch(idx, words) {
 }
 function verseFinder() {
   SES = { kind: 'vf', i: 0, steps: [], ok: 0, ko: 0, combo: 0, best: 0, t0: Date.now(), title: 'Trouver un verset' }; openSes(); $('#ses-combo').innerHTML = '';
-  let mic = null, state = 'idle', results = null, heard = '';
-  REC_STOP = () => { try { mic && mic.stop(); } catch (e) { } mic = null; };
+  let mic = null, state = 'idle', results = null, heard = '', auto = 0; const me = SES;
+  REC_STOP = () => { clearTimeout(auto); state = 'off'; try { mic && mic.stop(); } catch (e) { } mic = null; };
   const draw = (msg) => {
+    if (SES !== me) return;
     sBody.innerHTML = `<div class="qh">Trouver un verset</div><p class="mut">Récite quelques mots d’un verset (5 à 10 secondes) : l’appli cherche dans tout le Coran, sans internet.</p>
       <div class="rcmic">${state === 'rec' ? `<button class="recb on" id="vf-b">${I('x')}</button><p class="mut">J’écoute… touche pour chercher</p>` : state === 'work' ? `<div class="rcspin"></div><p class="mut">${msg || 'Recherche…'}</p>` : `<button class="recb" id="vf-b">${I('mic')}</button><p class="mut">Touche le micro</p>`}</div>
       ${heard ? `<p class="mut" style="font-size:13px">Entendu : <span dir="rtl" lang="ar">${esc(heard)}</span></p>` : ''}
       ${results ? (results.length ? `<div class="vfres">${results.map(([sc, v]) => `<button data-vs="${v.s}" data-va="${v.a}"><b>${esc(TAJWEED.suras[v.s - 1][1])} ${v.s}:${v.a}</b><span class="ar qf" dir="rtl" lang="ar">${esc(MUSH[v.s].v[v.a - 1])}</span></button>`).join('')}</div>` : `<p>Aucun verset trouvé, réessaie en récitant plus de mots.</p>`) : ''}`;
     setFoot(footBtn('Fermer', 'ghost', 'vf-x')); $('#vf-x').onclick = () => closeSes();
     if ($('#vf-b')) $('#vf-b').onclick = async () => {
-      if (state === 'rec') { const m = mic; mic = null; state = 'work'; draw('Analyse…'); const pcm = m.slice(0, m.length); m.stop();
+      if (state === 'rec') { clearTimeout(auto); const m = mic; mic = null; state = 'work'; draw('Analyse…'); const pcm = m.slice(0, m.length); m.stop();
         try { await RECITE.getASR(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Préparation du module (une seule fois) : ${Math.round(p * 100)} %`; }, 'ctc'); heard = await RECITE.transcribe(pcm, 'ctc'); draw('Recherche dans les 114 sourates…'); const idx = await quranIndex(p => { const el = $('.rcmic .mut'); if (el) el.textContent = `Chargement du Coran : ${Math.round(p * 100)} %`; }); results = qSearch(idx, heard.split(/\s+/)); } catch (e) { results = []; }
         state = 'idle'; draw(); return; }
-      try { mic = await RECITE.liveMic(); state = 'rec'; results = null; heard = ''; draw(); setTimeout(() => { if (state === 'rec' && $('#vf-b')) $('#vf-b').click(); }, 12000); } catch (e) { toast('Micro refusé'); }
+      try { mic = await RECITE.liveMic(); if (SES !== me) { mic.stop(); return; } state = 'rec'; results = null; heard = ''; draw(); auto = setTimeout(() => { if (state === 'rec' && $('#vf-b')) $('#vf-b').click(); }, 12000); } catch (e) { toast('Micro refusé'); }
     };
     sBody.onclick = e => { const b = e.target.closest('[data-vs]'); if (b) { sBody.onclick = null; closeSes(); mushafRead(+b.dataset.vs, +b.dataset.va - 1); } };
   };
@@ -1733,7 +1793,7 @@ async function hifzQuiz(n) {
   for (const i of idx.slice(0, 10)) {
     const r = Math.random();
     if (r < 0.4 && i < V.length - 1) {
-      const o = shuf([i + 1, ...shuf([...Array(V.length).keys()].filter(j => j !== i + 1 && j !== i)).slice(0, 3)]).map(j => ({ txt: V[j], j }));
+      const o = shuf([i + 1, ...shuf([...new Set(V)].filter(t => t !== V[i + 1] && t !== V[i]).map(t => V.indexOf(t))).slice(0, 3)]).map(j => ({ txt: V[j], j }));
       steps.push({ type: 'gq', head: `Quelle est la suite du verset ${i + 1} ?`, q: `<div class="qbig" dir="rtl"><span class="ar qf qctx" lang="ar">${esc(V[i])}</span></div>`, ans: o.find(x => x.j === i + 1), opts: o, arOpts: true, play: null, qfile: verseSrc(n, i + 2) });
     } else {
       const ws = V[i].split(' '); if (ws.length < 3) continue;
@@ -1778,7 +1838,7 @@ function startShadow(list) {
   }
   function playModel(it, cb) {
     const src = audioSrc(it), my = tk;
-    if (src) { qStop(); curAudio = new Audio(src); curAudio.onloadedmetadata = () => karaoke(it, isFinite(curAudio.duration) ? curAudio.duration : 2); curAudio.onended = () => { if (my === tk) cb && cb(curAudio.duration || 2); }; curAudio.play().catch(() => cb && cb(2)); return; }
+    if (src) { qStop(); curAudio = mkAudio(src); curAudio.onloadedmetadata = () => karaoke(it, isFinite(curAudio.duration) ? curAudio.duration : 2); curAudio.onended = () => { if (my === tk) cb && cb(curAudio.duration || 2); }; playA(() => cb && cb(2)); return; }
     const t0 = Date.now(); hearThen(it, () => { if (my === tk) cb && cb((Date.now() - t0) / 1000); }); karaoke(it, Math.max(1.2, String(mainText(it)).length * 0.075));
   }
   function show() {
@@ -1950,7 +2010,7 @@ function hearP(it, slow) {
     let done = false; const fin = () => { if (!done) { done = true; res(); } };
     const est = 1200 + String(ttsText(it) || it.t).length * 110;
     try {
-      if (audioSrc(it)) { if (curAudio) curAudio.pause(); curAudio = new Audio(audioSrc(it)); if (slow) curAudio.playbackRate = .7; curAudio.onended = fin; curAudio.play().catch(fin); setTimeout(fin, 15000); return; }
+      if (audioSrc(it)) { curAudio = mkAudio(audioSrc(it)); if (slow) curAudio.playbackRate = .7; curAudio.onended = fin; curAudio.play().catch(fin); setTimeout(fin, 15000); return; }
       if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) {
         speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ttsText(it)); u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = slow ? .55 : .85;
         u.onend = fin; u.onerror = fin; speechSynthesis.speak(u); setTimeout(fin, est * 1.6); return;
@@ -2001,7 +2061,7 @@ function audioMode() {
   sFin.onclick = e => {
     const ps = e.target.closest('[data-ps]'); if (ps) { SES.pauseS = +ps.dataset.ps; ctrl(); return; }
     const b = e.target.closest('button'); if (!b || !SES) return;
-    if (b.id === 'am-p') { SES.run = !SES.run; SES.tok++; try { speechSynthesis.cancel(); } catch (x) { } if (SES.run) loop(SES.tok); ctrl(); }
+    if (b.id === 'am-p') { SES.run = !SES.run; wake(SES.run); SES.tok++; try { speechSynthesis.cancel(); } catch (x) { } if (SES.run) loop(SES.tok); ctrl(); }
     if (b.id === 'am-n') { SES.tok++; try { speechSynthesis.cancel(); } catch (x) { } SES.i = Math.min(items.length - 1, SES.i + 1); draw('ask', items[SES.i]); if (SES.run) loop(SES.tok); }
   };
 }
@@ -2128,6 +2188,7 @@ ORDER.forEach(prepLang);
 if (!LANGS[ST.lang]) ST.lang = 'kab';
 render();
 audioInit(render);
+if (FRESH) mirrorRead().then(t => { if (!t || ST.welcomed || xpTotal()) return; try { restoreST(JSON.parse(t)); saveNow(); closeSheet(); render(); toast('Ta progression a été récupérée'); } catch (e) { } });
 window.RACINES = { render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 /* ---------- Animation d’entrée : un arbre lumineux pousse de ses racines et fait éclore les 4 langues (≈ 1,5 s) ---------- */
 (function intro() {

@@ -88,7 +88,7 @@ LANGS.msa = {
         ['رَأْسِي يُؤْلِمُنِي.', 'ra’sî you’limounî', "J'ai mal à la tête."]
       ] },
     { id: 'tps', title: 'Le temps', sub: "Aujourd'hui, demain",
-      tip: `<p>Les jours de la semaine viennent des nombres : <span class="ar">الْأَحَد</span> (dimanche, « le premier »), <span class="ar">الِاثْنَيْن</span> (lundi, « le deuxième »)… Seul <span class="ar">الْجُمُعَة</span> (vendredi) veut dire « le rassemblement ».</p>`,
+      tip: `<p>La plupart des jours viennent des nombres : <span class="ar">الْأَحَد</span> (dimanche, « le premier »), <span class="ar">الِاثْنَيْن</span> (lundi, « le deuxième »)… Deux exceptions : <span class="ar">الْجُمُعَة</span> (vendredi, « le rassemblement ») et <span class="ar">السَّبْت</span> (samedi, « le repos »).</p>`,
       items: [
         ['الْيَوْمَ', 'al-yawma', "aujourd'hui"], ['أَمْسِ', 'amsi', 'hier'], ['غَدًا', 'ghadan', 'demain'], ['الْآنَ', 'al-âna', 'maintenant'],
         ['يَوْمٌ', 'yawm', 'jour'], ['لَيْلٌ', 'layl', 'nuit'], ['صَبَاحٌ', 'Sabâ7', 'matin'], ['مَسَاءٌ', 'masâ’', 'soir'],

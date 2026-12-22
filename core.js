@@ -44,12 +44,13 @@ function lev(a, b) {
 }
 function checkTyped(input, answers) {
   const x = norm(input); if (!x) return { ok: false };
-  let best = 99;
-  for (const a of answers) { const y = norm(a); if (!y) continue; best = Math.min(best, lev(x, y)); }
-  if (best === 0) return { ok: true, exact: true };
-  const L = Math.max(...answers.map(a => norm(a).length));
-  const tol = L >= 12 ? 2 : L >= 5 ? 1 : 0;
-  return best <= tol ? { ok: true, exact: false } : { ok: false };
+  // « a / b » : chaque variante est une bonne réponse ; la tolérance dépend de la longueur du mot visé
+  let near = false;
+  for (const a of answers.flatMap(a => /\//.test(a) ? [a, ...a.split('/')] : [a])) {
+    const y = norm(a); if (!y) continue; const d = lev(x, y); if (d === 0) return { ok: true, exact: true };
+    if (d <= (y.length >= 12 ? 2 : y.length >= 5 ? 1 : 0)) near = true;
+  }
+  return near ? { ok: true, exact: false } : { ok: false };
 }
 
 /* ---------- État ---------- */
@@ -64,9 +65,22 @@ try {
     const old = localStorage.getItem('taqbaylit-v1');
     if (old) { const o = JSON.parse(old); (o.mine || []).forEach(m => ST.per.kab.mine.push({ id: m.id, t: m.kab, f: m.fr, n: m.nt || '' })); }
   }
-} catch (e) { }
-let saveT = 0;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } }, 120); };
+} catch (e) { try { localStorage.setItem(KEY + '-abime', localStorage.getItem(KEY) || ''); } catch (x) { } }
+/* Sauvegarde : tout de suite dans le navigateur, avec une deuxième copie (IndexedDB) reprise si la première disparaît */
+let saveT = 0, mirT = 0;
+const FRESH = !(() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 120); if (!mirT) mirT = setTimeout(() => { mirT = 0; mirror(); }, 3000); };
+function mirDB() { return new Promise((res, rej) => { const r = indexedDB.open('racines-copie', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function mirror() { try { const d = await mirDB(), t = d.transaction('k', 'readwrite'); t.objectStore('k').put(JSON.stringify(ST), 'st'); t.oncomplete = () => d.close(); } catch (e) { } }
+async function mirrorRead() { try { const d = await mirDB(); return await new Promise(res => { const q = d.transaction('k').objectStore('k').get('st'); q.onsuccess = () => { res(q.result || null); d.close(); }; q.onerror = () => res(null); }); } catch (e) { return null; } }
+function restoreST(o) { if (!o || !o.per) throw new Error('format'); ST = Object.assign(ST, o); for (const k of ORDER) ST.per[k] = Object.assign(blankLang(), ST.per[k] || {}); if (!ORDER.includes(ST.lang)) ST.lang = 'kab'; }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  // l'appli peut être fermée d'un geste : on enregistre avant de disparaître
+  window.addEventListener('pagehide', () => { if (saveT) saveNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) { saveNow(); mirror(); } });
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }); } catch (e) { }
+}
 const P = (lang = ST.lang) => ST.per[lang];
 const SET = (lang = ST.lang) => Object.assign({ std: false, pron: true, ar: true, tr: true, harakat: true }, P(lang).set);
 
@@ -182,14 +196,21 @@ function ctxAudio(it) {
   for (const v of String(it.t || '').split(' / ')) { const a = KABCTX[knorm(v)]; if (a) return a; }
   return null;
 }
-function hearCtx(a) { try { if (curAudio) curAudio.pause(); curAudio = new Audio(a.f); curAudio.play().catch(() => { }); } catch (e) { } }
+function hearCtx(a) { try { curAudio = mkAudio(a.f); curAudio.play().catch(() => { }); } catch (e) { } }
 function canHear(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
 function canListen(it) { return !!audioSrc(it) || (HAS_TTS && !!LANGS[it.lang].tts && !!ttsText(it)); }
-let curAudio = null;
+let curAudio = null, PLAYER = null;
+/* Un seul lecteur réutilisé : l'iPhone n'autorise l'enchaînement automatique (verset après verset) que sur un lecteur déjà lancé par un toucher */
+function mkAudio(src) {
+  const a = PLAYER || (PLAYER = new Audio()); a.onended = a.onloadedmetadata = a.onerror = null; try { a.pause(); } catch (e) { }
+  a.src = src; a.playbackRate = 1;
+  a.onerror = () => { if (/^https?:/.test(src) && typeof toastAudio === 'function') toastAudio(); };
+  return a;
+}
 function hear(it, slow) {
   try {
     if (curAudio) { curAudio.pause(); curAudio = null; }
-    if (audioSrc(it)) { curAudio = new Audio(audioSrc(it)); curAudio.playbackRate = slow ? 0.7 : 1; curAudio.play().catch(() => { }); return true; }
+    if (audioSrc(it)) { curAudio = mkAudio(audioSrc(it)); curAudio.playbackRate = slow ? 0.7 : 1; curAudio.play().catch(() => { }); return true; }
     if (HAS_TTS && LANGS[it.lang].tts && ttsText(it)) {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(ttsText(it).replace(/…/g, ' '));
