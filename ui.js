@@ -288,11 +288,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V24', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V25', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Le Coran verset par verset', 'Nouveau mode « Versets » : une carte par verset, avec l’arabe, la phonétique et la traduction en français.'],
-  ['Change de mode quand tu veux', 'Pages, Texte et Versets restent en haut de l’écran, même quand tu fais défiler.']
+  ['Zoom dans les pages du Coran', 'Écarte deux doigts sur la page, ou touche la loupe. Le texte reste net.'],
+  ['Touche un verset pour arrêter', 'Pendant une récitation, toucher n’importe quel verset arrête le son.'],
+  ['Pages, Texte, Versets', 'Les trois boutons sont maintenant aussi en haut du mode Pages.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1436,41 +1437,42 @@ async function pageLeaf(p) {
     return `<div class="pl${x[3] ? ' c' : ''}"><span>${out.trimEnd()}</span></div>`;
   };
   const f = PGS.T[ti], S = TAJWEED.suras;
-  el.innerHTML = `<div class="pgh"><span class="qf" lang="ar">${S[f[0] - 1][0]}</span><span dir="ltr">Juz ${juzOf(p)}</span></div><div class="pgb" lang="ar" dir="rtl">${PGS.p[p - 1].map(x => x[0] === 'h' ? `<div class="pl hd"><b>${S[x[1] - 1][0]}</b></div>` : x[0] === 'b' ? `<div class="pl c bs"><span>${MUSH[1].v[0]}</span></div>` : line(x)).join('')}</div><div class="pgf" dir="ltr">${p}</div>`;
+  el.innerHTML = `<div class="pgh"><span class="qf" lang="ar">${S[f[0] - 1][0]}</span><button class="pgg" dir="ltr">${esc(S[f[0] - 1][1])} · page ${p}${I('chev')}</button><span dir="ltr">Juz ${juzOf(p)}</span></div><div class="pgb" lang="ar" dir="rtl">${PGS.p[p - 1].map(x => x[0] === 'h' ? `<div class="pl hd"><b>${S[x[1] - 1][0]}</b></div>` : x[0] === 'b' ? `<div class="pl c bs"><span>${MUSH[1].v[0]}</span></div>` : line(x)).join('')}</div><div class="pgf" dir="ltr">${p}</div>`;
   return el;
 }
 /* chaque ligne est ajustée à la largeur de la page, comme sur le papier : on n'écarte que les mots */
 function fitLeaf(el) {
-  const b = $('.pgb', el), W = b.clientWidth - 16, H = b.parentNode.parentNode.clientHeight - 96, big = (SET('qur').qs || 1) > 1.01, n = b.children.length;
+  const b = $('.pgb', el); el.classList.remove('zm'); b.style.width = ''; b.style.transform = ''; if (PZ > 1) b.style.width = b.offsetWidth * PZ + 'px'; el.classList.toggle('zm', PZ > 1); const W = b.clientWidth - 16, H = (b.parentNode.parentNode.clientHeight - 100) * PZ, big = (SET('qur').qs || 1) > 1.01, n = b.children.length;
   el.classList.toggle('gros', big); el.classList.toggle('few', n < 10); b.style.fontSize = '20px'; const L = $$('.pl:not(.hd)>span', b); L.forEach(x => { x.style.wordSpacing = x.style.fontSize = ''; });
   const nat = L.map(x => x.getBoundingClientRect().width || x.offsetWidth), wide = Math.max(...nat), sorted = [...nat].sort((x, y) => y - x);
   let F = Math.min(20 * W / wide * 1.05, 20 * W / (sorted[Math.min(2, sorted.length - 1)] || wide)); if (n < 10) F = Math.min(20 * W / wide, W / 11);
-  const lh = Math.max(F * 1.72, Math.min(F * 2.5, H / Math.max(15, n))); if (H / 15 < F * 1.72 && innerHeight > innerWidth) F = Math.max(F * .86, H / 15 / 1.72);
+  const lh = Math.max(F * 1.72, Math.min(F * 2.5, H / Math.max(15, n))); if (PZ === 1 && H / 15 < F * 1.72 && innerHeight > innerWidth) F = Math.max(F * .86, H / 15 / 1.72);
   b.style.setProperty('--lh', Math.round(Math.max(F * 1.72, Math.min(lh, F * 2.5))) + 'px');
   if (big) { b.style.fontSize = F * SET('qur').qs + 'px'; return; }
   b.style.fontSize = F + 'px';
   L.forEach((x, i) => { let w = nat[i] * F / 20; if (w > W) { x.style.fontSize = (W / w * .998) + 'em'; return; } if (x.parentNode.classList.contains('c')) return; const g = (x.textContent.match(/ /g) || []).length; if (g) x.style.wordSpacing = (W - w) / g + 'px'; });
 }
-let PG = null;
-function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); removeEventListener('resize', g.rs); removeEventListener('keydown', g.key); g.el.remove(); document.body.classList.remove('pgon'); if (/coran/.test(location.hash)) render(); }
+let PG = null, PZ = 1;
+const LOUPE = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/></svg>';
+function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); if (g.ro) g.ro.disconnect(); removeEventListener('keydown', g.key); g.el.remove(); document.body.classList.remove('pgon'); if (/coran/.test(location.hash)) render(); }
 async function pageRead(n, focus) {
-  closeSheet(); pageClose(); const pq = P('qur'), S = TAJWEED.suras, mark = (s, a) => { const l = pq.lastRead; if (!l || l.s !== s || l.a !== a) { pq.lastRead = { s, a }; save(); } };
+  closeSheet(); pageClose(); PZ = 1; const pq = P('qur'), S = TAJWEED.suras, mark = (s, a) => { const l = pq.lastRead; if (!l || l.s !== s || l.a !== a) { pq.lastRead = { s, a }; save(); } };
   pq.set = pq.set || {}; pq.set.mode = 'page'; save();
   const el = document.createElement('div'); el.id = 'pg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture par pages');
-  el.innerHTML = `<div class="pgt"><button class="btn ghost" id="pg-x" aria-label="Fermer">${I('x')}</button><button class="btn ghost" id="pg-t"></button><button class="btn ghost" id="pg-s" aria-label="Options">Aa</button></div><div class="stage"><p class="mut">Chargement…</p></div>
-    <div class="pgc"><button class="btn ghost" id="pg-n">${I('chev', 'bk')}Suivante</button><button class="btn" id="pg-p">${I('play')}Écouter</button><button class="btn ghost" id="pg-b">Précédente${I('chev')}</button></div>`;
-  document.body.appendChild(el); document.body.classList.add('pgon'); const st = $('.stage', el), me = PG = { el }; let cur = 0, busy = false, play = null, sel = null; const cache = new Map();
+  el.innerHTML = `<div class="pgt"><button class="btn ghost" id="pg-x" aria-label="Fermer">${I('x')}</button><button class="chip on">Pages</button><button class="chip" data-md="defile">Texte</button><button class="chip" data-md="brique">Versets</button><button class="btn ghost" id="pg-s" aria-label="Options">Aa</button></div><div class="stage"><p class="mut">Chargement…</p></div>
+    <div class="pgc"><button class="btn ghost" id="pg-n">${I('chev', 'bk')}Suivante</button><button class="btn sq" id="pg-p" aria-label="Écouter">${I('play')}</button><button class="btn ghost sq" id="pg-z" aria-label="Zoomer">${LOUPE}</button><button class="btn ghost" id="pg-b">Précédente${I('chev')}</button></div>`;
+  document.body.appendChild(el); document.body.classList.add('pgon'); const st = $('.stage', el), me = PG = { el }; let cur = 0, busy = false, play = null, sel = null, live = false, pinch = null; const cache = new Map();
   try { await Promise.all([loadPages(), document.fonts.load('20px QHafs', 'ا').catch(() => { })]); await document.fonts.ready; } catch (e) { st.innerHTML = '<p class="mut">Impossible de charger les pages. Ouvre-les une fois avec une connexion internet.</p>'; $('#pg-x', el).onclick = pageClose; return; }
   if (PG !== me) return;
   const leaf = async p => { if (p < 1 || p > 604) return null; if (!cache.has(p)) { const q = pageLeaf(p); cache.set(p, q); q.catch(() => cache.delete(p)); } return cache.get(p); };
   const hl = () => { $$('.pv.play', el).forEach(x => x.classList.remove('play')); if (sel) $$(`[data-pv="${sel}"]`, el).forEach(x => x.classList.add('play')); };
-  const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); } };
+  const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); l.scrollLeft = 1e5; } };
   /* feuilles posées : la page en cours dessus, les voisines prêtes dessous */
   const settle = async (p, s, a) => {
     const l = await leaf(p).catch(() => null); if (PG !== me) return; if (!l) { toast('Cette page n’est pas encore téléchargée', 2600); return false; }
     cur = p; st.querySelectorAll('.stage>p').forEach(x => x.remove()); put(l, 3); l.scrollTop = 0; $$('.leaf', st).forEach(x => { if (x !== l) { x.style.cssText = 'z-index:1;visibility:hidden'; if (Math.abs(+x.dataset.p - p) > 1) { x.remove(); cache.delete(+x.dataset.p); } } });
     const f = PGS.T[PGS.at[p - 1]], v = s ? [s, a] : (([...l.querySelectorAll('.pv')].map(x => x.dataset.pv.split(':').map(Number)))[0] || f); mark(v[0], v[1]);
-    $('#pg-t', el).innerHTML = `<b>${esc(S[(s || f[0]) - 1][1])}</b><small>page ${p} · juz ${juzOf(p)}</small>`; $('#pg-n', el).disabled = p >= 604; $('#pg-b', el).disabled = p <= 1; hl();
+    $('#pg-n', el).disabled = p >= 604; $('#pg-b', el).disabled = p <= 1; hl();
     for (const q of [p + 1, p - 1]) leaf(q).then(x => { if (x && PG === me && Math.abs(q - cur) === 1 && x.parentNode !== st) { put(x, 1); x.style.visibility = 'hidden'; } }).catch(() => { }); return true;
   };
   /* la feuille tourne autour de la reliure, à droite ; t = 0 posée, 1 tournée */
@@ -1481,36 +1483,50 @@ async function pageRead(n, focus) {
   const turn = async d => { if (busy || cur + d < 1 || cur + d > 604) return; busy = true; try { await leaf(cur + d); const T = await start(d); if (T) await finish(T, true); } catch (e) { toast('Cette page n’est pas encore téléchargée', 2600); } busy = false; };
   const go = async (s, a) => { const p = pageOf(s, a); if (p !== cur) { if (p === cur + 1 && !busy) await turn(1); else await settle(p, s, a); } mark(s, a); };
   /* écoute : verset après verset, la page tourne toute seule */
-  const btn = () => { $('#pg-p', el).innerHTML = play ? `${I('x')}Stop` : `${I('play')}Écouter`; };
-  const stop = () => { play = null; sel = null; qStop(); wake(false); btn(); hl(); };
-  const say = async (s, a, chain) => { qStop(); const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-    qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { sel = null; hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
+  const btn = () => { const b = $('#pg-p', el); b.innerHTML = I(play ? 'x' : 'play'); b.setAttribute('aria-label', play ? 'Arrêter' : 'Écouter'); };
+  const stop = () => { live = false; play = null; sel = null; qStop(); wake(false); btn(); hl(); };
+  const say = async (s, a, chain) => { qStop(); live = true; const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && PZ > 1) { const L = v.closest('.leaf'), q = v.getClientRects()[0], k = L.getBoundingClientRect(); L.scrollBy({ left: q.right - k.right + 24, top: q.top - k.top - k.height * .3, behavior: 'smooth' }); } else if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { live = false; sel = null; hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
     if (a < S[s - 1][3]) { const nx = verseSrc(s, a + 1); if (chain && !/^http/.test(nx)) fetch(nx).catch(() => { }); } };
   /* le doigt : on tire la page vers la droite pour avancer, vers la gauche pour revenir, comme un moushaf */
   let d0 = null, T = null, swiped = 0;
-  st.addEventListener('pointerdown', e => { if (busy || (e.pointerType === 'mouse' && e.button)) return; d0 = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false }; });
-  st.addEventListener('pointermove', e => { if (!d0 || e.pointerId !== d0.id) return; const dx = e.clientX - d0.x, dy = e.clientY - d0.y;
+  /* zoom : à deux doigts, ou avec la loupe. La page est recomposée en plus grand (texte net), puis se déplace au doigt */
+  const top = () => $(`.leaf[data-p="${cur}"]`, st);
+  const zoomTo = (z, fx, fy) => {
+    const L = top(); if (!L) return; const b = $('.pgb', L), q = b.getBoundingClientRect(), kx = (fx - q.left) / q.width, ky = (fy - q.top) / q.height; PZ = z < 1.08 ? 1 : Math.min(3.5, z);
+    $$('.leaf', st).forEach(fitLeaf); st.classList.toggle('z', PZ > 1); const n = b.getBoundingClientRect(); L.scrollLeft += n.left + kx * n.width - fx; L.scrollTop += n.top + ky * n.height - fy; $$('.leaf', st).forEach(x => { if (x !== L) x.scrollLeft = 1e5; });
+    const B = $('#pg-z', el); B.innerHTML = PZ > 1 ? `<b>×${PZ.toFixed(1).replace('.', ',').replace(',0', '')}</b>` : LOUPE; B.setAttribute('aria-label', PZ > 1 ? `Zoom ${PZ.toFixed(1)}, toucher pour changer` : 'Zoomer');
+  };
+  $('#pg-z', el).onclick = () => { const q = st.getBoundingClientRect(); zoomTo(PZ < 1.3 ? 1.5 : PZ < 1.9 ? 2.2 : 1, q.right - 20, q.top + 60); };
+  const two = e => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  st.addEventListener('touchstart', e => { if (e.touches.length !== 2 || (busy && !(d0 && d0.on))) return; e.preventDefault(); if (d0 && d0.on) return; d0 = null; const L = top(); if (!L) return; const m = two(e), b = $('.pgb', L), q = b.getBoundingClientRect(); pinch = { ...m, b, z: 1, x1: m.x, y1: m.y }; b.style.transformOrigin = `${m.x - q.left}px ${m.y - q.top}px`; }, { passive: false });
+  st.addEventListener('touchmove', e => { if (!pinch) return; e.preventDefault(); if (e.touches.length < 2) return; const m = two(e); pinch.z = Math.max(.85 / PZ, Math.min(3.8 / PZ, m.d / pinch.d)); pinch.x1 = m.x; pinch.y1 = m.y; pinch.b.style.transform = `translate(${m.x - pinch.x}px,${m.y - pinch.y}px) scale(${pinch.z})`; }, { passive: false });
+  const unpinch = e => { if (!pinch || e.touches.length > 1) return; const g = pinch; pinch = null; swiped = performance.now(); zoomTo(PZ * g.z, g.x1, g.y1); }; st.addEventListener('touchend', unpinch); st.addEventListener('touchcancel', unpinch);
+  st.addEventListener('gesturestart', e => e.preventDefault());
+  st.addEventListener('pointerdown', e => { if (busy || pinch || PZ > 1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button)) return; d0 = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false }; });
+  st.addEventListener('pointermove', e => { if (!d0 || pinch || e.pointerId !== d0.id) return; const dx = e.clientX - d0.x, dy = e.clientY - d0.y;
     if (!d0.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) { if (Math.abs(dy) > 24) d0 = null; return; } const d = dx > 0 ? 1 : -1; if (cur + d < 1 || cur + d > 604) { d0 = null; return; } d0.on = true; d0.d = d; busy = true; try { st.setPointerCapture(e.pointerId); } catch (x) { } const o = d0; start(d).then(q => { T = q; o.T = q; if (!q) { busy = false; if (d0 === o) d0 = null; } else if (o.up) o.up(); }).catch(() => { busy = false; d0 = null; }); }
     if (d0 && T) { const k = Math.max(0, Math.min(1, dx * d0.d / (st.clientWidth * .85))); T.t = T.d > 0 ? k : 1 - k; pose(T.l, T.t); } });
   const up = e => { const o = d0; if (!o || e.pointerId !== o.id) return; d0 = null; if (!o.on) return; swiped = performance.now(); const dx = (e.clientX - o.x) * o.d, v = dx / (performance.now() - o.t), done = e.type !== 'pointercancel' && (dx > st.clientWidth * .3 || (v > .35 && dx > 24)); const f = () => { const q = o.T; T = null; finish(q, done).then(() => { busy = false; }); }; if (done && play) stop(); if (o.T) f(); else o.up = f; };
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-  st.addEventListener('click', e => { if (performance.now() - swiped < 350) return; const v = e.target.closest('[data-pv]'); if (!v) return; if (sel === v.dataset.pv) { stop(); return; } const [s, a] = v.dataset.pv.split(':').map(Number); say(s, a, !!play); });
+  st.addEventListener('click', e => { if (performance.now() - swiped < 350) return; if (e.target.closest('.pgg')) { goSheet(); return; } const v = e.target.closest('[data-pv]'); if (!v) return; if (live) { stop(); return; } const [s, a] = v.dataset.pv.split(':').map(Number); say(s, a, false); });
   $('#pg-n', el).onclick = () => { if (play) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (play) stop(); turn(-1); }; $('#pg-x', el).onclick = pageClose;
   $('#pg-p', el).onclick = () => { if (play) { stop(); return; } const l = pq.lastRead, f = $$(`.leaf[data-p="${cur}"] .pv`, st)[0].dataset.pv.split(':').map(Number); const v = l && pageOf(l.s, l.a) === cur ? [l.s, l.a] : f; say(v[0], v[1], true); };
-  const refit = () => { $$('.leaf', st).forEach(fitLeaf); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; addEventListener('resize', me.rs);
+  const refit = () => { $$('.leaf', st).forEach(fitLeaf); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; me.ro = new ResizeObserver(me.rs); me.ro.observe(st);
   me.key = e => { if (!$('#sheet').hidden) return; if (e.key === 'ArrowLeft') turn(1); else if (e.key === 'ArrowRight') turn(-1); else if (e.key === 'Escape') pageClose(); }; addEventListener('keydown', me.key);
   const redo = async () => { const l = pq.lastRead; $$('.leaf', st).forEach(x => x.remove()); cache.clear(); await settle(cur, l.s, l.a); };
   const opt = (a, f, on) => a.map((x, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(f(x, i))}</option>`).join('');
-  $('#pg-t', el).onclick = () => { stop(); const l = pq.lastRead; openSheet(`<h2>Aller à…</h2><div class="pgo"><label>Sourate<select id="go-s">${opt(S, (x, i) => `${i + 1}. ${x[1]}`, l.s)}</select></label><label>Juz<select id="go-j">${opt(PGS.j, (x, i) => `Juz ${i + 1}`, juzOf(cur))}</select></label><label>Page (1 à 604)<input id="go-p" type="number" inputmode="numeric" min="1" max="604" value="${cur}"></label><button class="btn wide" id="go-ok">Aller à la page</button></div>`, r => {
+  const goSheet = () => { stop(); const l = pq.lastRead; openSheet(`<h2>Aller à…</h2><div class="pgo"><label>Sourate<select id="go-s">${opt(S, (x, i) => `${i + 1}. ${x[1]}`, l.s)}</select></label><label>Juz<select id="go-j">${opt(PGS.j, (x, i) => `Juz ${i + 1}`, juzOf(cur))}</select></label><label>Page (1 à 604)<input id="go-p" type="number" inputmode="numeric" min="1" max="604" value="${cur}"></label><button class="btn wide" id="go-ok">Aller à la page</button></div>`, r => {
     const to = (s, a) => { closeSheet(); settle(pageOf(s, a), s, a); }; $('#go-s', r).onchange = e => to(+e.target.value, 1); $('#go-j', r).onchange = e => to(...PGS.j[+e.target.value - 1]);
     $('#go-ok', r).onclick = () => { const p = Math.max(1, Math.min(604, Math.round(+$('#go-p', r).value) || cur)); closeSheet(); settle(p); }; $('#go-p', r).onkeydown = e => { if (e.key === 'Enter') $('#go-ok', r).click(); }; }); };
+  $('.pgt', el).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b) return; const l = pq.lastRead; pq.set.mode = b.dataset.md; save(); pageClose(); mushafRead(l.s, l.a - 1); });
   $('#pg-s', el).onclick = () => { const paint = () => { const big = (SET('qur').qs || 1) > 1.01; openSheet(`<h2>Affichage</h2><div class="card"><b>Taille du texte</b><div class="seg two"><button class="chip ${big ? '' : 'on'}" data-z="1">Page entière</button><button class="chip ${big ? 'on' : ''}" data-z="1.45">Grand texte</button></div><p class="mut" style="margin:10px 0 0">Page entière : les mêmes lignes que le moushaf de Médine. Grand texte : les mêmes pages, à faire défiler. Plan des pages : KFGQPC, via quran.ws (CC BY 4.0).</p></div>
       <div class="card"><b>Couleurs du tajwid</b><div class="seg two"><button class="chip ${tjOn() ? 'on' : ''}" data-c="1">Avec</button><button class="chip ${tjOn() ? '' : 'on'}" data-c="0">Sans</button></div></div>
       <div class="card"><b>Mode de lecture</b><div class="seg"><button class="chip on">Pages</button><button class="chip" data-sc="defile">Texte</button><button class="chip" data-sc="brique">Versets</button></div><p class="mut" style="margin:10px 0 0">Versets : une carte par verset, avec la phonétique et la traduction.</p></div><button class="btn wide" id="pg-rc">${I('mic')}Réciter cette sourate et me vérifier</button>`, r => {
       r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.qs = +z.dataset.z; save(); qSizeApply(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = e.target.closest('[data-sc]').dataset.sc; save(); closeSheet(); pageClose(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); pageClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
   const l = pq.lastRead, s = n || (l ? l.s : 1), a = n ? (focus || 0) + 1 : l ? l.a || 1 : 1; await settle(pageOf(s, a), s, a);
   if (focus && PG === me) { sel = s + ':' + a; hl(); setTimeout(() => { if (sel === s + ':' + a && !play) { sel = null; hl(); } }, 1800); }
-  if (!pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Fais glisser la page vers la droite pour la tourner. Touche un verset pour l’écouter.', 5200); }
+  if (!pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Glisse vers la droite pour tourner la page. Touche un verset pour l’écouter, retouche pour arrêter. Écarte deux doigts pour zoomer.', 5200); }
 }
 /* montre un verset : centré s'il tient à l'écran, sinon depuis son début */
 const seeV = (el, s) => el.scrollIntoView({ block: el.getBoundingClientRect().height > innerHeight * .5 ? 'start' : 'center', behavior: s ? 'smooth' : 'auto' });
@@ -1525,7 +1541,7 @@ function mushafRead(n, focus) {
     <div class="qszrow">${brk ? `<span class="bkt"><button class="chip ${SET('qur').bkT !== false ? 'on' : ''}" data-bk="bkT">Phonétique</button><button class="chip ${SET('qur').bkF !== false ? 'on' : ''}" data-bk="bkF">Traduction</button></span>` : ''}${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="${brk ? 'briques' : 'mushaf'}" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
       $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
-      let on = false; const setP = v => { on = v; const b = $('#mr-all', r); b.innerHTML = I(v ? 'x' : 'play'); b.setAttribute('aria-label', v ? 'Arrêter' : 'Écouter'); }, halt = () => { qStop(); wake(false); setP(false); $$('.mv.play', r).forEach(x => x.classList.remove('play')); };
+      let on = false, one = false; const setP = v => { on = v; one = false; const b = $('#mr-all', r); b.innerHTML = I(v ? 'x' : 'play'); b.setAttribute('aria-label', v ? 'Arrêter' : 'Écouter'); }, halt = () => { qStop(); wake(false); setP(false); $$('.mv.play', r).forEach(x => x.classList.remove('play')); };
       $('.mbar', r).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b || b.classList.contains('on')) return; halt(); const pq = P('qur'), l = pq.lastRead; pq.set = pq.set || {}; pq.set.mode = b.dataset.md; save(); mushafRead(n, l && l.s === n ? l.a - 1 : 0); });
       r.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const pq = P('qur'), k = b.dataset.bk, v = SET('qur')[k] === false; pq.set = pq.set || {}; pq.set[k] = v; save(); b.classList.toggle('on', v); $('#mr-txt', r).classList.toggle('no-' + k, !v); });
       $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
@@ -1542,7 +1558,7 @@ function mushafRead(n, focus) {
         else $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
         if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => { if (focus) seeV(fv); }, 60); } }
         { const pane = $('#sheet .pane'); let st = 0; const on = () => { clearTimeout(st); st = setTimeout(() => { if (!r.isConnected || $('#sheet').hidden) { pane.removeEventListener('scroll', on); return; } const y = pane.getBoundingClientRect().top + 110, vs = $$('[data-mv]', r); let a = 0, b = vs.length - 1; while (a < b) { const c = (a + b) >> 1; if (vs[c].getBoundingClientRect().bottom < y) a = c + 1; else b = c; } mark(a); }, 350); }; setTimeout(() => pane.addEventListener('scroll', on, { passive: true }), 700); }
-        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv, was = v.classList.contains('play') && curAudio && !curAudio.paused; mark(i); halt(); if (was) return; $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => v.classList.remove('play')); });
+        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv, was = on || one; halt(); if (was) return; mark(i); one = true; $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { one = false; v.classList.remove('play'); }); });
         $('#mr-all', r).onclick = () => { if (on) { halt(); return; } qStop(); wake(true); setP(true); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) { if (tk === QSEQ) { wake(false); setP(false); } return; } mark(i); const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); seeV(el, true); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; const l = P('qur').lastRead; go(l && l.s === n && l.a <= m.v.length ? l.a - 1 : 0); };
       }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr" lang="fr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
     });

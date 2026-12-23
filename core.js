@@ -207,7 +207,7 @@ function audioMode(t) { try { if (navigator.audioSession && navigator.audioSessi
 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) try { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async c => { audioMode('play-and-record'); const s = await g(c); MICS.push(s); return s; }; } catch (e) { }
 const micLive = () => { MICS = MICS.filter(s => s.getTracks().some(t => t.readyState === 'live')); return MICS.length > 0; };
 function solidPlayer(a) {
-  const native = a.play.bind(a), blobs = new Map(); let turn = 0; a.preload = 'auto'; a.setAttribute('playsinline', '');
+  const native = a.play.bind(a), blobs = new Map(); let turn = 0; const hush = a.pause.bind(a); a.pause = () => { turn++; hush(); }; a.preload = 'auto'; a.setAttribute('playsinline', '');
   a.play = () => { const my = ++turn, src = a._want || a.src, mine = () => my === turn && (a._want || a.src) === src; if (!micLive()) audioMode('playback'); const own = !/^(https?:|blob:|data:)/.test(src);
     return new Promise((res, rej) => {
       let done = false, tried = !own; const ok = () => { if (!done) { done = true; clear(); res(); } }, ko = e => { if (!done) { done = true; clear(); rej(e); } };
