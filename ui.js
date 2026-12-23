@@ -288,12 +288,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V26', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V27', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Un seul bouton de lecture', 'Il s’allume dès qu’un verset joue, que tu touches le verset ou le bouton. Touche l’un ou l’autre pour arrêter.'],
-  ['Zoom fluide', 'La page suit tes doigts sans se recomposer, et le texte redevient net dès que tu lâches.'],
-  ['Page entière par défaut', 'Le mode Pages s’ouvre toujours sur la page entière. La taille choisie dans Texte ne le change plus.']
+  ['Pages, Texte, Versets : instantané', 'Les trois modes se préparent en arrière-plan. Tu passes de l’un à l’autre sans attendre, au même verset.'],
+  ['Zoom net', 'Quand tu lâches les doigts, le texte est redessiné en grand, bien net.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -320,6 +319,7 @@ function renderQuran() {
       ${tl('find', 'ear', 'Trouver un verset', 'Récite, l’appli cherche')}${tl('quiz', 'trophy', 'Quiz', 'La suite du verset')}
       ${tl('vocab', 'cards', 'Vocabulaire', 'Les mots fréquents')}${tl('roots', 'gram', 'Les racines', 'Familles de mots')}${tl('t:audio', 'ear', 'Mains libres', 'Réviser à l’oreille')}${tl('t:sons', 'speak', 'Sons difficiles', 'ع ء, ح ه, ق ك…')}${tl('t:trace', 'abc', 'Tracer', 'Écrire les lettres')}${tl('t:rec', 'mic', 'Ta voix', 'Enregistre-toi')}</div>
     ${window.QURAN ? `<h3 class="sec-t">Sourates mot à mot</h3><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>` : ''}</div>`;
+  readerWarm(last ? last.s : 1);
   RUG.mihrab($('.mih canvas', V), W, Math.min(2, devicePixelRatio || 1), Mr);
   $('#qs-f').oninput = e => { const q = norm(e.target.value); $('#qs-l').innerHTML = (q ? S.map((x, i) => i + 1).filter(n => norm([n, S[n - 1][1], S[n - 1][2], S[n - 1][0]].join(' ')).includes(q)) : quick).map(sr).join('') || '<p class="mut">Aucune sourate trouvée.</p>'; };
   V.onclick = e => {
@@ -1441,8 +1441,9 @@ async function pageLeaf(p) {
   return el;
 }
 /* chaque ligne est ajustée à la largeur de la page, comme sur le papier : on n'écarte que les mots */
+const plain = s => { s.position = s.left = s.top = s.margin = s.width = s.zoom = ''; };
 function fitLeaf(el) {
-  const b = $('.pgb', el); const W = b.clientWidth - 16, H = b.parentNode.parentNode.clientHeight - 100, gt = SET('qur').pgQ || 1, big = gt > 1.01, n = b.children.length;
+  const b = $('.pgb', el); plain(b.style); const W = b.clientWidth - 16, H = b.parentNode.parentNode.clientHeight - 100, gt = SET('qur').pgQ || 1, big = gt > 1.01, n = b.children.length;
   el.classList.toggle('gros', big); el.classList.toggle('few', n < 10); b.style.transition = 'none'; b.style.transform = ''; b.style.fontSize = '20px'; const L = $$('.pl:not(.hd)>span', b); L.forEach(x => { x.style.wordSpacing = x.style.fontSize = ''; });
   const nat = L.map(x => x.getBoundingClientRect().width || x.offsetWidth), wide = Math.max(...nat), sorted = [...nat].sort((x, y) => y - x);
   let F = Math.min(20 * W / wide * 1.05, 20 * W / (sorted[Math.min(2, sorted.length - 1)] || wide)); if (n < 10) F = Math.min(20 * W / wide, W / 11);
@@ -1457,37 +1458,40 @@ const STOPI = '<svg class="i" viewBox="0 0 24 24"><path fill="currentColor" d="M
 /* le bouton de lecture suit tout ce qui joue : un verset touché ou une lecture enchaînée */
 const playBtn = (b, v) => { b.innerHTML = v ? STOPI : I('play'); b.classList.toggle('live', v); b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Arrêter' : 'Écouter'); };
 const LOUPE = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/></svg>';
-function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); if (g.ro) g.ro.disconnect(); removeEventListener('keydown', g.key); g.el.remove(); document.body.classList.remove('pgon'); if (/coran/.test(location.hash)) render(); }
-async function pageRead(n, focus) {
-  closeSheet(); pageClose(); PZ = 1; const pq = P('qur'), S = TAJWEED.suras, mark = (s, a) => { const l = pq.lastRead; if (!l || l.s !== s || l.a !== a) { pq.lastRead = { s, a }; save(); } };
-  pq.set = pq.set || {}; pq.set.mode = 'page'; save();
-  const el = document.createElement('div'); el.id = 'pg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture par pages');
+function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); if (g.ro) g.ro.disconnect(); removeEventListener('keydown', g.key); g.el.remove(); if (!RD || RD.el.classList.contains('off')) document.body.classList.remove('pgon'); }
+async function pageRead(n, focus, warm) {
+  if (!warm) closeSheet(); if (PG && PG.tj === tjOn()) { if (warm) return; if (PG.show) { PG.show(n, focus); return; } PG.want = [n, focus]; PG.el.classList.remove('off'); document.body.classList.add('pgon'); if (RD) RD.hide(); return; }
+  pageClose(); PZ = 1; const pq = P('qur'), S = TAJWEED.suras, off = () => el.classList.contains('off'), mark = (s, a) => { if (off()) return; const l = pq.lastRead; if (!l || l.s !== s || l.a !== a) { pq.lastRead = { s, a }; save(); } };
+  pq.set = pq.set || {}; if (!warm) { pq.set.mode = 'page'; save(); }
+  const el = document.createElement('div'); el.id = 'pg'; if (warm) el.className = 'off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture par pages');
   el.innerHTML = `<div class="pgt"><button class="btn ghost" id="pg-x" aria-label="Fermer">${I('x')}</button><button class="chip on">Pages</button><button class="chip" data-md="defile">Texte</button><button class="chip" data-md="brique">Versets</button><button class="btn ghost" id="pg-s" aria-label="Options">Aa</button></div><div class="stage"><p class="mut">Chargement…</p></div>
     <div class="pgc"><button class="btn ghost" id="pg-n">${I('chev', 'bk')}Suivante</button><button class="btn sq" id="pg-p" aria-label="Écouter">${I('play')}</button><button class="btn ghost sq" id="pg-z" aria-label="Zoomer">${LOUPE}</button><button class="btn ghost" id="pg-b">Précédente${I('chev')}</button></div>`;
-  document.body.appendChild(el); document.body.classList.add('pgon'); const st = $('.stage', el), me = PG = { el }; let cur = 0, busy = false, play = null, sel = null, live = false, pinch = null; const cache = new Map();
-  try { await Promise.all([loadPages(), document.fonts.load('20px QHafs', 'ا').catch(() => { })]); await document.fonts.ready; } catch (e) { st.innerHTML = '<p class="mut">Impossible de charger les pages. Ouvre-les une fois avec une connexion internet.</p>'; $('#pg-x', el).onclick = pageClose; return; }
+  document.body.appendChild(el); if (!warm) { document.body.classList.add('pgon'); if (RD) RD.hide(); } const st = $('.stage', el), me = PG = { el, tj: tjOn() }; let cur = 0, busy = false, play = null, sel = null, live = false, pinch = null; const cache = new Map();
+  try { await Promise.all([loadPages(), document.fonts.load('20px QHafs', 'ا').catch(() => { })]); await document.fonts.ready; } catch (e) { st.innerHTML = '<p class="mut">Impossible de charger les pages. Ouvre-les une fois avec une connexion internet.</p>'; $('#pg-x', el).onclick = () => { pageClose(); readerClose(); }; if (warm && off()) pageClose(); return; }
   if (PG !== me) return;
   const leaf = async p => { if (p < 1 || p > 604) return null; if (!cache.has(p)) { const q = pageLeaf(p); cache.set(p, q); q.catch(() => cache.delete(p)); } return cache.get(p); };
   const hl = () => { $$('.pv.play', el).forEach(x => x.classList.remove('play')); if (sel) $$(`[data-pv="${sel}"]`, el).forEach(x => x.classList.add('play')); };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ZMAX = 3.5, top = () => $(`.leaf[data-p="${cur}"]`, st), two = e => { const [a, b] = e.touches, q = st.getBoundingClientRect(), o = $('.leaf', st).offsetLeft; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left - o, y: (a.clientY + b.clientY) / 2 - q.top }; };
   let glide = 0, pan = null, raf = 0;
-  const paint1 = L => { const g = L.z; $('.pgb', L).style.transform = g.z === 1 && !g.x && !g.y ? '' : `translate3d(${g.x.toFixed(2)}px,${g.y.toFixed(2)}px,0) scale(${g.z.toFixed(4)})`; };
+  const paint1 = L => { const g = L.z, k = g.b || 1, s = $('.pgb', L).style; s.transform = k > 1 ? `translate(${((g.ox + g.x) / k).toFixed(3)}px,${((g.oy + g.y) / k).toFixed(3)}px)${g.z === k ? '' : ` scale(${(g.z / k).toFixed(5)})`}` : g.z === 1 && !g.x && !g.y ? '' : `translate(${g.x.toFixed(2)}px,${g.y.toFixed(2)}px) scale(${g.z.toFixed(4)})`; };
+  /* « crisp » : la page posée passe d'une image agrandie à du vrai texte à cette taille, exactement au même endroit */
+  const crisp = L => { const g = L.z, s = $('.pgb', L).style; s.transition = 'none'; s.willChange = ''; if (g.z > 1) { if (g.b !== g.z) { g.b = g.z; s.position = 'absolute'; s.left = s.top = '0'; s.margin = '0'; s.width = g.w + 'px'; s.zoom = g.z; } } else if (g.b) { g.b = 0; plain(s); } paint1(L); };
   const draw = L => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint1(L); }); };
   /* limites : la page couvre toujours l'écran, on ne peut pas la perdre */
   const bound = (g, x, y) => { const w = g.w * g.z, h = g.h * g.z, ax = (a, lo, hi) => Math.max(lo, Math.min(hi, a)); const X = w > g.W - 12 ? ax(x, g.W - 8 - w - g.ox, 8 - g.ox) : (g.W - w) / 2 - g.ox, Y = h > g.H - 60 ? ax(y, g.H - 10 - h - g.oy, 56 - g.oy) : 48 + (g.H - 48 - h) / 2 - g.oy; return { x: X, y: Y, ex: x - X, ey: y - Y }; };
   /* pendant le geste la page est une image (fluide) ; au repos elle est redessinée nette */
-  const soft = L => { clearTimeout(L.zt); const b = $('.pgb', L); b.style.transition = 'none'; b.style.willChange = 'transform'; }, sharp = L => { clearTimeout(L.zt); L.zt = setTimeout(() => { $('.pgb', L).style.willChange = ''; }, 260); };
-  const ease = (L, ms) => { const g = L.z, b = $('.pgb', L), q = g.z === 1 ? { x: 0, y: 0 } : bound(g, g.x, g.y); g.x = q.x; g.y = q.y; cancelAnimationFrame(raf); raf = 0; void b.offsetWidth; b.style.transition = calm ? 'none' : `transform ${ms}ms cubic-bezier(.2,.7,.2,1)`; paint1(L); L.zt && clearTimeout(L.zt); L.zt = setTimeout(() => { b.style.transition = ''; b.style.willChange = ''; }, ms + 260); };
+  const soft = L => { clearTimeout(L.zt); const b = $('.pgb', L); b.style.transition = 'none'; b.style.willChange = 'transform'; }, sharp = L => { clearTimeout(L.zt); L.zt = setTimeout(() => crisp(L), 60); };
+  const ease = (L, ms) => { const g = L.z, b = $('.pgb', L), q = g.z === 1 ? { x: 0, y: 0 } : bound(g, g.x, g.y); g.x = q.x; g.y = q.y; cancelAnimationFrame(raf); raf = 0; void b.offsetWidth; b.style.transition = calm ? 'none' : `transform ${ms}ms cubic-bezier(.2,.7,.2,1)`; paint1(L); L.zt && clearTimeout(L.zt); L.zt = setTimeout(() => { if (!pinch && !(pan && pan.on)) crisp(L); }, ms + 20); };
   /* mesure la page posée, et la place en haut à droite si on est zoomé */
-  const home = L => { const b = $('.pgb', L), g = L.z = { z: PZ, x: 0, y: 0, ox: b.offsetLeft, oy: b.offsetTop - (PZ > 1 ? 0 : L.scrollTop), w: b.offsetWidth, h: b.offsetHeight, W: L.clientWidth, H: L.clientHeight }; L.classList.toggle('zm', PZ > 1); if (PZ > 1) { L.scrollTop = 0; const q = bound(g, -1e6, 1e6); g.x = q.x; g.y = q.y; } b.style.transition = 'none'; paint1(L); return g; };
+  const home = L => { const b = $('.pgb', L); clearTimeout(L.zt); plain(b.style); b.style.transition = 'none'; b.style.transform = ''; const g = L.z = { z: PZ, x: 0, y: 0, ox: b.offsetLeft, oy: b.offsetTop - (PZ > 1 ? 0 : L.scrollTop), w: b.offsetWidth, h: b.offsetHeight, W: L.clientWidth, H: L.clientHeight }; L.classList.toggle('zm', PZ > 1); if (PZ > 1) { L.scrollTop = 0; const q = bound(g, -1e6, 1e6); g.x = q.x; g.y = q.y; crisp(L); } else paint1(L); return g; };
   const level = z => { PZ = z; st.classList.toggle('z', z > 1); const L = top(); L.classList.toggle('zm', z > 1); const B = $('#pg-z', el); B.innerHTML = z > 1 ? `<b>×${z.toFixed(1).replace('.', ',').replace(',0', '')}</b>` : LOUPE; B.setAttribute('aria-label', z > 1 ? 'Changer le zoom' : 'Zoomer'); setTimeout(() => { if (PG === me && !pinch) $$('.leaf', st).forEach(x => { if (x !== top()) home(x); }); }, 420); };
   const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); home(l); } };
   /* feuilles posées : la page en cours dessus, les voisines prêtes dessous */
   const settle = async (p, s, a) => {
-    const l = await leaf(p).catch(() => null); if (PG !== me) return; if (!l) { toast('Cette page n’est pas encore téléchargée', 2600); return false; }
+    const l = await leaf(p).catch(() => null); if (PG !== me) return; if (!l) { if (!off()) toast('Cette page n’est pas encore téléchargée', 2600); return false; }
     cur = p; st.querySelectorAll('.stage>p').forEach(x => x.remove()); put(l, 3); if (!l.z || l.z.z !== PZ) home(l); if (PZ === 1) l.scrollTop = 0; $$('.leaf', st).forEach(x => { if (x !== l) { x.style.cssText = 'z-index:1;visibility:hidden'; if (Math.abs(+x.dataset.p - p) > 1) { x.remove(); cache.delete(+x.dataset.p); } } });
-    const f = PGS.T[PGS.at[p - 1]], v = s ? [s, a] : (([...l.querySelectorAll('.pv')].map(x => x.dataset.pv.split(':').map(Number)))[0] || f); mark(v[0], v[1]);
+    const f = PGS.T[PGS.at[p - 1]], v = s ? [s, a] : (([...l.querySelectorAll('.pv')].map(x => x.dataset.pv.split(':').map(Number)))[0] || f); mark(v[0], v[1]); readyRest();
     $('#pg-n', el).disabled = p >= 604; $('#pg-b', el).disabled = p <= 1; hl();
     for (const q of [p + 1, p - 1]) leaf(q).then(x => { if (x && PG === me && Math.abs(q - cur) === 1 && x.parentNode !== st) { put(x, 1); x.style.visibility = 'hidden'; } }).catch(() => { }); return true;
   };
@@ -1500,7 +1504,7 @@ async function pageRead(n, focus) {
   /* écoute : verset après verset, la page tourne toute seule */
   const btn = () => { playBtn($('#pg-p', el), live); };
   const stop = () => { live = false; play = null; sel = null; qStop(); wake(false); btn(); hl(); };
-  const say = async (s, a, chain) => { qStop(); live = true; const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && PZ > 1) { const L = v.closest('.leaf'), q = v.getClientRects()[0], k = L.getBoundingClientRect(), g = L.z; if (!pinch && !pan) { cancelAnimationFrame(glide); g.x -= q.right - k.right + 24; g.y -= q.top - k.top - k.height * .3; soft(L); ease(L, 420); } } else if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  const say = async (s, a, chain) => { qStop(); live = true; const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && PZ > 1) { const L = v.closest('.leaf'), g = L.z, B = $('.pgb', L), kk = g.w * g.z / B.getBoundingClientRect().width, q0 = v.getClientRects()[0], q = { right: q0.right * kk, top: q0.top * kk }, k = L.getBoundingClientRect(); if (!pinch && !pan) { cancelAnimationFrame(glide); g.x -= q.right - k.right + 24; g.y -= q.top - k.top - k.height * .3; soft(L); ease(L, 420); } } else if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { live = false; sel = null; btn(); hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
     if (a < S[s - 1][3]) { const nx = verseSrc(s, a + 1); if (chain && !/^http/.test(nx)) fetch(nx).catch(() => { }); } };
   /* le doigt : on tire la page vers la droite pour avancer, vers la gauche pour revenir, comme un moushaf */
@@ -1534,60 +1538,103 @@ async function pageRead(n, focus) {
   const up = e => { const o = d0; if (!o || e.pointerId !== o.id) return; d0 = null; if (!o.on) return; swiped = performance.now(); const dx = (e.clientX - o.x) * o.d, v = dx / (performance.now() - o.t), done = e.type !== 'pointercancel' && (dx > st.clientWidth * .3 || (v > .35 && dx > 24)); const f = () => { const q = o.T; T = null; finish(q, done).then(() => { busy = false; }); }; if (done && live) stop(); if (o.T) f(); else o.up = f; };
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   st.addEventListener('click', e => { if (performance.now() - swiped < 350) return; if (e.target.closest('.pgg')) { goSheet(); return; } const v = e.target.closest('[data-pv]'); if (!v) return; if (live) { stop(); return; } const [s, a] = v.dataset.pv.split(':').map(Number); say(s, a, false); });
-  $('#pg-n', el).onclick = () => { if (live) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (live) stop(); turn(-1); }; $('#pg-x', el).onclick = pageClose;
+  $('#pg-n', el).onclick = () => { if (live) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (live) stop(); turn(-1); }; $('#pg-x', el).onclick = readerClose;
   $('#pg-p', el).onclick = () => { if (live) { stop(); return; } const l = pq.lastRead, f = $$(`.leaf[data-p="${cur}"] .pv`, st)[0].dataset.pv.split(':').map(Number); const v = l && pageOf(l.s, l.a) === cur ? [l.s, l.a] : f; say(v[0], v[1], true); };
   const refit = () => { $$('.leaf', st).forEach(l => { fitLeaf(l); home(l); }); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; me.ro = new ResizeObserver(me.rs); me.ro.observe(st);
-  me.key = e => { if (!$('#sheet').hidden) return; if (e.key === 'ArrowLeft') turn(1); else if (e.key === 'ArrowRight') turn(-1); else if (e.key === 'Escape') pageClose(); }; addEventListener('keydown', me.key);
+  me.key = e => { if (off() || !$('#sheet').hidden) return; if (e.key === 'ArrowLeft') turn(1); else if (e.key === 'ArrowRight') turn(-1); else if (e.key === 'Escape') readerClose(); }; addEventListener('keydown', me.key);
   const redo = async () => { const l = pq.lastRead; $$('.leaf', st).forEach(x => x.remove()); cache.clear(); await settle(cur, l.s, l.a); };
   const opt = (a, f, on) => a.map((x, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(f(x, i))}</option>`).join('');
   const goSheet = () => { stop(); const l = pq.lastRead; openSheet(`<h2>Aller à…</h2><div class="pgo"><label>Sourate<select id="go-s">${opt(S, (x, i) => `${i + 1}. ${x[1]}`, l.s)}</select></label><label>Juz<select id="go-j">${opt(PGS.j, (x, i) => `Juz ${i + 1}`, juzOf(cur))}</select></label><label>Page (1 à 604)<input id="go-p" type="number" inputmode="numeric" min="1" max="604" value="${cur}"></label><button class="btn wide" id="go-ok">Aller à la page</button></div>`, r => {
     const to = (s, a) => { closeSheet(); settle(pageOf(s, a), s, a); }; $('#go-s', r).onchange = e => to(+e.target.value, 1); $('#go-j', r).onchange = e => to(...PGS.j[+e.target.value - 1]);
     $('#go-ok', r).onclick = () => { const p = Math.max(1, Math.min(604, Math.round(+$('#go-p', r).value) || cur)); closeSheet(); settle(p); }; $('#go-p', r).onkeydown = e => { if (e.key === 'Enter') $('#go-ok', r).click(); }; }); };
-  $('.pgt', el).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b) return; const l = pq.lastRead; pq.set.mode = b.dataset.md; save(); pageClose(); mushafRead(l.s, l.a - 1); });
+  $('.pgt', el).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b) return; const l = pq.lastRead; stop(); pq.set.mode = b.dataset.md; save(); mushafRead(l.s, l.a - 1); });
   $('#pg-s', el).onclick = () => { const paint = () => { const big = (SET('qur').pgQ || 1) > 1.01; openSheet(`<h2>Affichage</h2><div class="card"><b>Taille du texte</b><div class="seg two"><button class="chip ${big ? '' : 'on'}" data-z="1">Page entière</button><button class="chip ${big ? 'on' : ''}" data-z="1.45">Grand texte</button></div><p class="mut" style="margin:10px 0 0">Page entière : les mêmes lignes que le moushaf de Médine. Grand texte : les mêmes pages, à faire défiler. Plan des pages : KFGQPC, via quran.ws (CC BY 4.0).</p></div>
       <div class="card"><b>Couleurs du tajwid</b><div class="seg two"><button class="chip ${tjOn() ? 'on' : ''}" data-c="1">Avec</button><button class="chip ${tjOn() ? '' : 'on'}" data-c="0">Sans</button></div></div>
       <div class="card"><b>Mode de lecture</b><div class="seg"><button class="chip on">Pages</button><button class="chip" data-sc="defile">Texte</button><button class="chip" data-sc="brique">Versets</button></div><p class="mut" style="margin:10px 0 0">Versets : une carte par verset, avec la phonétique et la traduction.</p></div><button class="btn wide" id="pg-rc">${I('mic')}Réciter cette sourate et me vérifier</button>`, r => {
-      r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.pgQ = +z.dataset.z; save(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = e.target.closest('[data-sc]').dataset.sc; save(); closeSheet(); pageClose(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); pageClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
-  const l = pq.lastRead, s = n || (l ? l.s : 1), a = n ? (focus || 0) + 1 : l ? l.a || 1 : 1; await settle(pageOf(s, a), s, a);
-  if (focus && PG === me) { sel = s + ':' + a; hl(); setTimeout(() => { if (sel === s + ':' + a && !play) { sel = null; hl(); } }, 1800); }
-  if (!pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Glisse vers la droite pour tourner la page. Touche un verset pour l’écouter, retouche pour arrêter. Écarte deux doigts pour zoomer.', 5200); }
+      r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.pgQ = +z.dataset.z; save(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); me.tj = tjOn(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = e.target.closest('[data-sc]').dataset.sc; save(); closeSheet(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); readerClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
+  const flash = (s, a) => { sel = s + ':' + a; hl(); setTimeout(() => { if (sel === s + ':' + a && !live) { sel = null; hl(); } }, 1800); };
+  /* après chaque page, prépare Texte et Versets de la sourate en cours */
+  let rr = 0; function readyRest() { clearTimeout(rr); rr = setTimeout(() => later(() => { if (PG !== me || off() || busy || live || pinch || pan) return; const l = pq.lastRead; if (l) readerFor(l.s).prep(l.a - 1); }), 700); }
+  const open = async (n, focus) => { const l = pq.lastRead, s = n || (l ? l.s : 1), a = n ? (focus || 0) + 1 : l ? l.a || 1 : 1, p = pageOf(s, a); if (PZ > 1) { level(1); home(top()); } if (p === cur) { mark(s, a); readyRest(); } else await settle(p, s, a); if (focus && PG === me && !off()) flash(s, a);
+    if (!off() && !pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Glisse vers la droite pour tourner la page. Touche un verset pour l’écouter, retouche pour arrêter. Écarte deux doigts pour zoomer.', 5200); } };
+  me.hide = () => { if (live) stop(); el.classList.add('off'); el.setAttribute('aria-hidden', 'true'); if (!RD || RD.el.classList.contains('off')) document.body.classList.remove('pgon'); };
+  me.show = (n, focus) => { pq.set.mode = 'page'; save(); el.classList.remove('off'); el.removeAttribute('aria-hidden'); document.body.classList.add('pgon'); if (RD) RD.hide(); open(n, focus); };
+  me.prep = (s, a) => { if (!off() || busy) return; const p = pageOf(s, a); if (p !== cur) settle(p, s, a); };
+  await open(n, focus); if (PG === me && me.want) { const w = me.want; me.want = null; me.show(...w); }
 }
-/* montre un verset : centré s'il tient à l'écran, sinon depuis son début */
-const seeV = (el, s) => el.scrollIntoView({ block: el.getBoundingClientRect().height > innerHeight * .5 ? 'start' : 'center', behavior: s ? 'smooth' : 'auto' });
+/* Texte et Versets : les deux vues d'une sourate restent construites côte à côte, changer de mode ne fait que montrer l'autre.
+   Chaque vue est bâtie par morceaux, en commençant par le verset voulu ; le reste se remplit entre deux images. */
+let RD = null;
+const later = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 900 }) : setTimeout(f, 120);
+function readerDrop() { if (RD) { const g = RD; RD = null; g.dead = true; g.hide(); g.el.remove(); } if (PG) pageClose(); }
+function readerClose() { if (RD) RD.hide(); if (PG && PG.hide) PG.hide(); else pageClose(); if (/coran/.test(location.hash)) setTimeout(render, 60); }
+/* prépare en arrière-plan ce que l'on va sans doute ouvrir */
+function readerWarm(s) { if (!window.TAJWEED) return; later(() => { Promise.all([loadPages(), loadSura(s), loadSura(1), loadFr(s), document.fonts.load('20px QHafs', 'ا')]).catch(() => { }); }); }
+addEventListener('hashchange', () => { if (!/coran/.test(location.hash) && (RD || PG)) readerDrop(); });
+function readerMake(n) {
+  const [ar, tr, fr] = TAJWEED.suras[n - 1], el = document.createElement('div'), me = { el, n, tj: tjOn() }; el.id = 'rd'; el.className = 'off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture');
+  const head = k => `<button class="mini" data-x="back">${I('chev', 'bk')}Toutes les sourates</button><h2><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut">${esc(fr)} · sourate ${n}</p>
+    <div class="rdb"><button class="btn ghost" data-x="leg">${I('star')}Couleurs</button><button class="btn ghost" data-x="loop">${I('ear')}Boucle</button></div><button class="btn wide" data-x="rc">${I('mic')}Réciter et me vérifier</button>
+    <div class="qszrow">${k === 'brique' ? `<span class="bkt"><button class="chip ${SET('qur').bkT !== false ? 'on' : ''}" data-bk="bkT">Phonétique</button><button class="chip ${SET('qur').bkF !== false ? 'on' : ''}" data-bk="bkF">Traduction</button></span>` : ''}${qSizeHTML()}</div>`;
+  el.innerHTML = `<div class="mbar"><button class="btn ghost sq" data-x="close" aria-label="Fermer">${I('x')}</button><button class="chip" data-md="page">Pages</button><button class="chip" data-md="defile">Texte</button><button class="chip" data-md="brique">Versets</button><button class="btn sq" id="mr-all" aria-label="Écouter">${I('play')}</button></div>
+    <div class="rds">${['defile', 'brique'].map(k => `<div class="rdp" data-v="${k}">${head(k)}<div class="rdt ${k === 'brique' ? 'briques' : 'mushaf'}"><p class="mut">Chargement…</p></div></div>`).join('')}</div>`;
+  document.body.appendChild(el);
+  let mode = '', on = false, one = false; const N = TAJWEED.suras[n - 1][3], shown = () => !el.classList.contains('off'), pq = () => { const p = P('qur'); p.set = p.set || {}; return p; };
+  const mark = i => { const p = pq(); if (p.lastRead && p.lastRead.s === n && p.lastRead.a === i + 1) return; p.lastRead = { s: n, a: i + 1 }; save(); };
+  const at = () => { const l = P('qur').lastRead; return l && l.s === n && l.a <= N ? l.a - 1 : 0; };
+  const V = {}; for (const pane of $$('.rdp', el)) V[pane.dataset.v] = { k: pane.dataset.v, pane, txt: $('.rdt', pane), lo: 0, hi: 0, ch: null, busy: 0, touch: 0 };
+  /* ---- fabrication ---- */
+  const data = k => Promise.all([loadSura(n), loadPages().catch(() => null), k === 'brique' ? loadFr(n) : null]);
+  const html = (v, x) => { const m = MUSH[n]; let o = '';
+    if (x.a === 0 && n !== 1 && n !== 9) o += `<div class="mbas" dir="rtl" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>`;
+    for (let i = x.a; i < x.b; i++) o += v.k === 'brique' ? `<article class="vcd mv" data-mv="${i}"><p class="bka qf" dir="rtl" lang="ar">${tjColor(m.v[i], m.t[i])} <span class="bkn" dir="ltr">${i + 1}</span></p><p class="bkp">${esc(FRS[n].t[i])}</p><p class="bkf">${esc(FRS[n].f[i])}</p></article>` : `<span class="mv" data-mv="${i}">${tjColor(m.v[i], m.t[i])} <span class="mvn">${arNum(i + 1)}</span></span> `;
+    if (v.k !== 'brique' && x.p) o += `<span class="pgn" dir="ltr">page ${x.p}</span>`;
+    if (v.k === 'brique' && x.b === N) o += '<p class="mut bks">Traduction : Muhammad Hamidullah (QuranEnc.com). La phonétique aide à lire, elle ne remplace pas l’écoute ni un professeur.</p>';
+    return o; };
+  const block = (v, x) => { const d = document.createElement('div'); d.className = 'rdk'; if (v.k !== 'brique') { d.dir = 'rtl'; d.lang = 'ar'; } d.innerHTML = html(v, x); x.el = d; return d; };
+  const cut = v => { const o = []; if (v.k === 'brique' || !PGS) for (let a = 0; a < N; a += 5) o.push({ a, b: Math.min(N, a + 5) }); else for (let a = 0; a < N;) { const p = pageOf(n, a + 1); let b = a + 1; while (b < N && pageOf(n, b + 1) === p) b++; o.push({ a, b, p }); a = b; } return o; };
+  const chOf = (v, i) => v.ch.findIndex(x => i < x.b);
+  const node = (v, i) => { if (!v.ch) return null; const x = v.ch[chOf(v, i)]; return x && x.el ? $(`[data-mv="${i}"]`, x.el) : null; };
+  const spot = (v, i, smooth) => { const t = node(v, i); if (!t) return; if (!i && !smooth) { v.pane.scrollTop = 0; return; } const q = t.getBoundingClientRect(), p = v.pane.getBoundingClientRect(), y = v.pane.scrollTop + q.top - p.top - (q.height > p.height * .55 ? 14 : (p.height - q.height) / 2); if (smooth) v.pane.scrollTo({ top: y, behavior: 'smooth' }); else v.pane.scrollTop = y; };
+  const start = (v, i) => { v.ch = cut(v); v.txt.textContent = ''; v.lo = v.hi = chOf(v, i); const H = innerHeight * 1.3; let h = 0; while (v.hi < v.ch.length && h < H) { const d = block(v, v.ch[v.hi++]); v.txt.appendChild(d); h += d.offsetHeight; } spot(v, i); grow(v); };
+  const grow = v => { if (v.busy) return; v.busy = 1; const step = () => { v.busy = 0; if (me.dead || (v.lo <= 0 && v.hi >= v.ch.length)) return done(v); v.busy = 1; const t0 = performance.now(), vis = shown() && mode === v.k;
+      while (v.hi < v.ch.length && performance.now() - t0 < 6) { v.txt.appendChild(block(v, v.ch[v.hi++])); if (vis) break; }
+      if (v.hi >= v.ch.length || !vis || v.pane.scrollTop < innerHeight * 1.5) if (v.lo > 0 && (!vis || performance.now() - v.touch > 160 || v.pane.scrollTop < innerHeight * .6)) { const d = block(v, v.ch[--v.lo]), h0 = v.pane.scrollHeight, y = v.pane.scrollTop; v.txt.insertBefore(d, v.txt.firstChild); v.pane.scrollTop = y + v.pane.scrollHeight - h0; v.own = v.pane.scrollTop; }
+      if (vis) requestAnimationFrame(() => setTimeout(step, 0)); else setTimeout(step, 12); }; setTimeout(step, 30); };
+  const done = v => { if (me.dead || !shown() || v.k !== mode) return; next(); };
+  let nx = 0; const next = () => { clearTimeout(nx); nx = setTimeout(() => later(() => { if (me.dead || RD !== me || !shown() || on || one) return; const o = V[mode === 'defile' ? 'brique' : 'defile']; if (!o.ch) { prep(o, at()).then(() => next()); return; } const i = at(); if (!PG) pageRead(n, i, true); else if (PG.prep) PG.prep(n, i + 1); }), 260); };
+  const prep = (v, i) => data(v.k).then(() => { if (!me.dead && !v.ch) start(v, i); });
+  /* ---- écoute ---- */
+  const setP = (v, w) => { on = v; one = !!w; playBtn($('#mr-all', el), on || one); }, clr = () => $$('.mv.play', el).forEach(x => x.classList.remove('play')), halt = () => { if (on || one) { qStop(); wake(false); } setP(false); clr(); };
+  const lit = (i, smooth) => { clr(); const v = V[mode]; if (!node(v, i)) { if (!v.ch) return; start(v, i); } const t = node(v, i); if (t) { t.classList.add('play'); if (smooth) spot(v, i, true); } };
+  const chain = seq => { qStop(); wake(true); setP(true); const tk = QSEQ, go = q => { if (tk !== QSEQ) return; if (q >= seq.length || !shown()) { halt(); return; } const i = seq[q]; mark(i); lit(i, true); qPlay(verseSrc(n, i + 1), () => setTimeout(() => go(q + 1), seq.loop ? 600 : 0)); }; go(0); };
+  $('#mr-all', el).onclick = () => { if (on || one) { halt(); return; } if (!V[mode].ch) return; chain(Array.from({ length: N - at() }, (_, k) => at() + k)); };
+  const loopSheet = () => { const opt = sel => Array.from({ length: N }, (_, k) => `<option ${k + 1 === sel ? 'selected' : ''}>${k + 1}</option>`).join(''), i = at() + 1; openSheet(`<h2>Boucle</h2><div class="loopf"><label>Du verset<select id="lp-a">${opt(i)}</select></label><label>Au verset<select id="lp-b">${opt(Math.min(N, i + 2))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`, r => {
+    $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value, seq = []; seq.loop = true; for (let p = 0; p < np; p++) for (let q = A; q <= B; q++) for (let k = 0; k < nv; k++) seq.push(q); closeSheet(); chain(seq); toast(`Boucle : ${seq.length} lectures`); }; }); };
+  /* ---- gestes ---- */
+  el.addEventListener('click', e => {
+    const m = e.target.closest('[data-md]'); if (m) { if (m.dataset.md === mode) return; halt(); const p = pq(), i = at(); p.set.mode = m.dataset.md; save(); if (m.dataset.md === 'page') pageRead(n, i); else me.show(m.dataset.md, i); return; }
+    const x = e.target.closest('[data-x]'); if (x) { const k = x.dataset.x; halt(); if (k === 'close') readerClose(); else if (k === 'back') mushafIndex(); else if (k === 'loop') loopSheet(); else if (k === 'rc') { readerClose(); reciteMode(n, 0); } else if (k === 'leg') openSheet(`<h2>Couleurs du tajwid</h2><div class="tjleg">${TAJWEED.rules.filter(q => q.ex.length).map(q => `<span><i class="tjsw tj${tjIdx(q.id)}bg"></i>${esc(q.fr)}</span>`).join('')}</div>`); return; }
+    const b = e.target.closest('[data-bk]'); if (b) { const p = pq(), k = b.dataset.bk, v = SET('qur')[k] === false; p.set[k] = v; save(); b.classList.toggle('on', v); V.brique.txt.classList.toggle('no-' + k, !v); return; }
+    const t = e.target.closest('[data-mv]'); if (!t) return; const i = +t.dataset.mv, was = on || one; halt(); if (was) return; mark(i); setP(false, true); t.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { setP(false); clr(); });
+  });
+  for (const v of Object.values(V)) { let st = 0; v.pane.addEventListener('scroll', () => { if (v.own != null && Math.abs(v.pane.scrollTop - v.own) < 1) { v.own = null; return; } v.own = null; v.touch = performance.now(); if (v.quiet && v.quiet > v.touch) return; clearTimeout(st); st = setTimeout(() => { if (me.dead || !shown() || v.k !== mode || on || one || !v.ch) return; const y = v.pane.getBoundingClientRect().top + 60; for (let k = v.lo; k < v.hi; k++) { const d = v.ch[k].el; if (d.getBoundingClientRect().bottom <= y) continue; const t = $$('[data-mv]', d).find(q => q.getBoundingClientRect().bottom > y); if (t) mark(v.pane.scrollTop < 40 ? 0 : +t.dataset.mv); break; } next(); }, 220); }, { passive: true }); }
+  for (const k of ['bkT', 'bkF']) V.brique.txt.classList.toggle('no-' + k, SET('qur')[k] === false);
+  me.show = (k, i, flash) => {
+    mode = k; for (const v of Object.values(V)) v.pane.classList.toggle('on', v.k === k); $$('.mbar [data-md]', el).forEach(b => b.classList.toggle('on', b.dataset.md === k)); el.classList.remove('off'); el.removeAttribute('aria-hidden'); document.body.classList.add('pgon'); mark(i);
+    const v = V[k], seen = () => { v.quiet = performance.now() + 400; if (i) { const t = node(v, i); if (t) { clr(); t.classList.add('play'); setTimeout(() => { if (!on && !one) t.classList.remove('play'); }, 1600); } } next(); };
+    if (v.ch) { if (node(v, i)) { v.quiet = performance.now() + 400; spot(v, i); } else start(v, i); seen(); return; }
+    data(k).then(() => { if (me.dead) return; if (!v.ch) start(v, i); if (mode === k) seen(); }).catch(() => { v.txt.innerHTML = '<p class="mut">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
+  };
+  me.prep = i => { for (const k of ['defile', 'brique']) if (!V[k].ch) { prep(V[k], i).then(() => later(() => { if (RD === me && !me.dead) me.prep(i); })).catch(() => { }); return; } };
+  me.hide = () => { halt(); el.classList.add('off'); el.setAttribute('aria-hidden', 'true'); if (!PG || PG.el.classList.contains('off')) document.body.classList.remove('pgon'); };
+  return me;
+}
+const readerFor = n => { if (!RD || RD.n !== n || RD.tj !== tjOn()) { if (RD) { const g = RD; RD = null; g.dead = true; g.hide(); g.el.remove(); } RD = readerMake(n); } return RD; };
 function mushafRead(n, focus) {
-  if (SET('qur').mode === 'page') { pageRead(n, focus); return; }
-  const brk = SET('qur').mode === 'brique';
-  const [ar, tr, fr] = TAJWEED.suras[n - 1];
-  const mark = i => { const pq = P('qur'); if (pq.lastRead && pq.lastRead.s === n && pq.lastRead.a === i + 1) return; pq.lastRead = { s: n, a: i + 1 }; save(); }; mark(focus || 0);
-  openSheet(`<div class="mbar"><button class="btn ghost sq" data-close aria-label="Fermer">${I('x')}</button><button class="chip" data-md="page">Pages</button><button class="chip ${brk ? '' : 'on'}" data-md="defile">Texte</button><button class="chip ${brk ? 'on' : ''}" data-md="brique">Versets</button><button class="btn sq" id="mr-all" aria-label="Écouter">${I('play')}</button></div>
-    <button class="mini" id="tj-back">${I('chev','bk')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
-    <div class="qsbar"><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
-    <div class="qszrow">${brk ? `<span class="bkt"><button class="chip ${SET('qur').bkT !== false ? 'on' : ''}" data-bk="bkT">Phonétique</button><button class="chip ${SET('qur').bkF !== false ? 'on' : ''}" data-bk="bkF">Traduction</button></span>` : ''}${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="${brk ? 'briques' : 'mushaf'}" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
-    r => {
-      $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
-      let on = false, one = false; const setP = (v, w) => { on = v; one = !!w; playBtn($('#mr-all', r), on || one); }, halt = () => { qStop(); wake(false); setP(false); $$('.mv.play', r).forEach(x => x.classList.remove('play')); };
-      $('.mbar', r).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b || b.classList.contains('on')) return; halt(); const pq = P('qur'), l = pq.lastRead; pq.set = pq.set || {}; pq.set.mode = b.dataset.md; save(); mushafRead(n, l && l.s === n ? l.a - 1 : 0); });
-      r.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const pq = P('qur'), k = b.dataset.bk, v = SET('qur')[k] === false; pq.set = pq.set || {}; pq.set[k] = v; save(); b.classList.toggle('on', v); $('#mr-txt', r).classList.toggle('no-' + k, !v); });
-      $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
-        F.innerHTML = `<div class="loopf"><label>Du verset<select id="lp-a">${opt(1, N, 1)}</select></label><label>Au verset<select id="lp-b">${opt(1, N, Math.min(N, 3))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`;
-        $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value; const seq = []; for (let p = 0; p < np; p++) for (let i = A; i <= B; i++) for (let k = 0; k < nv; k++) seq.push(i);
-          qStop(); wake(true); const tk = QSEQ; const go = q => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || q >= seq.length || $('#sheet').hidden) { if (tk === QSEQ) { wake(false); setP(false); } return; } const i = seq[q], el = $(`[data-mv="${i}"]`, r); if (el) { el.classList.add('play'); seeV(el, true); } qPlay(verseSrc(n, i + 1), () => setTimeout(() => go(q + 1), 600)); }; setP(true); go(0); toast(`Boucle : ${seq.length} lectures`); };
-      };
-      $('#mr-rc', r).onclick = () => { qStop(); closeSheet(); reciteMode(n, 0); };
-      $('#mr-leg', r).onclick = () => { const L = $('#mr-legend', r); L.hidden = !L.hidden; if (!L.innerHTML) L.innerHTML = `<div class="tjleg">${TAJWEED.rules.filter(x => x.ex.length).map(x => `<span><i class="tjsw tj${tjIdx(x.id)}bg"></i>${esc(x.fr)}</span>`).join('')}</div>`; };
-      Promise.all([loadSura(n), brk ? loadFr(n) : null]).then(([m, F]) => {
-        const bas = n !== 1 && n !== 9 ? `<div class="mbas">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>` : '';
-        if (brk) { const T = $('#mr-txt', r); T.dir = 'ltr'; T.lang = 'fr'; for (const k of ['bkT', 'bkF']) T.classList.toggle('no-' + k, SET('qur')[k] === false);
-          T.innerHTML = (bas && bas.replace('class="mbas"', 'class="mbas" dir="rtl" lang="ar"')) + m.v.map((v, i) => `<article class="vcd mv" data-mv="${i}"><p class="bka qf" dir="rtl" lang="ar">${tjColor(v, m.t[i])} <span class="bkn" dir="ltr">${i + 1}</span></p><p class="bkp">${esc(F.t[i])}</p><p class="bkf">${esc(F.f[i])}</p></article>`).join('') + '<p class="mut bks">Traduction : Muhammad Hamidullah (QuranEnc.com). La phonétique aide à lire, elle ne remplace pas l’écoute ni un professeur.</p>'; }
-        else $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
-        if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => { if (focus) seeV(fv); }, 60); } }
-        { const pane = $('#sheet .pane'); let st = 0; const on = () => { clearTimeout(st); st = setTimeout(() => { if (!r.isConnected || $('#sheet').hidden) { pane.removeEventListener('scroll', on); return; } const y = pane.getBoundingClientRect().top + 110, vs = $$('[data-mv]', r); let a = 0, b = vs.length - 1; while (a < b) { const c = (a + b) >> 1; if (vs[c].getBoundingClientRect().bottom < y) a = c + 1; else b = c; } mark(a); }, 350); }; setTimeout(() => pane.addEventListener('scroll', on, { passive: true }), 700); }
-        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv, was = on || one; halt(); if (was) return; mark(i); setP(false, true); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { setP(false); v.classList.remove('play'); }); });
-        $('#mr-all', r).onclick = () => { if (on || one) { halt(); return; } qStop(); wake(true); setP(true); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) { if (tk === QSEQ) { wake(false); setP(false); } return; } mark(i); const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); seeV(el, true); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; const l = P('qur').lastRead; go(l && l.s === n && l.a <= m.v.length ? l.a - 1 : 0); };
-      }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr" lang="fr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
-    });
+  const k = SET('qur').mode; if (k === 'page') { pageRead(n, focus); return; }
+  closeSheet(); const g = readerFor(n); g.show(k === 'brique' ? 'brique' : 'defile', focus || 0); if (PG && PG.hide) PG.hide();
 }
-
 
 /* ======================= Récitation vérifiée ======================= */
 let QUIZPICK = false;
