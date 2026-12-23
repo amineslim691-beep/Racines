@@ -176,6 +176,9 @@ function rugDraw() {
   if (!window.IntersectionObserver) { $$('#v-learn .rugu').forEach(mk); return; }
   rugObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mk(e.target); rugObs.unobserve(e.target); } }), { rootMargin: '900px 0px' }); $$('#v-learn .rugu').forEach(e => rugObs.observe(e));
 }
+/* tapis vivant (réglage dans Moi) */
+RUG.vive(() => { const v = document.documentElement.dataset.v, o = [], H = innerHeight, tp = 56, sh = v === 'learn' && $('.tsheet'), lo = sh ? sh.getBoundingClientRect().top : H - 70; for (const cv of $$(v === 'learn' ? '#v-learn .rugu canvas' : '#v-quran .mih>canvas')) { if (!cv.loom) continue; const q = cv.getBoundingClientRect(); if (q.bottom < tp || q.top > lo) continue; o.push([cv, tp - q.top, lo - q.top, v === 'learn' ? (RUGV && RUGV[+cv.parentElement.dataset.ru] || { o: { r0: 0 } }).o.r0 : 0]); } return o; },
+  () => ST.vif !== false && /^(learn|quran)$/.test(document.documentElement.dataset.v || '') && !SES && !$('#intro') && $('#sheet').hidden && !document.body.classList.contains('pgon') && !$('.knot.press') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* place la leçon en cours au milieu de la partie visible */
 function rugGo() { const c = $('#v-learn .knot.cur'); if (!c) { scrollTo(0, 0); return; } const b = c.getBoundingClientRect(), sh = $('.tsheet'), tp = $('.top').offsetHeight, vis = sh ? sh.getBoundingClientRect().top : innerHeight - 240; const hd = $('.rughead'), hh = hd ? hd.offsetHeight : 0, y = scrollY + b.top; let to = y + b.height / 2 - (tp + (vis - tp) * .54); if (to < hh) to = y + b.height < vis - 8 ? 0 : Math.max(hh, to); scrollTo(0, Math.max(0, to)); }
 let _rz = 0; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { const v = document.documentElement.dataset.v; if (v === 'learn' && rugKey && !rugKey.endsWith(':' + rugW())) renderLearn(); if (v === 'quran') renderQuran(); }, 200); });
@@ -288,11 +291,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V27', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V28', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Pages, Texte, Versets : instantané', 'Les trois modes se préparent en arrière-plan. Tu passes de l’un à l’autre sans attendre, au même verset.'],
-  ['Zoom net', 'Quand tu lâches les doigts, le texte est redessiné en grand, bien net.']
+  ['Le tapis prend vie', 'À l’ouverture, la caravane marche, les palmiers se balancent et les étoiles tournent.'],
+  ['Des leçons animées', 'Dans le Souf, les chameaux se promènent. En kabyle, les losanges respirent. Partout, une lumière suit le fil jusqu’à ta leçon.'],
+  ['Tu préfères le calme ?', 'Dans Moi, éteins « Tapis vivant ».']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -401,6 +405,7 @@ function renderMe() {
   <div class="card"><b>Apparence</b><div class="seg">${[['clair', 'sun', 'Clair'], ['sombre', 'moon', 'Sombre'], ['auto', 'clock', 'Auto']].map(([k, ic, n]) => `<button class="chip ${(ST.theme || 'auto') === k ? 'on' : ''}" data-th="${k}">${I(ic)}${n}</button>`).join('')}</div><p class="mut" style="margin:10px 0 0">Auto suit le réglage de ton téléphone.</p></div>
   <div class="card" style="padding-block:6px">
     ${togs.map(([k, l]) => `<label class="tog">${esc(l)}<input type="checkbox" class="sw" data-set="${k}" ${s[k] ? 'checked' : ''}></label>`).join('')}
+    <label class="tog">Tapis vivant<input type="checkbox" class="sw" id="vif" ${ST.vif !== false ? 'checked' : ''}></label>
     <label class="tog">Effets sonores<input type="checkbox" class="sw" id="sfx" ${ST.sfx ? 'checked' : ''}></label>
   </div>
   <div class="menu" style="margin-top:14px"><button data-m="intro">${I('star')}Animation d’entrée<span class="go">${I('chev')}</span></button><button data-m="backup">${I('save')}Sauvegarder ma progression<span class="go">${I('chev')}</span></button><button data-m="news">${I('star')}Nouveautés<span class="go">${APP_VERSION.v}</span>${I('chev')}</button><button data-m="old">${I('clock')}Revoir l’ancien design<span class="go">V18</span>${I('chev')}</button></div>
@@ -423,6 +428,7 @@ function renderMe() {
   v.onchange = e => {
     const t = e.target;
     if (t.dataset.set) { P().set[t.dataset.set] = t.checked; save(); render(); }
+    if (t.id === 'vif') { ST.vif = t.checked; save(); }
     if (t.id === 'sfx') { ST.sfx = t.checked; save(); }
   };
 }
