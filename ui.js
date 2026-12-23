@@ -288,12 +288,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V25', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V26', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Zoom dans les pages du Coran', 'Écarte deux doigts sur la page, ou touche la loupe. Le texte reste net.'],
-  ['Touche un verset pour arrêter', 'Pendant une récitation, toucher n’importe quel verset arrête le son.'],
-  ['Pages, Texte, Versets', 'Les trois boutons sont maintenant aussi en haut du mode Pages.']
+  ['Un seul bouton de lecture', 'Il s’allume dès qu’un verset joue, que tu touches le verset ou le bouton. Touche l’un ou l’autre pour arrêter.'],
+  ['Zoom fluide', 'La page suit tes doigts sans se recomposer, et le texte redevient net dès que tu lâches.'],
+  ['Page entière par défaut', 'Le mode Pages s’ouvre toujours sur la page entière. La taille choisie dans Texte ne le change plus.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1442,17 +1442,20 @@ async function pageLeaf(p) {
 }
 /* chaque ligne est ajustée à la largeur de la page, comme sur le papier : on n'écarte que les mots */
 function fitLeaf(el) {
-  const b = $('.pgb', el); el.classList.remove('zm'); b.style.width = ''; b.style.transform = ''; if (PZ > 1) b.style.width = b.offsetWidth * PZ + 'px'; el.classList.toggle('zm', PZ > 1); const W = b.clientWidth - 16, H = (b.parentNode.parentNode.clientHeight - 100) * PZ, big = (SET('qur').qs || 1) > 1.01, n = b.children.length;
-  el.classList.toggle('gros', big); el.classList.toggle('few', n < 10); b.style.fontSize = '20px'; const L = $$('.pl:not(.hd)>span', b); L.forEach(x => { x.style.wordSpacing = x.style.fontSize = ''; });
+  const b = $('.pgb', el); const W = b.clientWidth - 16, H = b.parentNode.parentNode.clientHeight - 100, gt = SET('qur').pgQ || 1, big = gt > 1.01, n = b.children.length;
+  el.classList.toggle('gros', big); el.classList.toggle('few', n < 10); b.style.transition = 'none'; b.style.transform = ''; b.style.fontSize = '20px'; const L = $$('.pl:not(.hd)>span', b); L.forEach(x => { x.style.wordSpacing = x.style.fontSize = ''; });
   const nat = L.map(x => x.getBoundingClientRect().width || x.offsetWidth), wide = Math.max(...nat), sorted = [...nat].sort((x, y) => y - x);
   let F = Math.min(20 * W / wide * 1.05, 20 * W / (sorted[Math.min(2, sorted.length - 1)] || wide)); if (n < 10) F = Math.min(20 * W / wide, W / 11);
-  const lh = Math.max(F * 1.72, Math.min(F * 2.5, H / Math.max(15, n))); if (PZ === 1 && H / 15 < F * 1.72 && innerHeight > innerWidth) F = Math.max(F * .86, H / 15 / 1.72);
+  const lh = Math.max(F * 1.72, Math.min(F * 2.5, H / Math.max(15, n))); if (H / 15 < F * 1.72 && innerHeight > innerWidth) F = Math.max(F * .86, H / 15 / 1.72);
   b.style.setProperty('--lh', Math.round(Math.max(F * 1.72, Math.min(lh, F * 2.5))) + 'px');
-  if (big) { b.style.fontSize = F * SET('qur').qs + 'px'; return; }
+  if (big) { b.style.fontSize = F * gt + 'px'; return; }
   b.style.fontSize = F + 'px';
   L.forEach((x, i) => { let w = nat[i] * F / 20; if (w > W) { x.style.fontSize = (W / w * .998) + 'em'; return; } if (x.parentNode.classList.contains('c')) return; const g = (x.textContent.match(/ /g) || []).length; if (g) x.style.wordSpacing = (W - w) / g + 'px'; });
 }
 let PG = null, PZ = 1;
+const STOPI = '<svg class="i" viewBox="0 0 24 24"><path fill="currentColor" d="M6 6h12v12H6z"/></svg>';
+/* le bouton de lecture suit tout ce qui joue : un verset touché ou une lecture enchaînée */
+const playBtn = (b, v) => { b.innerHTML = v ? STOPI : I('play'); b.classList.toggle('live', v); b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Arrêter' : 'Écouter'); };
 const LOUPE = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/></svg>';
 function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); if (g.ro) g.ro.disconnect(); removeEventListener('keydown', g.key); g.el.remove(); document.body.classList.remove('pgon'); if (/coran/.test(location.hash)) render(); }
 async function pageRead(n, focus) {
@@ -1466,53 +1469,74 @@ async function pageRead(n, focus) {
   if (PG !== me) return;
   const leaf = async p => { if (p < 1 || p > 604) return null; if (!cache.has(p)) { const q = pageLeaf(p); cache.set(p, q); q.catch(() => cache.delete(p)); } return cache.get(p); };
   const hl = () => { $$('.pv.play', el).forEach(x => x.classList.remove('play')); if (sel) $$(`[data-pv="${sel}"]`, el).forEach(x => x.classList.add('play')); };
-  const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); l.scrollLeft = 1e5; } };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ZMAX = 3.5, top = () => $(`.leaf[data-p="${cur}"]`, st), two = e => { const [a, b] = e.touches, q = st.getBoundingClientRect(), o = $('.leaf', st).offsetLeft; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left - o, y: (a.clientY + b.clientY) / 2 - q.top }; };
+  let glide = 0, pan = null, raf = 0;
+  const paint1 = L => { const g = L.z; $('.pgb', L).style.transform = g.z === 1 && !g.x && !g.y ? '' : `translate3d(${g.x.toFixed(2)}px,${g.y.toFixed(2)}px,0) scale(${g.z.toFixed(4)})`; };
+  const draw = L => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint1(L); }); };
+  /* limites : la page couvre toujours l'écran, on ne peut pas la perdre */
+  const bound = (g, x, y) => { const w = g.w * g.z, h = g.h * g.z, ax = (a, lo, hi) => Math.max(lo, Math.min(hi, a)); const X = w > g.W - 12 ? ax(x, g.W - 8 - w - g.ox, 8 - g.ox) : (g.W - w) / 2 - g.ox, Y = h > g.H - 60 ? ax(y, g.H - 10 - h - g.oy, 56 - g.oy) : 48 + (g.H - 48 - h) / 2 - g.oy; return { x: X, y: Y, ex: x - X, ey: y - Y }; };
+  /* pendant le geste la page est une image (fluide) ; au repos elle est redessinée nette */
+  const soft = L => { clearTimeout(L.zt); const b = $('.pgb', L); b.style.transition = 'none'; b.style.willChange = 'transform'; }, sharp = L => { clearTimeout(L.zt); L.zt = setTimeout(() => { $('.pgb', L).style.willChange = ''; }, 260); };
+  const ease = (L, ms) => { const g = L.z, b = $('.pgb', L), q = g.z === 1 ? { x: 0, y: 0 } : bound(g, g.x, g.y); g.x = q.x; g.y = q.y; cancelAnimationFrame(raf); raf = 0; void b.offsetWidth; b.style.transition = calm ? 'none' : `transform ${ms}ms cubic-bezier(.2,.7,.2,1)`; paint1(L); L.zt && clearTimeout(L.zt); L.zt = setTimeout(() => { b.style.transition = ''; b.style.willChange = ''; }, ms + 260); };
+  /* mesure la page posée, et la place en haut à droite si on est zoomé */
+  const home = L => { const b = $('.pgb', L), g = L.z = { z: PZ, x: 0, y: 0, ox: b.offsetLeft, oy: b.offsetTop - (PZ > 1 ? 0 : L.scrollTop), w: b.offsetWidth, h: b.offsetHeight, W: L.clientWidth, H: L.clientHeight }; L.classList.toggle('zm', PZ > 1); if (PZ > 1) { L.scrollTop = 0; const q = bound(g, -1e6, 1e6); g.x = q.x; g.y = q.y; } b.style.transition = 'none'; paint1(L); return g; };
+  const level = z => { PZ = z; st.classList.toggle('z', z > 1); const L = top(); L.classList.toggle('zm', z > 1); const B = $('#pg-z', el); B.innerHTML = z > 1 ? `<b>×${z.toFixed(1).replace('.', ',').replace(',0', '')}</b>` : LOUPE; B.setAttribute('aria-label', z > 1 ? 'Changer le zoom' : 'Zoomer'); setTimeout(() => { if (PG === me && !pinch) $$('.leaf', st).forEach(x => { if (x !== top()) home(x); }); }, 420); };
+  const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); home(l); } };
   /* feuilles posées : la page en cours dessus, les voisines prêtes dessous */
   const settle = async (p, s, a) => {
     const l = await leaf(p).catch(() => null); if (PG !== me) return; if (!l) { toast('Cette page n’est pas encore téléchargée', 2600); return false; }
-    cur = p; st.querySelectorAll('.stage>p').forEach(x => x.remove()); put(l, 3); l.scrollTop = 0; $$('.leaf', st).forEach(x => { if (x !== l) { x.style.cssText = 'z-index:1;visibility:hidden'; if (Math.abs(+x.dataset.p - p) > 1) { x.remove(); cache.delete(+x.dataset.p); } } });
+    cur = p; st.querySelectorAll('.stage>p').forEach(x => x.remove()); put(l, 3); if (!l.z || l.z.z !== PZ) home(l); if (PZ === 1) l.scrollTop = 0; $$('.leaf', st).forEach(x => { if (x !== l) { x.style.cssText = 'z-index:1;visibility:hidden'; if (Math.abs(+x.dataset.p - p) > 1) { x.remove(); cache.delete(+x.dataset.p); } } });
     const f = PGS.T[PGS.at[p - 1]], v = s ? [s, a] : (([...l.querySelectorAll('.pv')].map(x => x.dataset.pv.split(':').map(Number)))[0] || f); mark(v[0], v[1]);
     $('#pg-n', el).disabled = p >= 604; $('#pg-b', el).disabled = p <= 1; hl();
     for (const q of [p + 1, p - 1]) leaf(q).then(x => { if (x && PG === me && Math.abs(q - cur) === 1 && x.parentNode !== st) { put(x, 1); x.style.visibility = 'hidden'; } }).catch(() => { }); return true;
   };
   /* la feuille tourne autour de la reliure, à droite ; t = 0 posée, 1 tournée */
   const pose = (l, t) => { l.classList.add('turn'); l.style.transform = `rotateY(${(t * 100).toFixed(2)}deg)`; l.style.setProperty('--sh', (Math.sin(Math.min(1, t) * Math.PI) * .5 + t * .15).toFixed(3)); l.style.visibility = t > .9 ? 'hidden' : 'visible'; };
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const start = d => { const top = cache.get(cur), oth = cache.get(cur + d); return Promise.all([top, oth]).then(([a, b]) => { if (!a || !b || PG !== me) return null; if (b.parentNode !== st) put(b, 1); b.style.visibility = 'visible'; b.scrollTop = 0; if (d > 0) { a.style.zIndex = 4; b.style.zIndex = 2; return { l: a, d, t: 0 }; } b.style.zIndex = 4; pose(b, 1); return { l: b, d, t: 1 }; }); };
   const finish = (T, done) => new Promise(res => { const goal = T.d > 0 ? (done ? 1 : 0) : (done ? 0 : 1), a = T.t, D = calm ? 1 : 140 + 300 * Math.abs(goal - a); let t0 = 0; const tick = n => { if (PG !== me) return res(); if (!t0) t0 = n; const k = Math.min(1, (n - t0) / D), e = 1 - (1 - k) ** 2.4; T.t = a + (goal - a) * e; pose(T.l, T.t); if (k < 1) requestAnimationFrame(tick); else { settle(done ? cur + T.d : cur).then(res); } }; requestAnimationFrame(tick); });
   const turn = async d => { if (busy || cur + d < 1 || cur + d > 604) return; busy = true; try { await leaf(cur + d); const T = await start(d); if (T) await finish(T, true); } catch (e) { toast('Cette page n’est pas encore téléchargée', 2600); } busy = false; };
   const go = async (s, a) => { const p = pageOf(s, a); if (p !== cur) { if (p === cur + 1 && !busy) await turn(1); else await settle(p, s, a); } mark(s, a); };
   /* écoute : verset après verset, la page tourne toute seule */
-  const btn = () => { const b = $('#pg-p', el); b.innerHTML = I(play ? 'x' : 'play'); b.setAttribute('aria-label', play ? 'Arrêter' : 'Écouter'); };
+  const btn = () => { playBtn($('#pg-p', el), live); };
   const stop = () => { live = false; play = null; sel = null; qStop(); wake(false); btn(); hl(); };
-  const say = async (s, a, chain) => { qStop(); live = true; const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && PZ > 1) { const L = v.closest('.leaf'), q = v.getClientRects()[0], k = L.getBoundingClientRect(); L.scrollBy({ left: q.right - k.right + 24, top: q.top - k.top - k.height * .3, behavior: 'smooth' }); } else if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-    qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { live = false; sel = null; hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
+  const say = async (s, a, chain) => { qStop(); live = true; const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && PZ > 1) { const L = v.closest('.leaf'), q = v.getClientRects()[0], k = L.getBoundingClientRect(), g = L.z; if (!pinch && !pan) { cancelAnimationFrame(glide); g.x -= q.right - k.right + 24; g.y -= q.top - k.top - k.height * .3; soft(L); ease(L, 420); } } else if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { live = false; sel = null; btn(); hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
     if (a < S[s - 1][3]) { const nx = verseSrc(s, a + 1); if (chain && !/^http/.test(nx)) fetch(nx).catch(() => { }); } };
   /* le doigt : on tire la page vers la droite pour avancer, vers la gauche pour revenir, comme un moushaf */
   let d0 = null, T = null, swiped = 0;
-  /* zoom : à deux doigts, ou avec la loupe. La page est recomposée en plus grand (texte net), puis se déplace au doigt */
-  const top = () => $(`.leaf[data-p="${cur}"]`, st);
-  const zoomTo = (z, fx, fy) => {
-    const L = top(); if (!L) return; const b = $('.pgb', L), q = b.getBoundingClientRect(), kx = (fx - q.left) / q.width, ky = (fy - q.top) / q.height; PZ = z < 1.08 ? 1 : Math.min(3.5, z);
-    $$('.leaf', st).forEach(fitLeaf); st.classList.toggle('z', PZ > 1); const n = b.getBoundingClientRect(); L.scrollLeft += n.left + kx * n.width - fx; L.scrollTop += n.top + ky * n.height - fy; $$('.leaf', st).forEach(x => { if (x !== L) x.scrollLeft = 1e5; });
-    const B = $('#pg-z', el); B.innerHTML = PZ > 1 ? `<b>×${PZ.toFixed(1).replace('.', ',').replace(',0', '')}</b>` : LOUPE; B.setAttribute('aria-label', PZ > 1 ? `Zoom ${PZ.toFixed(1)}, toucher pour changer` : 'Zoomer');
+  /* zoom : seule l'échelle de la page change, jamais sa mise en page. Deux doigts, ou la loupe ; un doigt déplace la page agrandie */
+  st.addEventListener('touchstart', e => {
+    const L = top(); if (!L || (d0 && d0.on)) return; const n = e.touches.length;
+    if (n === 2) { if (busy) return; e.preventDefault(); d0 = null; pan = null; cancelAnimationFrame(glide); const m = two(e), g = L.z || home(L); soft(L); pinch = { L, g, d: m.d, z: g.z, px: (m.x - g.ox - g.x) / g.z, py: (m.y - g.oy - g.y) / g.z }; swiped = performance.now(); }
+    else if (n === 1 && PZ > 1) { const t = e.touches[0], g = L.z; cancelAnimationFrame(glide); pan = { L, g, x0: t.clientX, y0: t.clientY, x: g.x, y: g.y, lx: t.clientX, ly: t.clientY, t: performance.now(), vx: 0, vy: 0, on: false }; }
+  }, { passive: false });
+  st.addEventListener('touchmove', e => {
+    if (pinch) { if (e.cancelable) e.preventDefault(); if (e.touches.length < 2) return; const m = two(e), { L, g } = pinch; let z = pinch.z * m.d / pinch.d; if (z < 1) z = 1 - (1 - z) * .35; if (z > ZMAX) z = ZMAX + (z - ZMAX) * .25; g.z = z; g.x = m.x - g.ox - pinch.px * z; g.y = m.y - g.oy - pinch.py * z; draw(L); return; }
+    if (!pan) return; const t = e.touches[0], dx = t.clientX - pan.x0, dy = t.clientY - pan.y0; if (!pan.on) { if (Math.hypot(dx, dy) < 7) return; pan.on = true; soft(pan.L); pan.x0 += dx; pan.y0 += dy; pan.lx = t.clientX; pan.ly = t.clientY; pan.t = performance.now(); return; }
+    if (e.cancelable) e.preventDefault(); const n = performance.now(), dt = Math.max(4, n - pan.t); pan.vx = pan.vx * .6 + (t.clientX - pan.lx) / dt * .4; pan.vy = pan.vy * .6 + (t.clientY - pan.ly) / dt * .4; pan.lx = t.clientX; pan.ly = t.clientY; pan.t = n;
+    const q = bound(pan.g, pan.x + t.clientX - pan.x0, pan.y + t.clientY - pan.y0); pan.g.x = q.x + q.ex * .3; pan.g.y = q.y + q.ey * .3; draw(pan.L);
+  }, { passive: false });
+  const lift = e => {
+    if (pinch) { if (e.touches.length > 1) return; const { L, g } = pinch; pinch = null; swiped = performance.now(); level(g.z < 1.06 ? 1 : Math.min(ZMAX, g.z)); if (g.z !== PZ) { const cx = st.clientWidth / 2, cy = st.clientHeight / 2, k = PZ / g.z; g.x = cx - (cx - g.ox - g.x) * k - g.ox; g.y = cy - (cy - g.oy - g.y) * k - g.oy; g.z = PZ; } ease(L, 200);
+      if (e.touches.length === 1 && PZ > 1) { const t = e.touches[0]; pan = { L, g, x0: t.clientX, y0: t.clientY, x: g.x, y: g.y, lx: t.clientX, ly: t.clientY, t: performance.now(), vx: 0, vy: 0, on: false }; } return; }
+    if (!pan || e.touches.length) return; const o = pan; pan = null; if (!o.on) return; swiped = performance.now(); let vx = o.vx, vy = o.vy, n0 = performance.now(); if (n0 - o.t > 80) vx = vy = 0;
+    const run = n => { const dt = Math.min(32, Math.max(0, n - n0)); n0 = n; const k = Math.pow(.996, dt); vx *= k; vy *= k; const q = bound(o.g, o.g.x + vx * dt, o.g.y + vy * dt); if (q.ex) vx = 0; if (q.ey) vy = 0; o.g.x = q.x; o.g.y = q.y; draw(o.L); if (Math.hypot(vx, vy) > .02 && PG === me) glide = requestAnimationFrame(run); else sharp(o.L); };
+    const q = bound(o.g, o.g.x, o.g.y); if (q.ex || q.ey) ease(o.L, 200); else glide = requestAnimationFrame(run);
   };
-  $('#pg-z', el).onclick = () => { const q = st.getBoundingClientRect(); zoomTo(PZ < 1.3 ? 1.5 : PZ < 1.9 ? 2.2 : 1, q.right - 20, q.top + 60); };
-  const two = e => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
-  st.addEventListener('touchstart', e => { if (e.touches.length !== 2 || (busy && !(d0 && d0.on))) return; e.preventDefault(); if (d0 && d0.on) return; d0 = null; const L = top(); if (!L) return; const m = two(e), b = $('.pgb', L), q = b.getBoundingClientRect(); pinch = { ...m, b, z: 1, x1: m.x, y1: m.y }; b.style.transformOrigin = `${m.x - q.left}px ${m.y - q.top}px`; }, { passive: false });
-  st.addEventListener('touchmove', e => { if (!pinch) return; e.preventDefault(); if (e.touches.length < 2) return; const m = two(e); pinch.z = Math.max(.85 / PZ, Math.min(3.8 / PZ, m.d / pinch.d)); pinch.x1 = m.x; pinch.y1 = m.y; pinch.b.style.transform = `translate(${m.x - pinch.x}px,${m.y - pinch.y}px) scale(${pinch.z})`; }, { passive: false });
-  const unpinch = e => { if (!pinch || e.touches.length > 1) return; const g = pinch; pinch = null; swiped = performance.now(); zoomTo(PZ * g.z, g.x1, g.y1); }; st.addEventListener('touchend', unpinch); st.addEventListener('touchcancel', unpinch);
+  st.addEventListener('touchend', lift); st.addEventListener('touchcancel', lift);
+  $('#pg-z', el).onclick = () => { const L = top(); if (!L || busy) return; const g = L.z || home(L), z = PZ < 1.3 ? 1.5 : PZ < 1.9 ? 2.2 : 1, fx = PZ > 1 ? st.clientWidth / 2 : st.clientWidth - 16, fy = PZ > 1 ? st.clientHeight / 2 : 60, px = (fx - g.ox - g.x) / g.z, py = (fy - g.oy - g.y) / g.z; cancelAnimationFrame(glide); g.z = z; g.x = fx - g.ox - px * z; g.y = fy - g.oy - py * z; level(z); soft(L); ease(L, 280); };
   st.addEventListener('gesturestart', e => e.preventDefault());
   st.addEventListener('pointerdown', e => { if (busy || pinch || PZ > 1 || !e.isPrimary || (e.pointerType === 'mouse' && e.button)) return; d0 = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false }; });
   st.addEventListener('pointermove', e => { if (!d0 || pinch || e.pointerId !== d0.id) return; const dx = e.clientX - d0.x, dy = e.clientY - d0.y;
     if (!d0.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) { if (Math.abs(dy) > 24) d0 = null; return; } const d = dx > 0 ? 1 : -1; if (cur + d < 1 || cur + d > 604) { d0 = null; return; } d0.on = true; d0.d = d; busy = true; try { st.setPointerCapture(e.pointerId); } catch (x) { } const o = d0; start(d).then(q => { T = q; o.T = q; if (!q) { busy = false; if (d0 === o) d0 = null; } else if (o.up) o.up(); }).catch(() => { busy = false; d0 = null; }); }
     if (d0 && T) { const k = Math.max(0, Math.min(1, dx * d0.d / (st.clientWidth * .85))); T.t = T.d > 0 ? k : 1 - k; pose(T.l, T.t); } });
-  const up = e => { const o = d0; if (!o || e.pointerId !== o.id) return; d0 = null; if (!o.on) return; swiped = performance.now(); const dx = (e.clientX - o.x) * o.d, v = dx / (performance.now() - o.t), done = e.type !== 'pointercancel' && (dx > st.clientWidth * .3 || (v > .35 && dx > 24)); const f = () => { const q = o.T; T = null; finish(q, done).then(() => { busy = false; }); }; if (done && play) stop(); if (o.T) f(); else o.up = f; };
+  const up = e => { const o = d0; if (!o || e.pointerId !== o.id) return; d0 = null; if (!o.on) return; swiped = performance.now(); const dx = (e.clientX - o.x) * o.d, v = dx / (performance.now() - o.t), done = e.type !== 'pointercancel' && (dx > st.clientWidth * .3 || (v > .35 && dx > 24)); const f = () => { const q = o.T; T = null; finish(q, done).then(() => { busy = false; }); }; if (done && live) stop(); if (o.T) f(); else o.up = f; };
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   st.addEventListener('click', e => { if (performance.now() - swiped < 350) return; if (e.target.closest('.pgg')) { goSheet(); return; } const v = e.target.closest('[data-pv]'); if (!v) return; if (live) { stop(); return; } const [s, a] = v.dataset.pv.split(':').map(Number); say(s, a, false); });
-  $('#pg-n', el).onclick = () => { if (play) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (play) stop(); turn(-1); }; $('#pg-x', el).onclick = pageClose;
-  $('#pg-p', el).onclick = () => { if (play) { stop(); return; } const l = pq.lastRead, f = $$(`.leaf[data-p="${cur}"] .pv`, st)[0].dataset.pv.split(':').map(Number); const v = l && pageOf(l.s, l.a) === cur ? [l.s, l.a] : f; say(v[0], v[1], true); };
-  const refit = () => { $$('.leaf', st).forEach(fitLeaf); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; me.ro = new ResizeObserver(me.rs); me.ro.observe(st);
+  $('#pg-n', el).onclick = () => { if (live) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (live) stop(); turn(-1); }; $('#pg-x', el).onclick = pageClose;
+  $('#pg-p', el).onclick = () => { if (live) { stop(); return; } const l = pq.lastRead, f = $$(`.leaf[data-p="${cur}"] .pv`, st)[0].dataset.pv.split(':').map(Number); const v = l && pageOf(l.s, l.a) === cur ? [l.s, l.a] : f; say(v[0], v[1], true); };
+  const refit = () => { $$('.leaf', st).forEach(l => { fitLeaf(l); home(l); }); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; me.ro = new ResizeObserver(me.rs); me.ro.observe(st);
   me.key = e => { if (!$('#sheet').hidden) return; if (e.key === 'ArrowLeft') turn(1); else if (e.key === 'ArrowRight') turn(-1); else if (e.key === 'Escape') pageClose(); }; addEventListener('keydown', me.key);
   const redo = async () => { const l = pq.lastRead; $$('.leaf', st).forEach(x => x.remove()); cache.clear(); await settle(cur, l.s, l.a); };
   const opt = (a, f, on) => a.map((x, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(f(x, i))}</option>`).join('');
@@ -1520,10 +1544,10 @@ async function pageRead(n, focus) {
     const to = (s, a) => { closeSheet(); settle(pageOf(s, a), s, a); }; $('#go-s', r).onchange = e => to(+e.target.value, 1); $('#go-j', r).onchange = e => to(...PGS.j[+e.target.value - 1]);
     $('#go-ok', r).onclick = () => { const p = Math.max(1, Math.min(604, Math.round(+$('#go-p', r).value) || cur)); closeSheet(); settle(p); }; $('#go-p', r).onkeydown = e => { if (e.key === 'Enter') $('#go-ok', r).click(); }; }); };
   $('.pgt', el).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b) return; const l = pq.lastRead; pq.set.mode = b.dataset.md; save(); pageClose(); mushafRead(l.s, l.a - 1); });
-  $('#pg-s', el).onclick = () => { const paint = () => { const big = (SET('qur').qs || 1) > 1.01; openSheet(`<h2>Affichage</h2><div class="card"><b>Taille du texte</b><div class="seg two"><button class="chip ${big ? '' : 'on'}" data-z="1">Page entière</button><button class="chip ${big ? 'on' : ''}" data-z="1.45">Grand texte</button></div><p class="mut" style="margin:10px 0 0">Page entière : les mêmes lignes que le moushaf de Médine. Grand texte : les mêmes pages, à faire défiler. Plan des pages : KFGQPC, via quran.ws (CC BY 4.0).</p></div>
+  $('#pg-s', el).onclick = () => { const paint = () => { const big = (SET('qur').pgQ || 1) > 1.01; openSheet(`<h2>Affichage</h2><div class="card"><b>Taille du texte</b><div class="seg two"><button class="chip ${big ? '' : 'on'}" data-z="1">Page entière</button><button class="chip ${big ? 'on' : ''}" data-z="1.45">Grand texte</button></div><p class="mut" style="margin:10px 0 0">Page entière : les mêmes lignes que le moushaf de Médine. Grand texte : les mêmes pages, à faire défiler. Plan des pages : KFGQPC, via quran.ws (CC BY 4.0).</p></div>
       <div class="card"><b>Couleurs du tajwid</b><div class="seg two"><button class="chip ${tjOn() ? 'on' : ''}" data-c="1">Avec</button><button class="chip ${tjOn() ? '' : 'on'}" data-c="0">Sans</button></div></div>
       <div class="card"><b>Mode de lecture</b><div class="seg"><button class="chip on">Pages</button><button class="chip" data-sc="defile">Texte</button><button class="chip" data-sc="brique">Versets</button></div><p class="mut" style="margin:10px 0 0">Versets : une carte par verset, avec la phonétique et la traduction.</p></div><button class="btn wide" id="pg-rc">${I('mic')}Réciter cette sourate et me vérifier</button>`, r => {
-      r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.qs = +z.dataset.z; save(); qSizeApply(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = e.target.closest('[data-sc]').dataset.sc; save(); closeSheet(); pageClose(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); pageClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
+      r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.pgQ = +z.dataset.z; save(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = e.target.closest('[data-sc]').dataset.sc; save(); closeSheet(); pageClose(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); pageClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
   const l = pq.lastRead, s = n || (l ? l.s : 1), a = n ? (focus || 0) + 1 : l ? l.a || 1 : 1; await settle(pageOf(s, a), s, a);
   if (focus && PG === me) { sel = s + ':' + a; hl(); setTimeout(() => { if (sel === s + ':' + a && !play) { sel = null; hl(); } }, 1800); }
   if (!pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Glisse vers la droite pour tourner la page. Touche un verset pour l’écouter, retouche pour arrêter. Écarte deux doigts pour zoomer.', 5200); }
@@ -1541,7 +1565,7 @@ function mushafRead(n, focus) {
     <div class="qszrow">${brk ? `<span class="bkt"><button class="chip ${SET('qur').bkT !== false ? 'on' : ''}" data-bk="bkT">Phonétique</button><button class="chip ${SET('qur').bkF !== false ? 'on' : ''}" data-bk="bkF">Traduction</button></span>` : ''}${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="${brk ? 'briques' : 'mushaf'}" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
       $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
-      let on = false, one = false; const setP = v => { on = v; one = false; const b = $('#mr-all', r); b.innerHTML = I(v ? 'x' : 'play'); b.setAttribute('aria-label', v ? 'Arrêter' : 'Écouter'); }, halt = () => { qStop(); wake(false); setP(false); $$('.mv.play', r).forEach(x => x.classList.remove('play')); };
+      let on = false, one = false; const setP = (v, w) => { on = v; one = !!w; playBtn($('#mr-all', r), on || one); }, halt = () => { qStop(); wake(false); setP(false); $$('.mv.play', r).forEach(x => x.classList.remove('play')); };
       $('.mbar', r).addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (!b || b.classList.contains('on')) return; halt(); const pq = P('qur'), l = pq.lastRead; pq.set = pq.set || {}; pq.set.mode = b.dataset.md; save(); mushafRead(n, l && l.s === n ? l.a - 1 : 0); });
       r.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const pq = P('qur'), k = b.dataset.bk, v = SET('qur')[k] === false; pq.set = pq.set || {}; pq.set[k] = v; save(); b.classList.toggle('on', v); $('#mr-txt', r).classList.toggle('no-' + k, !v); });
       $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
@@ -1558,8 +1582,8 @@ function mushafRead(n, focus) {
         else $('#mr-txt', r).innerHTML = bas + m.v.map((v, i) => `<span class="mv" data-mv="${i}">${tjColor(v, m.t[i])} <span class="mvn">﴿${(i + 1).toLocaleString('ar-EG')}﴾</span></span> `).join('');
         if (focus != null) { const fv = $(`[data-mv="${focus}"]`, r); if (fv) { fv.classList.add('play'); setTimeout(() => { if (focus) seeV(fv); }, 60); } }
         { const pane = $('#sheet .pane'); let st = 0; const on = () => { clearTimeout(st); st = setTimeout(() => { if (!r.isConnected || $('#sheet').hidden) { pane.removeEventListener('scroll', on); return; } const y = pane.getBoundingClientRect().top + 110, vs = $$('[data-mv]', r); let a = 0, b = vs.length - 1; while (a < b) { const c = (a + b) >> 1; if (vs[c].getBoundingClientRect().bottom < y) a = c + 1; else b = c; } mark(a); }, 350); }; setTimeout(() => pane.addEventListener('scroll', on, { passive: true }), 700); }
-        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv, was = on || one; halt(); if (was) return; mark(i); one = true; $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { one = false; v.classList.remove('play'); }); });
-        $('#mr-all', r).onclick = () => { if (on) { halt(); return; } qStop(); wake(true); setP(true); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) { if (tk === QSEQ) { wake(false); setP(false); } return; } mark(i); const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); seeV(el, true); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; const l = P('qur').lastRead; go(l && l.s === n && l.a <= m.v.length ? l.a - 1 : 0); };
+        r.addEventListener('click', e => { const v = e.target.closest('[data-mv]'); if (!v) return; const i = +v.dataset.mv, was = on || one; halt(); if (was) return; mark(i); setP(false, true); $$('.mv.play', r).forEach(x => x.classList.remove('play')); v.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { setP(false); v.classList.remove('play'); }); });
+        $('#mr-all', r).onclick = () => { if (on || one) { halt(); return; } qStop(); wake(true); setP(true); const tk = QSEQ; const go = i => { $$('.mv.play', r).forEach(x => x.classList.remove('play')); if (tk !== QSEQ || i >= m.v.length || $('#sheet').hidden) { if (tk === QSEQ) { wake(false); setP(false); } return; } mark(i); const el = $(`[data-mv="${i}"]`, r); el.classList.add('play'); seeV(el, true); qPlay(verseSrc(n, i + 1), () => go(i + 1)); }; const l = P('qur').lastRead; go(l && l.s === n && l.a <= m.v.length ? l.a - 1 : 0); };
       }).catch(() => { $('#mr-txt', r).innerHTML = '<p class="mut" dir="ltr" lang="fr">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'; });
     });
 }

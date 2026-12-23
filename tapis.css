@@ -296,5 +296,6 @@ nav.tabs a{transition:transform .26s cubic-bezier(.3,1.9,.5,1)}nav.tabs a.press{
 .pgc .btn.sq{flex:0 0 52px;padding-inline:0}.pgc .btn.sq .i{width:22px;height:22px}.pgc .btn.sq b{font-size:15px}
 .pgh{height:48px;gap:8px;position:sticky;left:0;top:0;z-index:2;background:var(--paper)}.pgh>span{flex:0 0 74px;white-space:nowrap}.pgh>span:last-child{text-align:left}.pgf{position:sticky;left:0}
 .pgg{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:0 8px;background:var(--b2);color:var(--ink);font:700 14px/1.1 Figtree,system-ui,sans-serif;clip-path:var(--n5);white-space:nowrap}.pgg .i{width:14px;height:14px;transform:rotate(90deg);flex:none}
-.leaf.zm .pgb{align-self:flex-start;flex:none}.stage.z,.stage.z *{touch-action:pan-x pan-y}
+.pgb{transform-origin:0 0;position:relative;z-index:1}.leaf.zm{overflow:hidden}.leaf.zm .pgf{opacity:0}.stage.z,.stage.z *{touch-action:none}
 .pgh{left:-14px;margin:0 -14px;padding:0 14px}.leaf>.pgh{width:calc(100% + 28px);box-sizing:border-box}
+#pg-p.live,#mr-all.live{background:#b3331f;color:#fff}
