@@ -288,12 +288,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V21', d: '22 décembre 2026' };
+const APP_VERSION = { v: 'V22', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Un mode sombre', 'Touche la lune en haut de l’écran. Dans Moi, tu peux choisir Clair, Sombre ou Auto.'],
-  ['Des boutons qui s’enfoncent', 'Quand tu appuies, le bouton descend sous ton doigt, même les motifs du tapis.'],
-  ['Un son plus solide', 'Le bouton bat pendant que le son joue. S’il ne peut pas se lancer, l’appli réessaie toute seule, puis te dit pourquoi.']
+  ['Une seule animation d’entrée', 'L’appli s’ouvre toujours sur le tapis berbère. « Le voyage » a été retiré.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -488,10 +486,10 @@ async function shareFiles(files, title) {
 }
 /* État du mode hors connexion, demandé au service worker */
 function swAsk(m) { return new Promise(res => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage(m, [ch.port2]); setTimeout(() => res(null), 4000); }); }
-const introSel = () => window.INTRO && INTRO.list.some(l => l[0] === ST.introA) ? ST.introA : 'hasard';   // au hasard par défaut
+const introSel = () => window.INTRO && INTRO.list.some(l => l[0] === ST.introA) ? ST.introA : 'tapis';
 function introSheet() {
-  const row = ([k, n, d]) => { const on = introSel() === k, seul = k === 'non' || k === 'hasard'; return `<div class="inrow ${on ? 'on' : ''}"><button class="see" data-in="${k}"><span class="ic">${I(k === 'non' ? 'x' : k === 'hasard' ? 'star' : 'play')}</span><span><b>${n}</b><small>${d}</small></span></button><button class="kp" data-kp="${k}" aria-pressed="${on}">${on ? 'Choisie' : 'Choisir'}</button></div>`; };
-  openSheet(`<h2>Animation d’entrée</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche une animation pour la voir. « Choisir » la garde à chaque ouverture ; sinon elles s’alternent.</p><div id="in-l">${INTRO.list.map(row).join('')}</div>`, r => {
+  const row = ([k, n, d]) => { const on = introSel() === k; return `<div class="inrow ${on ? 'on' : ''}"><button class="see" data-in="${k}"><span class="ic">${I(k === 'non' ? 'x' : 'play')}</span><span><b>${n}</b><small>${d}</small></span></button><button class="kp" data-kp="${k}" aria-pressed="${on}">${on ? 'Choisie' : 'Choisir'}</button></div>`; };
+  openSheet(`<h2>Animation d’entrée</h2><p class="mut" style="margin-top:-4px;font-size:14px">Touche le tapis pour le revoir.</p><div id="in-l">${INTRO.list.map(row).join('')}</div>`, r => {
     $('#in-l', r).onclick = e => { const k = e.target.closest('[data-kp]'), b = e.target.closest('[data-in]'); if (k) { ST.introA = k.dataset.kp; save(); $('#in-l', r).innerHTML = INTRO.list.map(row).join(''); } else if (b) playIntro(b.dataset.in); };
   });
 }
@@ -2285,8 +2283,8 @@ window.RACINES = { version: APP_VERSION.v, newsSheet, EMB, playIntro, render, tj
   if (window.__introDone) return; window.__introDone = 1; let no = 0; try { no = sessionStorage.getItem('noIntro'); sessionStorage.removeItem('noIntro'); } catch (e) { } if (!no) playIntro(introSel());
 })();
 function playIntro(kind) {
-  if (kind === 'non' || !window.INTRO) return; if (kind === 'hasard') { kind = pick(INTRO.kinds.filter(k => k !== ST.introL)); ST.introL = kind; save(); }   // jamais deux fois de suite la même
-  INTRO.play(INTRO.has(kind) ? kind : 'voyage', EMB);
+  if (kind === 'non' || !window.INTRO) return;
+  INTRO.play('tapis', EMB);
 }
 if (!ST.welcomed) welcome(); newsAuto();
 }
