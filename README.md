@@ -14,3 +14,5 @@ Appli personnelle, gratuite et sans publicité, pour apprendre le kabyle, l'arab
 - `rug.js` tisse les tapis à partir de la progression ; `tapis.css` porte les couleurs, les formes et les lettres ; `maj.js` gère la mise à jour au lancement.
 - Texte : Figtree (SIL Open Font License 1.1). Titres : Almendra (SIL OFL 1.1).
 - L'ancien design (V18) est gardé dans `ancien/` et sur la branche `ancien-design`.
+
+Plan des pages du moushaf (`mushaf/pages.json`) : dérivé de @quran.ws/text (CC BY 4.0), d'après les fichiers du Complexe du Roi Fahd (KFGQPC).

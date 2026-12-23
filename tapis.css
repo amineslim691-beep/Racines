@@ -255,3 +255,24 @@ nav.tabs a{transition:transform .26s cubic-bezier(.3,1.9,.5,1)}nav.tabs a.press{
 /* la barre de mise à jour ne bloque jamais les boutons, et s'efface pendant une leçon */
 #maj{pointer-events:none}#maj[style*=pointer]{pointer-events:auto}body:has(.ses:not([hidden])) #maj{display:none}
 :root:is([data-lang=msa],[data-lang=qur]) .knot::before,:root:is([data-lang=msa],[data-lang=qur]) .knot::after,:root:is([data-lang=msa],[data-lang=qur]) .kd{clip-path:polygon(50.0% 0.0%,64.6% 14.6%,85.4% 14.6%,85.4% 35.4%,100.0% 50.0%,85.4% 64.6%,85.4% 85.4%,64.6% 85.4%,50.0% 100.0%,35.4% 85.4%,14.6% 85.4%,14.6% 64.6%,0.0% 50.0%,14.6% 35.4%,14.6% 14.6%,35.4% 14.6%)!important}
+
+/* ===== Coran page par page ===== */
+.seg.two{grid-template-columns:1fr 1fr}.pgb1{margin-top:18px}
+#pg{--paper:#fdf8ea;--pin:#1d1a14;--pline:#c9a54e;--pgr:#17503b;position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);user-select:none;-webkit-user-select:none}
+[data-theme=dark] #pg{--paper:#10201a;--pin:#f1ead6;--pline:#8a733a;--pgr:#8fd6b4}
+.pgon{overflow:hidden}.pgon #maj{display:none}
+.pgt,.pgc{display:flex;gap:8px;align-items:center;padding:8px 10px;flex:none}.pgt .btn,.pgc .btn{min-height:46px;padding:0 12px 5px;font-size:15px;white-space:nowrap}.pgc .btn{flex:1 1 0;justify-content:center;gap:6px;min-width:0}.pgc .btn .i{width:18px;height:18px;flex:none}.pgc .btn:disabled{opacity:.4}
+#pg-t{flex:1;min-width:0;display:block;text-align:center;line-height:1.15}#pg-t b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis}#pg-t small{font-size:14px;font-weight:600;color:var(--mut)}#pg-x,#pg-s{flex:none;width:52px;padding-inline:0;justify-content:center;font-size:18px}
+.stage{position:relative;flex:1;min-height:0;perspective:1700px;perspective-origin:50% 50%;touch-action:pan-y;overflow:hidden}.stage>p{text-align:center;margin-top:30vh}
+.leaf{position:absolute;top:0;bottom:0;left:50%;width:min(100%,640px);margin-left:calc(min(100vw,640px)/-2);overflow:auto;overscroll-behavior:contain;background:var(--paper);color:var(--pin);transform-origin:100% 50%;display:flex;flex-direction:column;padding:0 14px;scrollbar-width:none;box-shadow:inset -14px 0 18px -14px rgba(60,30,0,.28)}
+.leaf.turn{will-change:transform;box-shadow:inset -14px 0 18px -14px rgba(60,30,0,.28),-10px 0 26px rgba(30,12,0,.4);overflow:hidden}.leaf.turn::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(40,18,0,.1),rgba(40,18,0,.75));opacity:var(--sh,0);pointer-events:none}
+.pgh{display:flex;justify-content:space-between;align-items:center;height:40px;flex:none;font-size:14px;font-weight:700;color:var(--pgr);direction:rtl}.pgh .qf{font-size:19px;font-weight:400}
+.pgb{margin:auto 0;border-block:2px solid var(--pline);outline:1px solid var(--pline);outline-offset:3px;padding:2px 7px;font-family:QHafs,"Noto Naskh Arabic",serif;font-weight:400}
+.pgf{height:40px;flex:none;display:grid;place-items:center;font-size:15px;font-weight:700;color:var(--pgr)}
+.pl{height:var(--lh);line-height:var(--lh);white-space:nowrap;text-align:right}.pl>span{display:inline-block}.pl.c{text-align:center}.pl.bs{color:var(--pgr)}
+.pl.hd{display:grid;place-items:center;padding:3px 0}.pl.hd b{display:grid;place-items:center;width:100%;height:100%;font-weight:400;line-height:1;color:#fff6dc;background:linear-gradient(90deg,transparent 0 5%,#17503b 5% 95%,transparent 95%),repeating-linear-gradient(90deg,var(--pline) 0 6px,#17503b 6px 12px);box-shadow:inset 0 2px 0 var(--pline),inset 0 -2px 0 var(--pline)}
+.pv{border-radius:5px;cursor:pointer}.pv.play{background:light-dark(#ffe9a6,#4b4016)}.pn,.pgm{color:var(--pgr)}
+.leaf.gros .pl:not(.hd):not(.bs),.leaf.gros .pl:not(.hd):not(.bs)>span{display:inline;white-space:normal;line-height:2.1}.leaf.gros .pl:not(.hd):not(.bs)::after{content:" "}.leaf.gros .pgb{margin:0;text-align:justify}.leaf.gros .pl.hd{height:64px}.leaf.gros .pl.bs{height:auto;line-height:2}
+.pgo{display:grid;gap:14px}.pgo label{display:grid;gap:6px;font-weight:700}.pgo select,.pgo input{min-height:52px;font:600 17px Figtree,system-ui,sans-serif;background:var(--face);color:var(--ink);border:2px solid var(--edge);padding:0 12px;width:100%}
+@media (max-width:370px){.pgc .btn{font-size:14px;padding-inline:6px}}
+.stage,.stage *{touch-action:pan-y}#pg,.leaf{overscroll-behavior:none}

@@ -67,7 +67,7 @@ function sounding(b) { quiet(); b.classList.add('playing'); const my = ++_sq, a 
 document.addEventListener('sonfini', quiet);
 let _sf = 0;
 function soundFail(why) { quiet(); const t = Date.now(); if (t - _sf < 5000) return; _sf = t; toast(why === 'voix' ? 'La voix arabe de ton téléphone ne répond pas. Vérifie le bouton silencieux et le volume.' : navigator.onLine === false ? 'Ce son n’est pas encore téléchargé. Il sera là à la prochaine connexion.' : `Le son n’a pas pu se lancer (${esc((why && (why.name || why.message)) || 'inconnu')}${why && why.code ? ' ' + why.code : ''}).`, 5200); }
-window.soundFail = soundFail;   // appelé par le lecteur (core.js)
+window.soundFail = soundFail; window.toastAudio = toastAudio;   // appelé par le lecteur (core.js)
 let TMP = {}; // items temporaires (dialogues) adressables par data-hear
 function findIt(id, lang) { return TMP[id] || XT[id] || itemById(id, lang); }
 document.addEventListener('click', e => {
@@ -288,10 +288,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V22', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V23', d: '23 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Une seule animation d’entrée', 'L’appli s’ouvre toujours sur le tapis berbère. « Le voyage » a été retiré.']
+  ['Le Coran page par page', 'Dans Coran, touche « Lire page par page » : les 604 pages du moushaf de Médine, ligne pour ligne. Fais glisser vers la droite pour tourner la page.'],
+  ['L’écoute tourne les pages', 'Touche un verset pour l’entendre, ou « Écouter » pour enchaîner.'],
+  ['Texte vérifié signe par signe', 'Sept versets n’avaient pas tous leurs signes de pause. Ils sont corrigés.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -309,7 +311,7 @@ function renderQuran() {
       <svg viewBox="0 0 1000 1000" width="${sh}" height="${sh}" role="img" aria-label="Shahada calligraphiée"><path fill="#e9bd55" fill-rule="evenodd" d="${window.SHPATH || ''}"/></svg>
       <div class="mihs"><h2>${esc(nm(cs[1]))}</h2><p>${last ? `Tu en es au verset ${last.a || 1}` : 'La première sourate'}</p></div>
       <div class="mihb"><button class="btn" data-q="${last ? 'cont' : 'first'}">${I('play')}${last ? 'Reprendre' : 'Lire'}</button><button class="btn iv" data-q="read">${I('book')}Les 114 sourates</button><button class="btn iv" data-q="rc">${I('mic')}Réciter</button></div></div></div>
-    <div class="wrap qmore"><h3 class="sec-t">Choisir une sourate</h3>
+    <div class="wrap qmore"><button class="btn wide pgb1" data-q="page">${I('book')}Lire page par page</button><h3 class="sec-t">Choisir une sourate</h3>
     <input class="mfind" id="qs-f" type="search" aria-label="Chercher une sourate" placeholder="Nom ou numéro de sourate" autocomplete="off">
     <div class="mlist" id="qs-l">${quick.map(sr).join('')}</div>
     <button class="btn wide" data-q="read" style="margin-top:12px">${I('book')}Voir les 114 sourates</button>
@@ -324,7 +326,7 @@ function renderQuran() {
     const s = e.target.closest('[data-qs]'); if (s) { suraSheet(+s.dataset.qs); return; }
     const m = e.target.closest('[data-ms]'); if (m) { mushafRead(+m.dataset.ms); return; }
     const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q.startsWith('t:')) { openTool(b.dataset.q.slice(2)); return; }
-    ({ cont: () => mushafRead(last.s, last.a ? last.a - 1 : undefined), first: () => mushafRead(1), read: mushafIndex, rc: reciteIndex, tj: tjHub, map: hifzMap, find: verseFinder, roots: rootsSheet,
+    ({ cont: () => mushafRead(last.s, last.a ? last.a - 1 : undefined), first: () => mushafRead(1), page: () => pageRead(last ? last.s : 1, last && last.a ? last.a - 1 : 0), read: mushafIndex, rc: reciteIndex, tj: tjHub, map: hifzMap, find: verseFinder, roots: rootsSheet,
        vocab: () => { if (ST.lang !== 'qur') { ST.lang = 'qur'; save(); } location.hash = 'apprendre'; render(); toast('Vocabulaire du Coran'); },
        quiz: () => { reciteIndex(); setTimeout(() => { const q = $('#rc-quiz'); q && q.click(); }, 50); } })[b.dataset.q]();
   };
@@ -1406,15 +1408,121 @@ function mushafIndex() {
     });
 }
 function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVerseFile(s, a) : `https://everyayah.com/data/Husary_64kbps/${QPAD(s)}${QPAD(a)}.mp3`; }
+/* ======================= Mode pages : le moushaf de Médine (604 pages, 15 lignes) ======================= */
+/* mushaf/pages.json : p = lignes de chaque page (bandeau ['h',sourate], basmala ['b'], ou premier mot [sourate, verset, n° du mot, 1 si centrée]), j = débuts des juz, d = ۞, s = ۩.
+   Le texte vient toujours des fichiers de sourates : ici, seulement la mise en page. */
+let PGS = null;
+function loadPages() {
+  if (PGS) return Promise.resolve(PGS);
+  return fetch('mushaf/pages.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
+    const T = []; j.at = j.p.map(L => { const i = T.length; L.forEach(x => { if (typeof x[0] === 'number') T.push(x); }); return i; }); j.T = T; j.div = new Set(j.d.map(x => x[0] + ':' + x[1])); j.saj = new Set(j.s.map(x => x[0] + ':' + x[1])); return PGS = j; });
+}
+const pgCmp = (a, b) => a[0] - b[0] || a[1] - b[1];
+const pageOf = (s, a) => { let lo = 0, hi = 603; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pgCmp(PGS.T[PGS.at[m]], [s, a]) <= 0) lo = m; else hi = m - 1; } return lo + 1; };
+const juzOf = p => { const f = PGS.T[PGS.at[p - 1]]; let k = 0; while (k < 29 && pgCmp(PGS.j[k + 1], f) <= 0) k++; return k + 1; };
+const pgSuras = p => { const f = PGS.T[PGS.at[p - 1]], n = PGS.at[p] !== undefined ? PGS.T[PGS.at[p]] : [115, 1], o = []; for (let s = f[0]; s < n[0] || (s === n[0] && n[1] > 1); s++) o.push(s); return o; };
+const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+async function pageLeaf(p) {
+  await Promise.all(pgSuras(p).concat(1).map(loadSura)); const el = document.createElement('div'); el.className = 'leaf'; el.dataset.p = p;
+  let ti = PGS.at[p - 1]; const memo = {}, words = (s, a) => memo[s + ':' + a] || (memo[s + ':' + a] = tjWords(MUSH[s].v[a - 1], MUSH[s].t[a - 1]));
+  const line = x => {
+    const e = PGS.T[++ti] || [115, 1, 0]; let [s, a, k] = x, out = '';
+    while (s < e[0] || (s === e[0] && (a < e[1] || (a === e[1] && k < e[2])))) {
+      const w = words(s, a), same = s === e[0] && a === e[1], to = same ? e[2] : w.length, key = s + ':' + a;
+      out += `<span class="pv" data-pv="${key}">${k === 0 && PGS.div.has(key) ? '<span class="pgm">۞</span> ' : ''}${w.slice(k, to).join(' ')}${to === w.length ? `${PGS.saj.has(key) ? ' <span class="pgm">۩</span>' : ''} <span class="pn">${arNum(a)}</span>` : ''}</span> `;
+      if (same) break; k = 0; a++; if (a > MUSH[s].v.length) { s++; a = 1; }
+    }
+    return `<div class="pl${x[3] ? ' c' : ''}"><span>${out.trimEnd()}</span></div>`;
+  };
+  const f = PGS.T[ti], S = TAJWEED.suras;
+  el.innerHTML = `<div class="pgh"><span class="qf" lang="ar">${S[f[0] - 1][0]}</span><span dir="ltr">Juz ${juzOf(p)}</span></div><div class="pgb" lang="ar" dir="rtl">${PGS.p[p - 1].map(x => x[0] === 'h' ? `<div class="pl hd"><b>${S[x[1] - 1][0]}</b></div>` : x[0] === 'b' ? `<div class="pl c bs"><span>${MUSH[1].v[0]}</span></div>` : line(x)).join('')}</div><div class="pgf" dir="ltr">${p}</div>`;
+  return el;
+}
+/* chaque ligne est ajustée à la largeur de la page, comme sur le papier : on n'écarte que les mots */
+function fitLeaf(el) {
+  const b = $('.pgb', el), W = b.clientWidth - 16, H = b.parentNode.parentNode.clientHeight - 96, big = (SET('qur').qs || 1) > 1.01, n = b.children.length;
+  el.classList.toggle('gros', big); el.classList.toggle('few', n < 10); b.style.fontSize = '20px'; const L = $$('.pl:not(.hd)>span', b); L.forEach(x => { x.style.wordSpacing = x.style.fontSize = ''; });
+  const nat = L.map(x => x.getBoundingClientRect().width || x.offsetWidth), wide = Math.max(...nat), sorted = [...nat].sort((x, y) => y - x);
+  let F = Math.min(20 * W / wide * 1.05, 20 * W / (sorted[Math.min(2, sorted.length - 1)] || wide)); if (n < 10) F = Math.min(20 * W / wide, W / 11);
+  const lh = Math.max(F * 1.72, Math.min(F * 2.5, H / Math.max(15, n))); if (H / 15 < F * 1.72 && innerHeight > innerWidth) F = Math.max(F * .86, H / 15 / 1.72);
+  b.style.setProperty('--lh', Math.round(Math.max(F * 1.72, Math.min(lh, F * 2.5))) + 'px');
+  if (big) { b.style.fontSize = F * SET('qur').qs + 'px'; return; }
+  b.style.fontSize = F + 'px';
+  L.forEach((x, i) => { let w = nat[i] * F / 20; if (w > W) { x.style.fontSize = (W / w * .998) + 'em'; return; } if (x.parentNode.classList.contains('c')) return; const g = (x.textContent.match(/ /g) || []).length; if (g) x.style.wordSpacing = (W - w) / g + 'px'; });
+}
+let PG = null;
+function pageClose() { if (!PG) return; const g = PG; PG = null; qStop(); wake(false); removeEventListener('resize', g.rs); removeEventListener('keydown', g.key); g.el.remove(); document.body.classList.remove('pgon'); if (/coran/.test(location.hash)) render(); }
+async function pageRead(n, focus) {
+  closeSheet(); pageClose(); const pq = P('qur'), S = TAJWEED.suras, mark = (s, a) => { const l = pq.lastRead; if (!l || l.s !== s || l.a !== a) { pq.lastRead = { s, a }; save(); } };
+  pq.set = pq.set || {}; pq.set.mode = 'page'; save();
+  const el = document.createElement('div'); el.id = 'pg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture par pages');
+  el.innerHTML = `<div class="pgt"><button class="btn ghost" id="pg-x" aria-label="Fermer">${I('x')}</button><button class="btn ghost" id="pg-t"></button><button class="btn ghost" id="pg-s" aria-label="Options">Aa</button></div><div class="stage"><p class="mut">Chargement…</p></div>
+    <div class="pgc"><button class="btn ghost" id="pg-n">${I('chev', 'bk')}Suivante</button><button class="btn" id="pg-p">${I('play')}Écouter</button><button class="btn ghost" id="pg-b">Précédente${I('chev')}</button></div>`;
+  document.body.appendChild(el); document.body.classList.add('pgon'); const st = $('.stage', el), me = PG = { el }; let cur = 0, busy = false, play = null, sel = null; const cache = new Map();
+  try { await Promise.all([loadPages(), document.fonts.load('20px QHafs', 'ا').catch(() => { })]); await document.fonts.ready; } catch (e) { st.innerHTML = '<p class="mut">Impossible de charger les pages. Ouvre-les une fois avec une connexion internet.</p>'; $('#pg-x', el).onclick = pageClose; return; }
+  if (PG !== me) return;
+  const leaf = async p => { if (p < 1 || p > 604) return null; if (!cache.has(p)) { const q = pageLeaf(p); cache.set(p, q); q.catch(() => cache.delete(p)); } return cache.get(p); };
+  const hl = () => { $$('.pv.play', el).forEach(x => x.classList.remove('play')); if (sel) $$(`[data-pv="${sel}"]`, el).forEach(x => x.classList.add('play')); };
+  const put = (l, z) => { l.style.cssText = `z-index:${z}`; l.classList.remove('turn'); if (l.parentNode !== st) { st.appendChild(l); fitLeaf(l); } };
+  /* feuilles posées : la page en cours dessus, les voisines prêtes dessous */
+  const settle = async (p, s, a) => {
+    const l = await leaf(p).catch(() => null); if (PG !== me) return; if (!l) { toast('Cette page n’est pas encore téléchargée', 2600); return false; }
+    cur = p; st.querySelectorAll('.stage>p').forEach(x => x.remove()); put(l, 3); l.scrollTop = 0; $$('.leaf', st).forEach(x => { if (x !== l) { x.style.cssText = 'z-index:1;visibility:hidden'; if (Math.abs(+x.dataset.p - p) > 1) { x.remove(); cache.delete(+x.dataset.p); } } });
+    const f = PGS.T[PGS.at[p - 1]], v = s ? [s, a] : (([...l.querySelectorAll('.pv')].map(x => x.dataset.pv.split(':').map(Number)))[0] || f); mark(v[0], v[1]);
+    $('#pg-t', el).innerHTML = `<b>${esc(S[(s || f[0]) - 1][1])}</b><small>page ${p} · juz ${juzOf(p)}</small>`; $('#pg-n', el).disabled = p >= 604; $('#pg-b', el).disabled = p <= 1; hl();
+    for (const q of [p + 1, p - 1]) leaf(q).then(x => { if (x && PG === me && Math.abs(q - cur) === 1 && x.parentNode !== st) { put(x, 1); x.style.visibility = 'hidden'; } }).catch(() => { }); return true;
+  };
+  /* la feuille tourne autour de la reliure, à droite ; t = 0 posée, 1 tournée */
+  const pose = (l, t) => { l.classList.add('turn'); l.style.transform = `rotateY(${(t * 100).toFixed(2)}deg)`; l.style.setProperty('--sh', (Math.sin(Math.min(1, t) * Math.PI) * .5 + t * .15).toFixed(3)); l.style.visibility = t > .9 ? 'hidden' : 'visible'; };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = d => { const top = cache.get(cur), oth = cache.get(cur + d); return Promise.all([top, oth]).then(([a, b]) => { if (!a || !b || PG !== me) return null; if (b.parentNode !== st) put(b, 1); b.style.visibility = 'visible'; b.scrollTop = 0; if (d > 0) { a.style.zIndex = 4; b.style.zIndex = 2; return { l: a, d, t: 0 }; } b.style.zIndex = 4; pose(b, 1); return { l: b, d, t: 1 }; }); };
+  const finish = (T, done) => new Promise(res => { const goal = T.d > 0 ? (done ? 1 : 0) : (done ? 0 : 1), a = T.t, D = calm ? 1 : 140 + 300 * Math.abs(goal - a); let t0 = 0; const tick = n => { if (PG !== me) return res(); if (!t0) t0 = n; const k = Math.min(1, (n - t0) / D), e = 1 - (1 - k) ** 2.4; T.t = a + (goal - a) * e; pose(T.l, T.t); if (k < 1) requestAnimationFrame(tick); else { settle(done ? cur + T.d : cur).then(res); } }; requestAnimationFrame(tick); });
+  const turn = async d => { if (busy || cur + d < 1 || cur + d > 604) return; busy = true; try { await leaf(cur + d); const T = await start(d); if (T) await finish(T, true); } catch (e) { toast('Cette page n’est pas encore téléchargée', 2600); } busy = false; };
+  const go = async (s, a) => { const p = pageOf(s, a); if (p !== cur) { if (p === cur + 1 && !busy) await turn(1); else await settle(p, s, a); } mark(s, a); };
+  /* écoute : verset après verset, la page tourne toute seule */
+  const btn = () => { $('#pg-p', el).innerHTML = play ? `${I('x')}Stop` : `${I('play')}Écouter`; };
+  const stop = () => { play = null; sel = null; qStop(); wake(false); btn(); hl(); };
+  const say = async (s, a, chain) => { qStop(); const tk = QSEQ; play = chain || null; wake(!!chain); btn(); await go(s, a); if (PG !== me || tk !== QSEQ) return; sel = s + ':' + a; hl(); const v = $('.pv.play', el); if (v && cache.has(cur)) { const L = v.closest('.leaf'); if (L.scrollHeight > L.clientHeight + 4) v.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    qPlay(verseSrc(s, a), () => { if (PG !== me || tk !== QSEQ) return; if (!chain) { sel = null; hl(); return; } if (a < S[s - 1][3]) say(s, a + 1, true); else if (s < 114) say(s + 1, 1, true); else stop(); });
+    if (a < S[s - 1][3]) { const nx = verseSrc(s, a + 1); if (chain && !/^http/.test(nx)) fetch(nx).catch(() => { }); } };
+  /* le doigt : on tire la page vers la droite pour avancer, vers la gauche pour revenir, comme un moushaf */
+  let d0 = null, T = null, swiped = 0;
+  st.addEventListener('pointerdown', e => { if (busy || (e.pointerType === 'mouse' && e.button)) return; d0 = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, on: false }; });
+  st.addEventListener('pointermove', e => { if (!d0 || e.pointerId !== d0.id) return; const dx = e.clientX - d0.x, dy = e.clientY - d0.y;
+    if (!d0.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) { if (Math.abs(dy) > 24) d0 = null; return; } const d = dx > 0 ? 1 : -1; if (cur + d < 1 || cur + d > 604) { d0 = null; return; } d0.on = true; d0.d = d; busy = true; try { st.setPointerCapture(e.pointerId); } catch (x) { } const o = d0; start(d).then(q => { T = q; o.T = q; if (!q) { busy = false; if (d0 === o) d0 = null; } else if (o.up) o.up(); }).catch(() => { busy = false; d0 = null; }); }
+    if (d0 && T) { const k = Math.max(0, Math.min(1, dx * d0.d / (st.clientWidth * .85))); T.t = T.d > 0 ? k : 1 - k; pose(T.l, T.t); } });
+  const up = e => { const o = d0; if (!o || e.pointerId !== o.id) return; d0 = null; if (!o.on) return; swiped = performance.now(); const dx = (e.clientX - o.x) * o.d, v = dx / (performance.now() - o.t), done = e.type !== 'pointercancel' && (dx > st.clientWidth * .3 || (v > .35 && dx > 24)); const f = () => { const q = o.T; T = null; finish(q, done).then(() => { busy = false; }); }; if (done && play) stop(); if (o.T) f(); else o.up = f; };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('click', e => { if (performance.now() - swiped < 350) return; const v = e.target.closest('[data-pv]'); if (!v) return; if (sel === v.dataset.pv) { stop(); return; } const [s, a] = v.dataset.pv.split(':').map(Number); say(s, a, !!play); });
+  $('#pg-n', el).onclick = () => { if (play) stop(); turn(1); }; $('#pg-b', el).onclick = () => { if (play) stop(); turn(-1); }; $('#pg-x', el).onclick = pageClose;
+  $('#pg-p', el).onclick = () => { if (play) { stop(); return; } const l = pq.lastRead, f = $$(`.leaf[data-p="${cur}"] .pv`, st)[0].dataset.pv.split(':').map(Number); const v = l && pageOf(l.s, l.a) === cur ? [l.s, l.a] : f; say(v[0], v[1], true); };
+  const refit = () => { $$('.leaf', st).forEach(fitLeaf); }; let rt = 0; me.rs = () => { clearTimeout(rt); rt = setTimeout(refit, 120); }; addEventListener('resize', me.rs);
+  me.key = e => { if (!$('#sheet').hidden) return; if (e.key === 'ArrowLeft') turn(1); else if (e.key === 'ArrowRight') turn(-1); else if (e.key === 'Escape') pageClose(); }; addEventListener('keydown', me.key);
+  const redo = async () => { const l = pq.lastRead; $$('.leaf', st).forEach(x => x.remove()); cache.clear(); await settle(cur, l.s, l.a); };
+  const opt = (a, f, on) => a.map((x, i) => `<option value="${i + 1}" ${i + 1 === on ? 'selected' : ''}>${esc(f(x, i))}</option>`).join('');
+  $('#pg-t', el).onclick = () => { stop(); const l = pq.lastRead; openSheet(`<h2>Aller à…</h2><div class="pgo"><label>Sourate<select id="go-s">${opt(S, (x, i) => `${i + 1}. ${x[1]}`, l.s)}</select></label><label>Juz<select id="go-j">${opt(PGS.j, (x, i) => `Juz ${i + 1}`, juzOf(cur))}</select></label><label>Page (1 à 604)<input id="go-p" type="number" inputmode="numeric" min="1" max="604" value="${cur}"></label><button class="btn wide" id="go-ok">Aller à la page</button></div>`, r => {
+    const to = (s, a) => { closeSheet(); settle(pageOf(s, a), s, a); }; $('#go-s', r).onchange = e => to(+e.target.value, 1); $('#go-j', r).onchange = e => to(...PGS.j[+e.target.value - 1]);
+    $('#go-ok', r).onclick = () => { const p = Math.max(1, Math.min(604, Math.round(+$('#go-p', r).value) || cur)); closeSheet(); settle(p); }; $('#go-p', r).onkeydown = e => { if (e.key === 'Enter') $('#go-ok', r).click(); }; }); };
+  $('#pg-s', el).onclick = () => { const paint = () => { const big = (SET('qur').qs || 1) > 1.01; openSheet(`<h2>Affichage</h2><div class="card"><b>Taille du texte</b><div class="seg two"><button class="chip ${big ? '' : 'on'}" data-z="1">Page entière</button><button class="chip ${big ? 'on' : ''}" data-z="1.45">Grand texte</button></div><p class="mut" style="margin:10px 0 0">Page entière : les mêmes lignes que le moushaf de Médine. Grand texte : les mêmes pages, à faire défiler. Plan des pages : KFGQPC, via quran.ws (CC BY 4.0).</p></div>
+      <div class="card"><b>Couleurs du tajwid</b><div class="seg two"><button class="chip ${tjOn() ? 'on' : ''}" data-c="1">Avec</button><button class="chip ${tjOn() ? '' : 'on'}" data-c="0">Sans</button></div></div>
+      <div class="card"><b>Mode de lecture</b><div class="seg two"><button class="chip on">Pages</button><button class="chip" data-sc="1">Défiler</button></div></div><button class="btn wide" id="pg-rc">${I('mic')}Réciter cette sourate et me vérifier</button>`, r => {
+      r.onclick = async e => { const z = e.target.closest('[data-z]'), k = e.target.closest('[data-c]'), l = pq.lastRead; if (z) { pq.set.qs = +z.dataset.z; save(); qSizeApply(); refit(); paint(); } else if (k) { pq.set.tj = k.dataset.c === '1'; save(); await redo(); paint(); } else if (e.target.closest('[data-sc]')) { pq.set.mode = 'defile'; save(); closeSheet(); pageClose(); mushafRead(l.s, l.a - 1); } else if (e.target.closest('#pg-rc')) { closeSheet(); pageClose(); reciteMode(l.s, l.a - 1); } }; }); }; stop(); paint(); };
+  const l = pq.lastRead, s = n || (l ? l.s : 1), a = n ? (focus || 0) + 1 : l ? l.a || 1 : 1; await settle(pageOf(s, a), s, a);
+  if (focus && PG === me) { sel = s + ':' + a; hl(); setTimeout(() => { if (sel === s + ':' + a && !play) { sel = null; hl(); } }, 1800); }
+  if (!pq.set.pgTip) { pq.set.pgTip = 1; save(); toast('Fais glisser la page vers la droite pour la tourner. Touche un verset pour l’écouter.', 5200); }
+}
 function mushafRead(n, focus) {
+  if (SET('qur').mode === 'page') { pageRead(n, focus); return; }
   const [ar, tr, fr] = TAJWEED.suras[n - 1];
   const mark = i => { const pq = P('qur'); if (pq.lastRead && pq.lastRead.s === n && pq.lastRead.a === i + 1) return; pq.lastRead = { s: n, a: i + 1 }; save(); }; mark(focus || 0);
   openSheet(`<button class="mini" id="tj-back">${I('chev','bk')}Toutes les sourates</button><h2 style="margin-top:10px"><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut" style="margin-top:-4px">${esc(fr)} · sourate ${n}</p>
     <div class="qsbar"><button class="btn ghost" id="mr-all">${I('speak')}Écouter</button><button class="btn ghost" id="mr-stop">${I('x')}Stop</button><button class="btn ghost" id="mr-leg">${I('star')}Couleurs</button><button class="btn ghost" id="mr-loop">${I('ear')}Boucle</button></div><div id="mr-loopf" hidden></div><button class="btn wide" id="mr-rc" style="margin-bottom:8px">${I('mic')}Réciter cette sourate et me vérifier</button>
+    <div class="seg two" style="margin:4px 0 10px"><button class="chip" id="mr-pg">${I('book')}Pages</button><button class="chip on">Défiler</button></div>
     <div class="qszrow">${qSizeHTML()}</div><div id="mr-legend" hidden></div><div id="mr-txt" class="mushaf" dir="rtl" lang="ar"><p class="mut" dir="ltr">Chargement…</p></div>`,
     r => {
       $('#tj-back', r).onclick = () => { qStop(); mushafIndex(); };
       $('#mr-stop', r).onclick = () => qStop();
+      $('#mr-pg', r).onclick = () => { const l = P('qur').lastRead; pageRead(l.s, l.a - 1); };
       $('#mr-loop', r).onclick = () => { const F = $('#mr-loopf', r); F.hidden = !F.hidden; if (F.innerHTML || !MUSH[n]) return; const N = MUSH[n].v.length, opt = (a, b, sel) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(v => `<option ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
         F.innerHTML = `<div class="loopf"><label>Du verset<select id="lp-a">${opt(1, N, 1)}</select></label><label>Au verset<select id="lp-b">${opt(1, N, Math.min(N, 3))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`;
         $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value; const seq = []; for (let p = 0; p < np; p++) for (let i = A; i <= B; i++) for (let k = 0; k < nv; k++) seq.push(i);
@@ -2250,7 +2358,7 @@ applyTheme(false);
 render();
 audioInit(render);
 if (FRESH) mirrorRead().then(t => { if (!t || ST.welcomed || xpTotal()) return; try { restoreST(JSON.parse(t)); saveNow(); closeSheet(); render(); toast('Ta progression a été récupérée'); } catch (e) { } });
-window.RACINES = { version: APP_VERSION.v, newsSheet, EMB, playIntro, render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
+window.RACINES = { version: APP_VERSION.v, newsSheet, EMB, playIntro, render, tjRule, tjIdx, shadowSheet, shadowPool, hifzMap, mushafRead, pageRead, pageLeaf, pageClose, pageOf, get PGS() { return PGS; }, closeSes, closeSheet, get SES() { return SES; }, get audio() { return curAudio; } };
 /* ---------- Boutons qui s'enfoncent ----------
    La classe « press » est posée dès que le doigt touche (l'état :active d'iOS arrive trop tard) et reste au moins le temps d'être vue. */
 (function press() {
