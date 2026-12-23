@@ -15,4 +15,6 @@ Appli personnelle, gratuite et sans publicité, pour apprendre le kabyle, l'arab
 - Texte : Figtree (SIL Open Font License 1.1). Titres : Almendra (SIL OFL 1.1).
 - L'ancien design (V18) est gardé dans `ancien/` et sur la branche `ancien-design`.
 
+Traduction française (`mushaf/fr`, champ f) : Muhammad Hamidullah, QuranEnc.com (french_hameedullah v1.0.0). Phonétique (champ t) : générée pour Racines à partir du texte vocalisé.
+
 Plan des pages du moushaf (`mushaf/pages.json`) : dérivé de @quran.ws/text (CC BY 4.0), d'après les fichiers du Complexe du Roi Fahd (KFGQPC).

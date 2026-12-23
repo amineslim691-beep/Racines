@@ -276,3 +276,17 @@ nav.tabs a{transition:transform .26s cubic-bezier(.3,1.9,.5,1)}nav.tabs a.press{
 .pgo{display:grid;gap:14px}.pgo label{display:grid;gap:6px;font-weight:700}.pgo select,.pgo input{min-height:52px;font:600 17px Figtree,system-ui,sans-serif;background:var(--face);color:var(--ink);border:2px solid var(--edge);padding:0 12px;width:100%}
 @media (max-width:370px){.pgc .btn{font-size:14px;padding-inline:6px}}
 .stage,.stage *{touch-action:pan-y}#pg,.leaf{overscroll-behavior:none}
+
+/* ===== Coran : barre des modes, versets en cartes ===== */
+.mbar{position:sticky;top:-30px;z-index:6;display:grid;grid-template-columns:50px repeat(3,minmax(0,1fr)) 50px;gap:6px;margin:0 -8px 14px;padding:8px;background:var(--bg);box-shadow:0 8px 10px -10px rgba(30,12,0,.5)}
+.mbar .btn.sq{padding:0 0 5px;min-height:48px;justify-content:center}.mbar .btn.sq .i{width:22px;height:22px}.mbar .chip{justify-content:center;min-height:48px;padding:0 2px 5px;font-size:16px}
+#sheet-in:has(.mbar)>.close{display:none}#sheet-in:has(.mbar) .qsbar{position:static}
+.qszrow{gap:8px;align-items:center;flex-wrap:wrap}.bkt{display:flex;gap:8px;margin-right:auto}.bkt .chip{min-height:44px;font-size:15px;padding-inline:12px}
+.briques{display:grid;gap:12px;margin-top:12px}.briques .mbas{margin:8px 0 2px}
+.vcd{background:var(--card);border-left:6px solid var(--edge);border-radius:0;padding:14px 16px 16px;cursor:pointer;scroll-margin-top:80px}.vcd.play{background:var(--pt);border-left-color:var(--saf)}
+.vcd p{margin:0}.bka{font-size:calc(30px*var(--qs,1));line-height:2;text-align:right;color:var(--ink)}
+.bkn{display:inline-grid;place-items:center;width:44px;height:44px;margin-right:6px;vertical-align:middle;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:var(--p);color:#fff;font:700 14px/1 Figtree,system-ui,sans-serif}
+.bkp{font-size:18px;line-height:1.55;color:var(--pd);font-weight:600;margin-top:10px!important}.bkf{font-size:18px;line-height:1.55;color:var(--ink);margin-top:8px!important}
+.no-bkT .bkp,.no-bkF .bkf{display:none}.bks{font-size:14px;margin:6px 0 0}
+.bkp,.bkf,.bks,.bkn{font-family:Figtree,system-ui,sans-serif!important}.mv{scroll-margin-top:84px}
+[data-theme=dark] .bkn{background:var(--saf);color:var(--sf)}
