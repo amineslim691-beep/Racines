@@ -306,10 +306,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V29', d: '24 décembre 2026' };
+const APP_VERSION = { v: 'V30', d: '24 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Un tapis bien plus fluide', 'Les chameaux avancent sans à-coups, même quand tu fais défiler. Le dessin du tapis ne ralentit plus ton doigt.']
+  ['Une nouvelle icône', 'L’olivier de Kabylie, les coupoles d’El Oued et le chameau, tissés comme ton tapis.'],
+  ['Tes voix dans la sauvegarde', 'Dans Moi, « Sauvegarder ma progression » garde maintenant aussi tes enregistrements. Fais-le avant de changer l’icône sur ton écran d’accueil.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -524,18 +525,24 @@ async function offlineCard() {
   if (s.busy) OFFT = setTimeout(offlineCard, 2000);
 }
 function backupGuide() {
-  openSheet(`<h2>Sauvegarde</h2><p class="mut" style="font-size:14px">Garde un fichier de sauvegarde (Fichiers, Drive, message à toi-même…) : il sert aussi à passer ta progression sur un autre téléphone. Les audios que tu as ajoutés ne sont pas inclus.</p>
-  <div style="display:grid;gap:10px;margin:10px 0 16px"><button class="btn wide" id="bk-f">${I('save')}Enregistrer un fichier</button><label class="btn ghost wide">${I('upload')}Restaurer un fichier<input type="file" id="bk-i" accept=".json,.txt,application/json,text/plain" hidden></label></div>
-  <p class="mut" style="font-size:14px">Ou en texte à copier-coller :</p>
+  openSheet(`<h2>Sauvegarde</h2><p class="mut" style="font-size:14px">Garde un fichier de sauvegarde (Fichiers, Drive, message à toi-même…) : il contient ta progression et tes voix enregistrées. Il sert aussi à tout passer sur un autre téléphone.</p>
+  <div style="display:grid;gap:10px;margin:10px 0 16px"><button class="btn wide" id="bk-f" disabled>Préparation…</button><label class="btn ghost wide">${I('upload')}Restaurer un fichier<input type="file" id="bk-i" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+  <p class="mut" style="font-size:14px">Ou en texte à copier-coller (progression seule, sans les voix) :</p>
   <textarea class="inp" id="bk" rows="5" style="font-size:13px;font-family:ui-monospace,monospace" spellcheck="false"></textarea>
   <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="bk-c">Copier</button><button class="btn ghost" id="bk-r">Restaurer</button></div><p class="mut" id="bk-m" style="font-size:14px"></p>`,
   r => {
     $('#bk', r).value = JSON.stringify(ST);
     $('#bk-c', r).onclick = async () => { try { await navigator.clipboard.writeText($('#bk', r).value); $('#bk-m', r).textContent = 'Copié dans le presse-papiers.'; } catch (e) { $('#bk', r).select(); $('#bk-m', r).textContent = 'Texte sélectionné : copie-le à la main.'; } };
-    const back = txt => { try { restoreST(JSON.parse(txt)); saveNow(); mirror(); render(); $('#bk-m', r).textContent = 'Progression restaurée.'; toast(`${I('check')} Progression restaurée`); } catch (e) { $('#bk-m', r).textContent = 'Ce contenu ne ressemble pas à une sauvegarde.'; toast('Ce contenu ne ressemble pas à une sauvegarde'); } };
+    const say = t => { $('#bk-m', r).textContent = t; toast(t); };
+    const back = async txt => {
+      let o; try { o = JSON.parse(txt); const v = o._voix; delete o._voix; restoreST(o); o = v; saveNow(); mirror(); render(); } catch (e) { say('Ce contenu ne ressemble pas à une sauvegarde.'); return; }
+      try { const n = await restoreVoices(o); say(n ? `Progression et ${n} voix restaurées.` : 'Progression restaurée.'); } catch (e) { say('Progression restaurée, mais pas les voix. Garde bien ton fichier et réessaie.'); }
+    };
     $('#bk-r', r).onclick = () => back($('#bk', r).value);
     $('#bk-i', r).onchange = async e => { const f = e.target.files[0]; if (f) back(await f.text()); };
-    $('#bk-f', r).onclick = () => shareFiles([new File([JSON.stringify(ST)], `racines-sauvegarde-${today()}.json`, { type: 'application/json' })], 'Sauvegarde Racines');
+    const bf = $('#bk-f', r); let file = null;   // préparé d'avance : le partage doit partir tout de suite quand on touche le bouton
+    fullBackup().then(b => { file = new File([b.json], `racines-sauvegarde-${today()}.json`, { type: 'application/json' }); bf.disabled = false; bf.innerHTML = `${I('save')}Enregistrer le fichier${b.n ? ` (avec ${b.n} voix)` : ''}`; }).catch(() => { file = new File([JSON.stringify(ST)], `racines-sauvegarde-${today()}.json`, { type: 'application/json' }); bf.disabled = false; bf.innerHTML = `${I('save')}Enregistrer sans les voix`; $('#bk-m', r).textContent = 'Les voix n’ont pas pu être lues : ce fichier contient seulement la progression.'; });
+    bf.onclick = () => file && shareFiles([file], 'Sauvegarde Racines');
   });
 }
 
@@ -1202,7 +1209,7 @@ function recSheet() {
     <div class="card" style="margin:10px 0"><b>${mine}</b> mots déjà enregistrés · <b>${miss.length}</b> ${ST.lang === 'kab' ? 'sans aucune voix' : 'sans voix de la famille'}</div>
     ${ok ? `<div style="display:grid;gap:10px"><button class="btn wide" data-rec="miss" ${miss.length ? '' : 'disabled'}>${I('mic')}${ST.lang === 'kab' ? 'Enregistrer les mots sans voix' : 'Commencer'} (${miss.length})</button>${ST.lang === 'kab' ? `<button class="btn ghost wide" data-rec="all">Tout le reste (${all.length})</button>` : ''}</div>`
       : `<p class="mut">Le micro n’est pas disponible ici. Ouvre Racines depuis l’icône de ton écran d’accueil (la version GitHub) pour enregistrer.</p>`}
-    <p class="credit" style="margin-top:12px">Les enregistrements restent sur ton téléphone. Ils ne partent nulle part et ne sont pas dans la sauvegarde texte.</p>`,
+    <p class="credit" style="margin-top:12px">Les enregistrements restent sur ton téléphone. Ils ne partent nulle part et sont aussi dans le fichier de sauvegarde (Moi).</p>`,
     r => r.addEventListener('click', e => { const b = e.target.closest('[data-rec]'); if (!b) return; closeSheet(); recMode(b.dataset.rec === 'miss' ? miss : all); }));
 }
 function recMode(list) {

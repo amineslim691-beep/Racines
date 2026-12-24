@@ -163,6 +163,17 @@ function audioPut(key, blob, cb) {
     t.oncomplete = () => { if (AU[key]) URL.revokeObjectURL(AU[key]); AU[key] = URL.createObjectURL(blob); cb && cb(); };
   } catch (e) { }
 }
+/* sauvegarde complète : la progression et tous les enregistrements de voix */
+const audioAll = () => new Promise(res => { const o = []; if (!ADB) return res(o); try { const c = ADB.transaction('a').objectStore('a').openCursor(); c.onsuccess = () => { const k = c.result; if (k) { o.push([k.key, k.value]); k.continue(); } else res(o); }; c.onerror = () => res(null); } catch (e) { res(null); } });
+const b64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function fullBackup() { const all = await audioAll(); if (!all) throw new Error('voix'); const v = {}; for (const [k, b] of all) v[k] = [b.type || 'audio/mp4', await b64(b)]; return { json: JSON.stringify(Object.assign({}, ST, { _voix: v })), n: all.length }; }
+/* remet les voix qui manquent ; celles déjà sur ce téléphone ne sont jamais remplacées */
+async function restoreVoices(v) {
+  const ks = Object.keys(v || {}).filter(k => !AU[k] && Array.isArray(v[k])); if (!ks.length) return 0; if (!ADB) throw new Error('voix');
+  const bl = ks.map(k => { const s = atob(v[k][1]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], { type: v[k][0] }); });
+  await new Promise((res, rej) => { const t = ADB.transaction('a', 'readwrite'), s = t.objectStore('a'); ks.forEach((k, i) => s.put(bl[i], k)); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error || new Error('voix')); });
+  ks.forEach((k, i) => { AU[k] = URL.createObjectURL(bl[i]); }); return ks.length;
+}
 const akey = it => it.lang + '|' + it.id;
 let VOICE = null;
 const HAS_TTS = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
