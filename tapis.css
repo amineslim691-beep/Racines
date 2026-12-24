@@ -309,3 +309,9 @@ nav.tabs a{transition:transform .26s cubic-bezier(.3,1.9,.5,1)}nav.tabs a.press{
 .rdk{contain:layout style}.briques{display:block}.briques .rdk{display:grid;gap:12px;margin-bottom:12px}.mvn{color:var(--qt)}
 .pgn{display:flex;align-items:center;gap:10px;font:600 14px/1 Figtree,system-ui,sans-serif!important;color:var(--mut);margin:6px 0 12px}.pgn::before,.pgn::after{content:"";flex:1;height:1px;background:var(--line)}
 .pgb{box-sizing:border-box}
+
+/* ===== Tapis vivant : chameaux, lumière du fil, reflet des bordures ===== */
+.cam{position:absolute;display:block;pointer-events:none}.camf{display:block;width:100%;height:100%;overflow:hidden}.camt{display:block;height:100%;background-size:100% 100%;background-repeat:no-repeat}
+.fil{position:absolute;left:-5px;top:-5px;width:10px;height:10px;background:#ffe08a;box-shadow:0 0 0 2px #e9b04a,0 0 14px 5px rgba(255,205,100,.6);opacity:0;pointer-events:none}
+.rugu::before,.rugu::after{content:"";position:absolute;z-index:1;top:0;width:7.7%;height:110px;pointer-events:none;opacity:0;background:linear-gradient(transparent,rgba(255,246,220,.42),transparent)}.rugu::before{left:0}.rugu::after{right:0}
+.rugu{overflow:hidden}.vif .rugu[data-vu="1"]::before,.vif .rugu[data-vu="1"]::after{animation:reflet 11s linear infinite}@keyframes reflet{0%{opacity:1;transform:translateY(-110px)}55%{opacity:1;transform:translateY(1100px)}56%,100%{opacity:0;transform:translateY(1100px)}}

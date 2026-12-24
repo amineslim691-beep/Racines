@@ -169,16 +169,31 @@ function renderLearn() {
   if (SELN && !us.some(x => x.nodes.some(n => n.k === SELN))) SELN = null;
   selNode(SELN); if (key !== rugKey) { rugKey = key; rugGo(); requestAnimationFrame(rugGo); }
 }
-/* ne dessine que les étapes proches de l'écran */
+/* ne dessine que les étapes proches de l'écran, dans un processus à part ; chameaux et lumières sont animés par la carte graphique */
+const LOOM = RUG.host(), CALM = matchMedia('(prefers-reduced-motion: reduce)'); let rugVis = null, rugOn = null; addEventListener('tapisko', () => { rugKey = ''; render(); });
+const vifOk = () => ST.vif !== false && !CALM.matches && !document.hidden && /^(learn|quran)$/.test(document.documentElement.dataset.v || '') && !SES && !$('#intro') && !document.body.classList.contains('pgon');
+function vifSync(force) { const on = vifOk(); if (on === rugOn && !force) return; rugOn = on; LOOM.run(on); document.documentElement.classList.toggle('vif', on); $$('#v-learn .cam').forEach(c => camPlay(c)); const f = $('#v-learn .fil'); if (f && f.anim) on ? f.anim.play() : f.anim.pause(); }
+const camPlay = c => { const on = rugOn && c.parentElement.dataset.vu === '1'; c.anims.forEach(a => on ? a.play() : a.pause()); };
+setInterval(vifSync, 350); document.addEventListener('visibilitychange', () => vifSync());
 function rugDraw() {
-  if (rugObs) rugObs.disconnect(); const d = Math.min(2, devicePixelRatio || 1), W = rugW(), hd = $('#v-learn [data-head]'); if (hd) RUG.head(hd, ST.lang, W, d, +hd.dataset.head);
-  if (!RUGV) return; const mk = el => { if (el.dataset.ok) return; el.dataset.ok = 1; const v = RUGV[+el.dataset.ru]; if (v) RUG.unit(el.firstElementChild, ST.lang, W, d, v.nodes, v.o); };
-  if (!window.IntersectionObserver) { $$('#v-learn .rugu').forEach(mk); return; }
-  rugObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mk(e.target); rugObs.unobserve(e.target); } }), { rootMargin: '900px 0px' }); $$('#v-learn .rugu').forEach(e => rugObs.observe(e));
+  if (rugObs) rugObs.disconnect(); if (rugVis) rugVis.disconnect(); LOOM.clear(); const k = ST.lang, d = Math.min(2, devicePixelRatio || 1), W = rugW(), s = W / RUG.N, hd = $('#v-learn [data-head]'); if (hd) RUG.head(hd, k, W, d, +hd.dataset.head);
+  if (!RUGV) return; const all = $$('#v-learn .rugu'), seen = new Set();
+  const mk = el => { if (el.dataset.ok) return; el.dataset.ok = 1; const v = RUGV[+el.dataset.ru]; if (!v) return; el.style.background = LOOM.bg(k); el.lid = LOOM.unit(el.firstElementChild, k, W, d, v.nodes, v.o);
+    if (k === 'souf' && el.animate) v.nodes.forEach((n, j) => { if (n.s === 'todo') return; const c = RUG.camel(W, d, v.o.i0 + j, RUG.sideX(v.o.i0 + j), RUG.BAND + j * RUG.STEP + RUG.STEP / 2 - .5); el.appendChild(c); camPlay(c); }); };
+  const tell = () => LOOM.vis([...seen].filter(e => e.lid).map(e => [e.lid, 0, 1e4]));
+  if (!window.IntersectionObserver) { all.forEach(mk); return; }
+  rugObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mk(e.target); rugObs.unobserve(e.target); if (seen.has(e.target)) tell(); } }), { rootMargin: '1600px 0px' }); all.forEach(e => rugObs.observe(e));
+  rugVis = new IntersectionObserver(es => { for (const e of es) { e.target.dataset.vu = e.isIntersecting ? 1 : 0; if (e.isIntersecting) { mk(e.target); seen.add(e.target); } else seen.delete(e.target); $$('.cam', e.target).forEach(camPlay); } tell(); }, { rootMargin: '-50px 0px' }); all.forEach(e => rugVis.observe(e));
+  rugFil(s); vifSync(true);
 }
-/* tapis vivant (réglage dans Moi) */
-RUG.vive(() => { const v = document.documentElement.dataset.v, o = [], H = innerHeight, tp = 56, sh = v === 'learn' && $('.tsheet'), lo = sh ? sh.getBoundingClientRect().top : H - 70; for (const cv of $$(v === 'learn' ? '#v-learn .rugu canvas' : '#v-quran .mih>canvas')) { if (!cv.loom) continue; const q = cv.getBoundingClientRect(); if (q.bottom < tp || q.top > lo) continue; o.push([cv, tp - q.top, lo - q.top, v === 'learn' ? (RUGV && RUGV[+cv.parentElement.dataset.ru] || { o: { r0: 0 } }).o.r0 : 0]); } return o; },
-  () => ST.vif !== false && /^(learn|quran)$/.test(document.documentElement.dataset.v || '') && !SES && !$('#intro') && $('#sheet').hidden && !document.body.classList.contains('pgon') && !$('.knot.press') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+/* une lumière court le long du fil, des dernières leçons finies jusqu'à la tienne */
+function rugFil(s) {
+  const rug = $('#v-learn .rug'), pts = []; let last = -1; if (!rug || !rug.animate) return; RUGV.forEach(v => v.nodes.forEach((n, j) => { pts.push([RUG.F + .5 + RUG.sideX(v.o.i0 + j), v.o.r0 + RUG.BAND + j * RUG.STEP + RUG.STEP / 2, v]); if (n.s === 'cur') last = pts.length - 1; }));
+  if (last < 1) return; const seg = []; for (let i = Math.max(1, last - 5); i <= last; i++) if (pts[i][2] === pts[i - 1][2]) seg.push([pts[i - 1], pts[i]]); if (!seg.length) return;
+  const hh = $('.rughead', rug).offsetHeight, T = seg.length * 900 + 1500, k = [{ offset: 0, opacity: 0 }], at = (a, b, u) => `translate3d(${((a[0] + (b[0] - a[0]) * u) * s).toFixed(1)}px,${(hh + (a[1] + (b[1] - a[1]) * u) * s).toFixed(1)}px,0) rotate(45deg)`;
+  seg.forEach(([a, b], i) => { const t = i * 900; k.push({ offset: (t + 1) / T, opacity: 0, transform: at(a, b, .36) }, { offset: (t + 130) / T, opacity: 1, transform: at(a, b, .42) }, { offset: (t + 560) / T, opacity: 1, transform: at(a, b, .6) }, { offset: (t + 700) / T, opacity: 0, transform: at(a, b, .66) }); }); k.push({ offset: 1, opacity: 0, transform: at(...seg.at(-1), .66) }); k[0].transform = at(...seg[0], .36);
+  const f = document.createElement('i'); f.className = 'fil'; rug.appendChild(f); f.anim = f.animate(k, { duration: T, iterations: Infinity });
+}
 /* place la leçon en cours au milieu de la partie visible */
 function rugGo() { const c = $('#v-learn .knot.cur'); if (!c) { scrollTo(0, 0); return; } const b = c.getBoundingClientRect(), sh = $('.tsheet'), tp = $('.top').offsetHeight, vis = sh ? sh.getBoundingClientRect().top : innerHeight - 240; const hd = $('.rughead'), hh = hd ? hd.offsetHeight : 0, y = scrollY + b.top; let to = y + b.height / 2 - (tp + (vis - tp) * .54); if (to < hh) to = y + b.height < vis - 8 ? 0 : Math.max(hh, to); scrollTo(0, Math.max(0, to)); }
 let _rz = 0; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { const v = document.documentElement.dataset.v; if (v === 'learn' && rugKey && !rugKey.endsWith(':' + rugW())) renderLearn(); if (v === 'quran') renderQuran(); }, 200); });
@@ -291,12 +306,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V28', d: '23 décembre 2026' };
+const APP_VERSION = { v: 'V29', d: '24 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Le tapis prend vie', 'À l’ouverture, la caravane marche, les palmiers se balancent et les étoiles tournent.'],
-  ['Des leçons animées', 'Dans le Souf, les chameaux se promènent. En kabyle, les losanges respirent. Partout, une lumière suit le fil jusqu’à ta leçon.'],
-  ['Tu préfères le calme ?', 'Dans Moi, éteins « Tapis vivant ».']
+  ['Un tapis bien plus fluide', 'Les chameaux avancent sans à-coups, même quand tu fais défiler. Le dessin du tapis ne ralentit plus ton doigt.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -324,7 +337,7 @@ function renderQuran() {
       ${tl('vocab', 'cards', 'Vocabulaire', 'Les mots fréquents')}${tl('roots', 'gram', 'Les racines', 'Familles de mots')}${tl('t:audio', 'ear', 'Mains libres', 'Réviser à l’oreille')}${tl('t:sons', 'speak', 'Sons difficiles', 'ع ء, ح ه, ق ك…')}${tl('t:trace', 'abc', 'Tracer', 'Écrire les lettres')}${tl('t:rec', 'mic', 'Ta voix', 'Enregistre-toi')}</div>
     ${window.QURAN ? `<h3 class="sec-t">Sourates mot à mot</h3><div class="qsur">${QURAN.suras.map((x, i) => `<button data-qs="${i}"><span lang="ar" dir="rtl">${x.ar}</span><b>${esc(x.name)}</b><small>${esc(x.fr)} · ${x.v.length} versets</small></button>`).join('')}</div>` : ''}</div>`;
   readerWarm(last ? last.s : 1);
-  RUG.mihrab($('.mih canvas', V), W, Math.min(2, devicePixelRatio || 1), Mr);
+  LOOM.clear(); LOOM.vis([[LOOM.mihrab($('.mih canvas', V), W, Math.min(2, devicePixelRatio || 1), Mr), 0, 1e4]]); vifSync(true);
   $('#qs-f').oninput = e => { const q = norm(e.target.value); $('#qs-l').innerHTML = (q ? S.map((x, i) => i + 1).filter(n => norm([n, S[n - 1][1], S[n - 1][2], S[n - 1][0]].join(' ')).includes(q)) : quick).map(sr).join('') || '<p class="mut">Aucune sourate trouvée.</p>'; };
   V.onclick = e => {
     const s = e.target.closest('[data-qs]'); if (s) { suraSheet(+s.dataset.qs); return; }
@@ -428,7 +441,7 @@ function renderMe() {
   v.onchange = e => {
     const t = e.target;
     if (t.dataset.set) { P().set[t.dataset.set] = t.checked; save(); render(); }
-    if (t.id === 'vif') { ST.vif = t.checked; save(); }
+    if (t.id === 'vif') { ST.vif = t.checked; save(); vifSync(); }
     if (t.id === 'sfx') { ST.sfx = t.checked; save(); }
   };
 }

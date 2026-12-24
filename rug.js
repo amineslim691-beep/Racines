@@ -19,7 +19,8 @@
     msa: { ink: '#050f10', g: '#10282a', g2: '#1c3e40', b3: '#1e4547', todo: '#5f918a', gi: '#e9efe2', b1: '#17807a', link: '#2a9c92', c: [['#17807a', '#3a64a0', '#d9a437'], ['#34609c', '#17807a', '#d9a437']] },
     qur: { ink: '#040e0a', g: '#0f2a20', g2: '#1b4232', b3: '#e6d8b0', b1: '#1b6149', todo: '#7d9478', gi: '#f1ead6', c: [['#1f7355', '#e0ab45', '#ad3226'], ['#358460', '#f1ead6', '#e0ab45']], hot: '#1b6149' } };
   for (const k in T) { T[k].gi = T[k].g; N2[k] = Object.assign({}, T[k], N2[k]); }
-  const TH = k => (window.RUG && RUG.dark ? N2 : T)[k];
+  const mkc = () => typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+  const TH = k => (self.RUG && RUG.dark ? N2 : T)[k];
   /* bordure : e = distance au bord, r = position le long du bord */
   function bord(k, t, e, r) {
     if (e < 1) return t.ink; if (e === E - 1) return t.ink; if (e < 2) return t.b1; const u = e - 2;
@@ -57,29 +58,38 @@
   }
   /* petit motif en face de chaque nœud. sd : côté (-1 gauche, 1 droite) */
   function small(k, t, x, y, n, tm, sd) {
-    if (k === 'souf') { const q = tm ? roam(n, tm, sd) : { x: 0, dir: 1, p: 0, w: 0 }; let cx = Math.round(x - q.x) + 9; if (q.dir < 0) cx = 18 - cx; const cy = Math.round(y + 7), v = window.CHAMEAU && cx >= 0 && cx < 20 ? CHAMEAU(cx, cy, q.p, q.w) : 0; return v ? (v === 3 ? ['#b3431f', '#e3a33c', '#2b5f86'][(cy + n) % 3] : v === 2 ? '#3a1f12' : window.RUG.dark ? '#8a5a38' : '#5b3520') : null; }
+    if (k === 'souf') return null;   // les chameaux marchent par-dessus le tapis
     if (k === 'kab') { const d = Math.abs(x) + Math.abs(y), w = tm ? Math.sin(tm * 1.7 + n * 1.3 + 2) : 0; return d < 6 ? (d > 4.4 ? t.ink : d > 2.2 + w ? '#bd4632' : t.b1) : d < 12 + w * 1.6 && d > 7 && Math.abs(Math.abs(x) - Math.abs(y)) < 1 ? '#24457a' : null; }
     const q = star(x, y); return q < 5.4 ? (q > 4.2 ? t.ink : (tm ? rot(x, y, tm * .7) : q) > 2 ? t.b2 : tm && Math.sin(tm * 2.2 + n * 1.9) > .3 ? t.wh : t.b1) : null;
   }
-  /* promenade d'un chameau : il va, s'arrête, revient. x : écart au centre, dir : sens, p : pas, w : marche ou pause */
-  function roam(n, tm, sd) {
-    const L = 21, v = 5.2, go = L / v, stop = 2.6 + (n % 3) * .9, P = 2 * (go + stop), u = md(tm + n * 3.7, P), a = u < go ? u * v : u < go + stop ? L : u < 2 * go + stop ? L - (u - go - stop) * v : 0, w = u < go || (u >= go + stop && u < 2 * go + stop) ? 1 : 0;
-    return { x: -sd * (a - 3), dir: (u < go + stop ? -1 : 1) * sd, p: w ? tm * 4.6 : Math.sin(tm * 1.2) * .25, w };
+  /* chameau : corps tissé, pattes à l'amble (les deux d'un même côté ensemble), tête et queue qui suivent.
+     cx, cy : case dans le motif (19 × 14) ; p : phase du pas ; rend 0 rien, 1 pelage, 2 patte du fond, 3 tapis de selle */
+  function chameau(cx, cy, p, walk = 1) {
+    if (cy < 0 || cy > 13) return 0; if (cy < 8) { const h = cx > 13 ? Math.round(.7 * Math.sin(p * 2)) * walk : 0, q = CAM[cy][cx - h]; if (cy >= 5 && cx === 0) return Math.sin(p + cy) > 0 ? 1 : 0; return q === '#' ? (cy >= 1 && cy <= 5 && cx > 2 && cx < 9 ? 3 : 1) : 0; }
+    const u = (cy - 8) / 5; for (const near of [1, 0]) for (const hip of [2.6, 10.2]) { const a = p + (near ? 0 : Math.PI), sw = Math.cos(a) > .25 && walk, off = 2.7 * Math.sin(a) * walk + (near ? 0 : .9), y1 = sw ? 12 : 13, x = hip + off * u + (sw ? 1.1 * Math.sin(u * Math.PI) : 0); if (cy > y1) continue; if (Math.abs(cx - x) < (cy < 10 ? .95 : .62) || (cy === y1 && cx - x > 0 && cx - x < 1.6)) return near ? 1 : 2; }
+    return 0; }
+  /* planche du chameau : CF images d'un pas complet, puis une à l'arrêt. s : pixels par point. Un pas complet avance de PAS points : le pied ne glisse pas */
+  const CF = 24, CW = 21, CH = 15, PAS = 10.8, PL = {};
+  function planche(s, n, coat, far, sad) {
+    const key = [s.toFixed(3), n, coat].join(); if (PL[key]) return PL[key]; const fw = Math.round(CW * s), fh = Math.round(CH * s), cv = mkc(); cv.width = fw * (CF + 1); cv.height = fh; const c = cv.getContext('2d'), R = rnd(31 + n), nz = Array.from({ length: CW * CH }, () => 1 + (R() - .5) * .14), sh = (h, v) => { const q = hex(h); return `rgb(${q.map(a => Math.min(255, a * v) | 0)})`; };
+    for (let f = 0; f <= CF; f++) { const w = f < CF ? 1 : 0, p = w ? f / CF * TAU : 0, dy = w ? .32 * (1 - Math.cos(p * 2)) * s / 2 : 0; for (let y = 0; y < 14; y++) for (let x = 0; x < 20; x++) { const v = chameau(x, y, p, w); if (!v) continue; c.fillStyle = sh(v === 3 ? sad[(y + n) % 3] : v === 2 ? far : coat, nz[y * CW + x]); const X = Math.round((x + 1) * s), Y = Math.round((y + .5) * s + (y < 8 ? dy : 0)); c.fillRect(f * fw + X, Y, Math.round((x + 2) * s) - X, Math.round((y + 1.5) * s + (y < 8 ? dy : 0)) - Y); } }
+    const tl = tile(s); c.globalCompositeOperation = 'source-atop'; c.scale(s * 4 / tl.width, s * 4 / tl.height); c.fillStyle = c.createPattern(tl, 'repeat'); c.fillRect(0, 0, cv.width * tl.width / (s * 4), cv.height * tl.height / (s * 4)); return PL[key] = { cv, fw, fh };
   }
   /* nouage : couleurs + relief en V, laine légèrement irrégulière */
-  let TILE = {};
+  const TILE = {};
+  function tile(s) { if (TILE[s]) return TILE[s]; const G = 4;  const t = mkc(), z = Math.ceil(s * G) * 2; t.width = t.height = z; const x = t.getContext('2d'); x.scale(z / G, z / G); for (let a = -1; a <= G; a++) for (let b = -1; b <= G; b++) for (const e of [-1, 1]) { x.save(); x.translate(a + .5 + e * .24, b + .5); x.rotate(-e * .42); x.fillStyle = 'rgba(255,250,235,.15)'; x.beginPath(); x.ellipse(-.05, -.05, .17, .5, 0, 0, TAU); x.fill(); x.strokeStyle = 'rgba(40,18,6,.24)'; x.lineWidth = .1; x.beginPath(); x.ellipse(0, 0, .25, .6, 0, 0, TAU); x.stroke(); x.restore(); } return TILE[s] = t; }
   function knit(cv, A, M, W, d, seed) {
     return loom(cv, M, W, d, seed, (i, r) => A[r * N + i]);
   }
   const HEX = {}; let HN = 0;
   function loom(cv, M, W, d, seed, fn) {
-    const w = Math.round(W * d), h = Math.round(M * w / N); cv.width = w; cv.height = h; const c = cv.getContext('2d'), R = rnd(seed || 4), sm = document.createElement('canvas'); sm.width = N; sm.height = M;
+    const w = Math.round(W * d), h = Math.round(M * w / N); cv.width = w; cv.height = h; const c = cv.getContext('2d'), R = rnd(seed || 4), sm = mkc(); sm.width = N; sm.height = M;
     const q = sm.getContext('2d'), im = q.createImageData(N, M), D = im.data, nz = new Float32Array(N * M * 2), seen = new Int32Array(N * M); let ab = 0; for (let r = 0, j = 0; r < M; r++) { ab = ab * .86 + (R() - .5) * .045; for (let i = 0; i < N; i++) { nz[j++] = 1 + ab + (R() - .5) * .11; nz[j++] = (R() - .5) * 8; } }
-    const s = w / N, G = 4, tl = TILE[w] || (TILE[w] = (() => { const t = document.createElement('canvas'), z = Math.ceil(s * G) * 2; t.width = t.height = z; const x = t.getContext('2d'); x.scale(z / G, z / G); for (let a = -1; a <= G; a++) for (let b = -1; b <= G; b++) for (const e of [-1, 1]) { x.save(); x.translate(a + .5 + e * .24, b + .5); x.rotate(-e * .42); x.fillStyle = 'rgba(255,250,235,.15)'; x.beginPath(); x.ellipse(-.05, -.05, .17, .5, 0, 0, TAU); x.fill(); x.strokeStyle = 'rgba(40,18,6,.24)'; x.lineWidth = .1; x.beginPath(); x.ellipse(0, 0, .25, .6, 0, 0, TAU); x.stroke(); x.restore(); } return t; })());
+    const s = w / N, G = 4, tl = tile(s);
     const ky = h / M;
     /* rangs ra à rb, à l'instant tm ; gl(i, r) : éclat de lumière de 0 à 6 */
-    const paint = (tm, ra, rb, gl) => { let a = -1, z = 0, x0 = N, x1 = 0; const runs = [];
-      for (let r = ra; r < rb; r++) { let hit = 0; for (let i = 0; i < N; i++) { const k = fn(i, r, tm), p = HEX[k] || (HEX[k] = [...hex(k), ++HN]), g = gl ? gl(i, r) : 0, code = p[3] * 8 + g, n = r * N + i; if (seen[n] === code) continue; seen[n] = code; hit = 1; if (i < x0) x0 = i; if (i > x1) x1 = i; const v = nz[n * 2], u = nz[n * 2 + 1], j = n * 4, f = g * .075; D[j] = (p[0] + (255 - p[0]) * f) * v + u; D[j + 1] = (p[1] + (244 - p[1]) * f) * v; D[j + 2] = (p[2] + (214 - p[2]) * f) * v - u; D[j + 3] = 255; }
+    const paint = (tm, ra, rb, ia = 0, ib = N) => { let a = -1, z = 0, x0 = N, x1 = 0; const runs = [];
+      for (let r = ra; r < rb; r++) { let hit = 0; for (let i = ia; i < ib; i++) { const k = fn(i, r, tm), p = HEX[k] || (HEX[k] = [...hex(k), ++HN]), g = 0, code = p[3], n = r * N + i; if (seen[n] === code) continue; seen[n] = code; hit = 1; if (i < x0) x0 = i; if (i > x1) x1 = i; const v = nz[n * 2], u = nz[n * 2 + 1], j = n * 4, f = g * .075; D[j] = (p[0] + (255 - p[0]) * f) * v + u; D[j + 1] = (p[1] + (244 - p[1]) * f) * v; D[j + 2] = (p[2] + (214 - p[2]) * f) * v - u; D[j + 3] = 255; }
         if (hit) { if (a < 0) a = r; z = r; } if (a >= 0 && (r - z > 4 || r === rb - 1)) { runs.push([a, z + 1, x0, x1 + 1]); a = -1; x0 = N; x1 = 0; } }
       if (!runs.length) return 0; c.imageSmoothingEnabled = false;
       for (const [p, e, l, m] of runs) { q.putImageData(im, 0, 0, l, p, m - l, e - p); const X = Math.floor(l * s), Y = Math.floor(p * ky), X2 = Math.min(w, Math.ceil(m * s)), Y2 = Math.min(h, Math.ceil(e * ky)); c.save(); c.beginPath(); c.rect(X, Y, X2 - X, Y2 - Y); c.clip(); const p1 = Math.max(0, p - 1), e1 = Math.min(M, e + 1); c.drawImage(sm, 0, p1, N, e1 - p1, 0, p1 * ky, w, (e1 - p1) * ky); c.scale(s * G / tl.width, s * G / tl.height); c.fillStyle = tl.pt || (tl.pt = c.createPattern(tl, 'repeat')); const kx = tl.width / (s * G); c.fillRect(X * kx, Y * kx, (X2 - X) * kx + 1, (Y2 - Y) * kx + 1); c.restore(); }
@@ -93,12 +103,12 @@
     return loom(cv, M, W, d, r0 + 7, (i, r, tm) => {
       const e = Math.min(i, N - 1 - i), er = o.last ? M - 1 - r : 99, x = i - F; let col;
       if (Math.min(e, er) < E) col = bord(k, t, Math.min(e, er), er < e ? x + 6 : r + r0);
-      else { col = field(k, t, x, r + r0, tm);
+      else { col = field(k, t, x, r + r0, 0);
         if (r < BAND) { const b = Math.min(r, BAND - 1 - r); if (b === 1) col = t.ink; else if (b === 2 || b === 3) col = md(x + (r < 9 ? b : -b) + 200, 6) < 3 ? t.b2 : t.b1; else if (b === 4) col = t.ink; else if (b > 4) col = t.g; }
         else { const j = Math.floor((r - BAND) / STEP), cy = BAND + j * STEP + STEP / 2 - .5;
           if (j < nodes.length) { const nd = nodes[j], ox = sideX(p0 + j), dx = x - ox, dy = r - cy, up = dy < 0 ? j - 1 : j;
             // fil d'un nœud au suivant
-            const f0 = up >= 0 ? sideX(p0 + up) : null, f1 = up + 1 < nodes.length ? sideX(p0 + up + 1) : null; if (f0 != null && f1 != null) { const ty = (r - (BAND + up * STEP + STEP / 2 - .5)) / STEP, px = f0 + (f1 - f0) * ty; if (Math.abs(x - px) < 1.6) col = nodes[up].s === 'done' && nodes[up + 1].s !== 'todo' ? (tm && md(ty + p0 + up - tm * .55, 4) < .16 ? t.gold : t.link) : md(r, 4) < 2 ? t.todo : col; }
+            const f0 = up >= 0 ? sideX(p0 + up) : null, f1 = up + 1 < nodes.length ? sideX(p0 + up + 1) : null; if (f0 != null && f1 != null) { const ty = (r - (BAND + up * STEP + STEP / 2 - .5)) / STEP, px = f0 + (f1 - f0) * ty; if (Math.abs(x - px) < 1.6) col = nodes[up].s === 'done' && nodes[up + 1].s !== 'todo' ? t.link : md(r, 4) < 2 ? t.todo : col; }
             const m = motif(k, t, dx, dy, nd.s, p0 + j, nd.q, tm || 0); if (m) col = m; else if (nd.s !== 'todo') { const z = small(k, t, dx + ox * 1.9, dy, p0 + j, tm || 0, Math.sign(ox)); if (z) col = z; } } } }
       return col;
     });
@@ -113,14 +123,35 @@
         else { const X = md(i - F + 8, 16) - 8, Y = md(r, 16) - 8, q0 = Math.abs(X) + Math.abs(Y), q = tm && q0 < 5.5 ? Math.max(0, q0 + .9 * Math.sin(tm * 1.6 - r * .05 - Math.abs(i - F) * .06)) : q0; col = q0 < 5.5 ? (q > 4 ? t.ink : q > 2 ? '#bd4632' : '#dd9f33') : q > 12.6 ? '#4a78ab' : t.g; } }
       return col; });
   }
-  /* fait vivre les tapis visibles : dix images par seconde, en pause dès que l'on fait défiler, qu'un écran s'ouvre par-dessus ou que l'appli est cachée.
-     list() rend [canvas, haut, bas] pour chaque tapis à l'écran ; ok() dit si l'on peut bouger */
-  function vive(list, ok) {
-    let sc = 0, gap = 100, avg = 0; addEventListener('scroll', () => { sc = performance.now(); }, { passive: true });
-    const gleam = (H, off, tm) => { const y = md(tm * 46, 620) - 60; return (i, r) => { const e = Math.min(i, N - 1 - i); if (e >= E) return 0; const u = Math.abs(((r + off) % 560) - (560 - y)); return u < 14 ? Math.round((1 - u / 14) * 5) : 0; }; };
-    const tick = () => { const n0 = performance.now(); if (!document.hidden && n0 - sc > 140 && ok()) { const tm = n0 / 1000; for (const [cv, a, b, off] of list()) { const L = cv.loom; if (!L) continue; const k = L.M / cv.clientHeight; L.paint(tm, Math.max(0, Math.floor(a * k)), Math.min(L.M, Math.ceil(b * k)), gleam(L.M, off || 0, tm)); } const u = performance.now() - n0; avg = avg * .8 + u * .2; gap = avg > 22 ? 200 : avg > 12 ? 140 : 100; } setTimeout(() => requestAnimationFrame(tick), gap); }; tick(); window.RUG.cost = () => [avg, gap];
+  /* ---- moteur : dessine les étapes et fait vivre leurs motifs. Il tourne dans un processus à part quand le téléphone le permet : le doigt n'attend jamais le tapis ---- */
+  const U = new Map(); let vis = [], run = false, tid = 0, cost = 0;
+  const eng = {
+    add(m) { self.RUG.dark = m.dark; let L, box = []; if (m.kind === 'mih') { L = mihrab(m.cv, m.W, m.d, m.M); box = [[0, N, 0, m.M]]; } else { L = unit(m.cv, m.k, m.W, m.d, m.nodes, m.o); const p0 = m.o.i0 || 0; m.nodes.forEach((n, j) => { if (n.s === 'todo') return; const ox = sideX(p0 + j), y = BAND + j * STEP; box.push([F + ox - 18, F + ox + 19, y, y + STEP]); if (m.k !== 'souf') { const c = Math.round(F - ox * .9); box.push([c - 14, c + 15, y + 4, y + STEP - 4]); } }); } U.set(m.id, { L, box }); },
+    clear() { U.clear(); vis = []; }, vis(m) { vis = m.list; }, run(m) { if (run === m.on) return; run = m.on; clearTimeout(tid); if (run) tick(); }
+  };
+  function tick() { const n0 = performance.now(), tm = n0 / 1000; if (!eng.wait || !eng.wait()) for (const [id, a, z] of vis) { const u = U.get(id); if (!u) continue; for (const [x0, x1, r0, r1] of u.box) { const p = Math.max(r0, a), e = Math.min(r1, z, u.L.M); if (e > p) u.L.paint(tm, p, e, x0, x1); } } cost = cost * .8 + (performance.now() - n0) * .2; tid = setTimeout(tick, cost > 30 ? 160 : cost > 14 ? 100 : 66); }
+  const size = (cv, W, d, M) => { cv.width = Math.round(W * d); cv.height = Math.round(M * cv.width / N); };
+  let wk = null, seq = 0;
+  /* côté écran : envoie le travail au processus, ou le fait ici si c'est impossible */
+  function host() {
+    let ok = false; try { ok = typeof Worker !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen && !!new OffscreenCanvas(2, 2).getContext('2d'); if (ok) { wk = new Worker('rug.js'); wk.onerror = () => { wk = null; self.dispatchEvent(new Event('tapisko')); }; } } catch (e) { wk = null; }
+    if (!wk) { let sc = 0; addEventListener('scroll', () => { sc = performance.now(); }, { passive: true }); eng.wait = () => performance.now() - sc < 140; }
+    const send = (t, m = {}, tr) => { if (wk) wk.postMessage({ t, ...m }, tr || []); else eng[t](m); };
+    const put = (cv, m) => { const id = ++seq, M = m.M; size(cv, m.W, m.d, M); if (wk) { const o = cv.transferControlToOffscreen(); send('add', { ...m, id, cv: o, dark: !!self.RUG.dark }, [o]); } else send('add', { ...m, id, cv, dark: !!self.RUG.dark }); return id; };
+    return { unit: (cv, k, W, d, nodes, o) => put(cv, { kind: 'unit', k, W, d, o, M: BAND + nodes.length * STEP + (o.last ? 12 : 0), nodes: nodes.map(n => ({ s: n.s, q: n.q })) }), mihrab: (cv, W, d, M) => put(cv, { kind: 'mih', W, d, M }), clear: () => send('clear'), vis: list => send('vis', { list }), run: on => send('run', { on }), bg: k => TH(k).g, worker: () => !!wk };
+  }
+  /* un chameau vivant, posé sur l'étape : il va, s'arrête, revient. Seule la carte graphique travaille, même quand on fait défiler */
+  function camel(W, d, n, ox, y) {
+    const s = W / N, sd = Math.sign(ox), dk = !!self.RUG.dark, p = planche(s * d, n % 3, dk ? '#96633d' : '#5b3520', dk ? '#5d3a22' : '#3a1f12', ['#b3431f', '#e3a33c', dk ? '#3f7cab' : '#2b5f86']), url = p.url || (p.url = p.cv.toDataURL()), w = p.fw / d, h = p.fh / d;
+    const L = 2 * PAS, go = 4200, st = 2400 + (n % 3) * 900, P = 2 * (go + st), o = document.createElement('i'), f = document.createElement('i'), t = document.createElement('i'); o.className = 'cam'; o.style.cssText = `width:${w}px;height:${h}px;left:${(F + .5 - ox * .9 - CW / 2) * s}px;top:${(y - 7.5) * s}px`; f.className = 'camf'; t.className = 'camt'; t.style.cssText = `width:${w * (CF + 1)}px;background-image:url(${url})`; f.appendChild(t); o.appendChild(f);
+    const X = a => `translate3d(${(-sd * (a - 3) * s).toFixed(2)}px,0,0)`, hold = 'steps(1,end)', k = [], fr = (at, i) => k.push({ offset: Math.min(1, at / P), transform: `translate3d(${-i * w}px,0,0)`, easing: hold });
+    for (const b of [0, go + st]) { for (let i = 0; i < CF * 2; i++) fr(b + go * i / (CF * 2), i % CF); fr(b + go, CF); } fr(P, CF);
+    const opt = { duration: P, iterations: Infinity, delay: -((n * 3700) % P) };
+    o.anims = [o.animate([{ offset: 0, transform: X(0) }, { offset: go / P, transform: X(L) }, { offset: (go + st) / P, transform: X(L) }, { offset: (2 * go + st) / P, transform: X(0) }, { offset: 1, transform: X(0) }], opt), f.animate([{ offset: 0, transform: `scaleX(${-sd})`, easing: hold }, { offset: (go + st) / P, transform: `scaleX(${sd})`, easing: hold }, { offset: 1, transform: `scaleX(${sd})` }], opt), t.animate(k, opt)];
+    return o;
   }
   /* galon horizontal, utilisé en fond répété (CSS) */
-  function strip(k) { const t = TH(k), n = k === 'kab' ? 12 : k === 'souf' ? 10 : 14, z = 7, s = 6, cv = document.createElement('canvas'); cv.width = n * s; cv.height = z * s; const c = cv.getContext('2d'); for (let r = 0; r < z; r++) for (let i = 0; i < n; i++) { c.fillStyle = r === 0 ? t.ink : bord(k, t, 8 - r, i); c.fillRect(i * s, r * s, s, s); c.fillStyle = 'rgba(40,18,6,.16)'; c.fillRect(i * s, r * s + s - 1, s, 1); c.fillRect(i * s + s / 2 - .5, r * s, 1, s); c.fillStyle = 'rgba(255,250,235,.14)'; c.fillRect(i * s, r * s, s, 1); } return `url(${cv.toDataURL()})`; }
-  window.RUG = { vive, N, STEP, BAND, E, F, sideX, unit, head, mihrab, strip, T };
+  function strip(k) { const t = TH(k), n = k === 'kab' ? 12 : k === 'souf' ? 10 : 14, z = 7, s = 6, cv = mkc(); cv.width = n * s; cv.height = z * s; const c = cv.getContext('2d'); for (let r = 0; r < z; r++) for (let i = 0; i < n; i++) { c.fillStyle = r === 0 ? t.ink : bord(k, t, 8 - r, i); c.fillRect(i * s, r * s, s, s); c.fillStyle = 'rgba(40,18,6,.16)'; c.fillRect(i * s, r * s + s - 1, s, 1); c.fillRect(i * s + s / 2 - .5, r * s, 1, s); c.fillStyle = 'rgba(255,250,235,.14)'; c.fillRect(i * s, r * s, s, 1); } return `url(${cv.toDataURL()})`; }
+  self.RUG = { host, camel, planche, CF, CW, CH, PAS, N, STEP, BAND, E, F, sideX, unit, head, mihrab, strip, T };
+  if (typeof document === 'undefined') self.onmessage = e => { const m = e.data; if (eng[m.t]) eng[m.t](m); };
 })();
