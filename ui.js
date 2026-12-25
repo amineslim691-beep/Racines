@@ -123,7 +123,6 @@ function langPicker() {
 /* ---------- Écran Apprendre ---------- */
 /* les titres gardent la belle écriture, sauf avec des chiffres-lettres (3, 7, 9) ou des signes absents de la police */
 const tt = t => { t = String(t); return /[a-zà-ÿ]\d|\d[a-zà-ÿ]|[^\u0000-\u00ff\u2010-\u2026œŒ]/i.test(t) ? `<span class="fx">${esc(t)}</span>` : esc(t); };
-const CTA = ['Commencer la leçon', 'Refaire la leçon'];
 try { history.scrollRestoration = 'manual'; } catch (e) { }
 let RUGV = null, SELN = null, rugObs = null, rugKey = '';
 const rugW = () => Math.min(560, document.documentElement.clientWidth);
@@ -133,16 +132,25 @@ function rugUnits() {
   if (P().mine.length) us.push({ u: { id: 'mine', title: 'Mes mots', sub: 'Ajoutés par toi', mine: true }, nodes: [{ k: 'mine', s: 'done' }] });
   return us;
 }
-function sheetHTML() {
-  const nx = nextLesson(), due = dueItems().length, c = CTA; let k = SELN, n = null;
-  if (k) for (const x of rugUnits()) { const f = x.nodes.find(z => z.k === k); if (f) n = { ...f, u: x.u }; }
-  if (!n) { if (!nx) return `<div class="ts-t"><div><small>Niveau ${P().lvlView || 1}</small><h2>Tout est tissé, bravo !</h2></div></div><button class="btn wide" data-act="review">${due ? `Réviser ${due} mots` : 'Réviser'}</button>`; n = { u: nx.u, i: nx.i, k: nx.u.id + ':' + nx.i, s: 'cur' }; }
-  const guide = `<button class="ts-g" data-guide="${n.u.id}">${I('guide')}Guide</button>`;
-  if (n.k === 'mine') return `<div class="ts-t"><div><small>Ajoutés par toi</small><h2>Mes mots</h2></div>${guide}</div><button class="btn wide" data-act="mine">${I('play')}M’entraîner</button>`;
-  if (n.q) return `<div class="ts-t"><div><small>Défi de l’étape${n.s === 'done' ? ', réussi' : ''}</small><h2>${tt(n.u.title)}</h2></div>${guide}</div><button class="btn wide" data-defi="${n.u.id}">${I('crown')}${n.s === 'done' ? 'Refaire le défi' : 'Relever le défi'}</button>`;
-  return `<div class="ts-t"><div><small>Leçon ${n.i + 1} sur ${lessonsOf(n.u).length}${n.s === 'done' ? ', finie' : ''}</small><h2>${tt(n.u.title)}</h2></div>${guide}</div><button class="btn wide" data-go="${n.k}">${I('play')}${n.s === 'done' ? c[1] : c[0]}</button>`;
+/* bulle d'une étape : ouverte seulement quand on touche l'étape, posée sur le tapis */
+function bubHTML(n) {
+  const guide = `<button class="ts-g" data-guide="${n.u.id}" aria-label="Guide de l’étape">${I('guide')}</button>`, box = (s, t, b) => `<small>${s}</small><h2>${t}</h2><div class="bubb">${b}${guide}</div>`;
+  if (n.k === 'mine') return box('Ajoutés par toi', 'Mes mots', `<button class="btn" data-act="mine">${I('play')}M’entraîner</button>`);
+  if (n.q) return box(`Défi de l’étape${n.s === 'done' ? ', réussi' : ''}`, tt(n.u.title), `<button class="btn" data-defi="${n.u.id}">${I('crown')}${n.s === 'done' ? 'Refaire' : 'Relever'}</button>`);
+  return box(`Leçon ${n.i + 1} sur ${lessonsOf(n.u).length}${n.s === 'done' ? ', finie' : ''}`, tt(n.u.title), `<button class="btn" data-go="${n.k}">${I('play')}${n.s === 'done' ? 'Refaire' : 'Commencer'}</button>`);
 }
-function selNode(k) { SELN = k; $$('#v-learn .knot').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); const s = $('#tsheet'); if (s) s.innerHTML = sheetHTML(); }
+function selNode(k) {
+  SELN = k; $$('#v-learn .knot').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); const old = $('#v-learn .bub'); if (old) old.remove(); if (!k) return;
+  let n = null; for (const x of rugUnits()) { const f = x.nodes.find(z => z.k === k); if (f) n = { ...f, u: x.u }; } const kb = $$('#v-learn .knot').find(b => b.dataset.k === k), rug = $('#v-learn .rug'); if (!n || !kb || !rug) { SELN = null; return; }
+  const W = rug.offsetWidth, m = RUG.E * W / RUG.N + 6, w = Math.min(290, W - 2 * m), cx = kb.offsetLeft + kb.offsetWidth / 2, x = Math.max(m, Math.min(W - m - w, cx - w / 2)), b = document.createElement('div'); b.className = 'bub'; b.style.cssText = `left:${x}px;width:${w}px;top:${kb.parentElement.offsetTop + kb.offsetTop + kb.offsetHeight + 12}px;--nx:${cx - x}px`; b.innerHTML = bubHTML(n); rug.appendChild(b);
+  const o = b.getBoundingClientRect().bottom - ($('nav.tabs').getBoundingClientRect().top - 30); if (o > 0) scrollBy({ top: o, behavior: 'smooth' });
+}
+/* « Ma leçon » : ramène à l'étape en cours quand elle est hors de l'écran */
+let backObs = null;
+function rugBack() {
+  if (backObs) backObs.disconnect(); const c = $('#v-learn .knot.cur'), b = $('#v-learn .backl'); if (!c || !b || !window.IntersectionObserver) return;
+  backObs = new IntersectionObserver(es => { const e = es.at(-1); b.classList.toggle('on', !e.isIntersecting); b.classList.toggle('up', e.boundingClientRect.top < 200); }, { rootMargin: '-60px 0px -90px 0px' }); backObs.observe(c);
+}
 function renderLearn() {
   const p = P(), lv = p.lvlView || 1, lmax = p.lvlMax || 1, V = $('#v-learn'), W = rugW(), s = W / RUG.N, locked = lv > lmax;
   const hr = Math.ceil(88 / s);
@@ -157,17 +165,18 @@ function renderLearn() {
   us.forEach((x, ui) => {
     const last = ui === us.length - 1, M = RUG.BAND + x.nodes.length * RUG.STEP + (last ? 12 : 0), pr = x.u.mine ? null : unitProgress(ST.lang, x.u);
     RUGV.push({ nodes: x.nodes, o: { r0, i0, last } });
-    h += `<section class="rugu" style="height:${M * s}px" data-ru="${ui}"><canvas aria-hidden="true"></canvas><div class="rugt" style="height:${RUG.BAND * s}px;padding:0 ${(RUG.E + 3) * s}px"><h3>${tt(x.u.title)}</h3><p><bdi>${esc(x.u.sub || '')}</bdi>${pr ? ` · ${pr.d}/${pr.n}` : ''}</p></div>`;
+    h += `<section class="rugu" style="height:${M * s}px" data-ru="${ui}"><canvas aria-hidden="true"></canvas><div class="rugt" style="height:${RUG.BAND * s}px;padding:0 ${(RUG.E + 3) * s}px"><h3>${tt(x.u.title)}</h3><p><bdi>${esc(x.u.sub || '')}</bdi>${pr ? ` · ${pr.d}/${pr.n}` : ''}</p>${x.u.mine ? '' : `<button class="rgd" data-guide="${x.u.id}" aria-label="Guide : ${esc(x.u.title)}" style="right:${(RUG.E + 1.5) * s}px">${I('guide')}</button>`}</div>`;
     x.nodes.forEach((n, j) => { const cx = (RUG.F + .5 + RUG.sideX(i0 + j)) * s, cy = (RUG.BAND + j * RUG.STEP + RUG.STEP / 2) * s, z = 36 * s;
       h += `<button class="knot ${n.s}" data-k="${n.k}" style="left:${cx - z / 2}px;top:${cy - z / 2}px;width:${z}px;height:${z}px" aria-label="${n.q ? `Défi : ${esc(x.u.title)}` : n.k === 'mine' ? 'Réviser mes mots' : `Leçon ${n.i + 1} : ${esc(x.u.title)}${n.s === 'done' ? ', finie' : ''}`}">${n.s === 'cur' ? '<span class="kl">Commencer</span>' : n.s === 'done' ? `<span class="kc">${I('check')}</span>` : `<span class="kn">${n.q ? I('crown') : n.i + 1}</span>`}</button>`; });
     h += `</section>`; r0 += M; i0 += x.nodes.length;
   });
-  h += `</div>${lmax < 3 ? `<button class="placel" data-act="place">${I('target')}Passer le test de niveau</button>` : ''}
-    <p class="mut rugn">Contenu préparé par Claude. Fais vérifier les tournures par un proche qui parle la langue, et ajoute tes propres mots dans « Moi ».</p><div class="tsheet"><div id="tsheet"></div></div>`;
+  const due = dueItems().length;
+  h += `</div>${nextLesson() ? '' : `<div class="lockcard"><h3>Tout est tissé, bravo !</h3><div class="row"><button class="btn" data-act="review">${due ? `Réviser ${due} mots` : 'Réviser'}</button></div></div>`}${lmax < 3 ? `<button class="placel" data-act="place">${I('target')}Passer le test de niveau</button>` : ''}
+    <p class="mut rugn">Contenu préparé par Claude. Fais vérifier les tournures par un proche qui parle la langue, et ajoute tes propres mots dans « Moi ».</p><button class="backl" data-act="cur">${I('chev')}Ma leçon</button>`;
   V.innerHTML = h; rugDraw();
   const nx = nextLesson(), key = ST.lang + ':' + lv + ':' + (nx ? nx.u.id + nx.i : '-') + ':' + W;
   if (SELN && !us.some(x => x.nodes.some(n => n.k === SELN))) SELN = null;
-  selNode(SELN); if (key !== rugKey) { rugKey = key; rugGo(); requestAnimationFrame(rugGo); }
+  selNode(SELN); rugBack(); if (key !== rugKey) { rugKey = key; rugGo(); requestAnimationFrame(rugGo); }
 }
 /* ne dessine que les étapes proches de l'écran, dans un processus à part ; chameaux et lumières sont animés par la carte graphique */
 const LOOM = RUG.host(), CALM = matchMedia('(prefers-reduced-motion: reduce)'); let rugVis = null, rugOn = null; addEventListener('tapisko', () => { rugKey = ''; render(); });
@@ -195,15 +204,17 @@ function rugFil(s) {
   const f = document.createElement('i'); f.className = 'fil'; rug.appendChild(f); f.anim = f.animate(k, { duration: T, iterations: Infinity });
 }
 /* place la leçon en cours au milieu de la partie visible */
-function rugGo() { const c = $('#v-learn .knot.cur'); if (!c) { scrollTo(0, 0); return; } const b = c.getBoundingClientRect(), sh = $('.tsheet'), tp = $('.top').offsetHeight, vis = sh ? sh.getBoundingClientRect().top : innerHeight - 240; const hd = $('.rughead'), hh = hd ? hd.offsetHeight : 0, y = scrollY + b.top; let to = y + b.height / 2 - (tp + (vis - tp) * .54); if (to < hh) to = y + b.height < vis - 8 ? 0 : Math.max(hh, to); scrollTo(0, Math.max(0, to)); }
+function rugGo(smooth) { const c = $('#v-learn .knot.cur'); if (!c) { scrollTo(0, 0); return; } const b = c.getBoundingClientRect(), tp = $('.top').offsetHeight, vis = $('nav.tabs').getBoundingClientRect().top - 18, hd = $('.rughead'), hh = hd ? hd.offsetHeight : 0, y = scrollY + b.top; let to = y + b.height / 2 - (tp + (vis - tp) * .52); if (to < hh) to = y + b.height < vis - 8 ? 0 : Math.max(hh, to); scrollTo({ top: Math.max(0, to), behavior: smooth === true ? 'smooth' : 'auto' }); }
 let _rz = 0; addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { const v = document.documentElement.dataset.v; if (v === 'learn' && rugKey && !rugKey.endsWith(':' + rugW())) renderLearn(); if (v === 'quran') renderQuran(); }, 200); });
 function learnClick(e) {
-  const kn = e.target.closest('.knot'); if (kn) { if (SELN === kn.dataset.k || (!SELN && kn.classList.contains('cur'))) { const b = $('#tsheet .btn'); if (b) b.click(); } else selNode(kn.dataset.k); return; }
+  const kn = e.target.closest('.knot'); if (kn) { if (kn.classList.contains('cur')) { const [u, i] = kn.dataset.k.split(':'), U = D().units.find(x => x.id === u); if (U && /^\d+$/.test(i)) { selNode(null); startLesson(U, +i); return; } } selNode(SELN === kn.dataset.k ? null : kn.dataset.k); return; }
+  if (SELN && !e.target.closest('.bub')) selNode(null);
   const tl = e.target.closest('[data-tool]'); if (tl) { openTool(tl.dataset.tool); return; }
   const g = e.target.closest('[data-go]'), gd = e.target.closest('[data-guide]'), df = e.target.closest('[data-defi]'), a = e.target.closest('[data-act]');
   if (g) { const [u, i] = g.dataset.go.split(':'); startLesson(D().units.find(x => x.id === u), +i); }
   else if (gd) unitGuide(gd.dataset.guide === 'mine' ? null : D().units.find(x => x.id === gd.dataset.guide));
   else if (df) startDefi(D().units.find(x => x.id === df.dataset.defi));
+  else if (a && a.dataset.act === 'cur') rugGo(true);
   else if (a && a.dataset.act === 'review') startReview();
   else if (a && a.dataset.act === 'mine') startPractice(mineItems(ST.lang), 'Mes mots');
   else if (a && a.dataset.act === 'place') startPlacement();
@@ -302,15 +313,16 @@ function renderTalk() {
 /* Taille du texte coranique (réglage commun à toutes les lectures et récitations) */
 function qSizeApply() { const s = (P('qur').set || {}).qs || 1; document.documentElement.style.setProperty('--qs', s); }
 function qSizeHTML() { return `<span class="qsz" title="Taille du texte"><button type="button" data-qsz="-1" aria-label="Réduire le texte">A−</button><button type="button" data-qsz="1" aria-label="Agrandir le texte">A+</button></span>`; }
-document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const p = P('qur'); p.set = p.set || {}; p.set.qs = Math.round(Math.min(2.2, Math.max(0.7, (p.set.qs || 1) + 0.15 * +b.dataset.qsz)) * 100) / 100; save(); qSizeApply(); toast(`Taille du texte : ${Math.round(p.set.qs * 100)} %`, 1200); }, true);
+document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const p = P('qur'); p.set = p.set || {}; p.set.qs = Math.round(Math.min(2.2, Math.max(0.7, (p.set.qs || 1) + 0.15 * +b.dataset.qsz)) * 100) / 100; save(); if (RD && RD.keep) RD.keep(qSizeApply); else qSizeApply(); const z = $('#afz'); if (z) z.textContent = Math.round(p.set.qs * 100) + ' %'; else toast(`Taille du texte : ${Math.round(p.set.qs * 100)} %`, 1200); }, true);
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V30', d: '24 décembre 2026' };
+const APP_VERSION = { v: 'V31', d: '25 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Une nouvelle icône', 'L’olivier de Kabylie, les coupoles d’El Oued et le chameau, tissés comme ton tapis.'],
-  ['Tes voix dans la sauvegarde', 'Dans Moi, « Sauvegarder ma progression » garde maintenant aussi tes enregistrements. Fais-le avant de changer l’icône sur ton écran d’accueil.']
+  ['Place au tapis', 'Le grand panneau du bas a disparu. Touche ta leçon pour la commencer, ou une autre étape pour voir sa bulle.'],
+  ['Le guide sur le tapis', 'Touche le petit livre à côté du nom d’une étape.'],
+  ['Coran : les réglages toujours là', 'En Texte et en Versets, le bouton Aa reste en haut : taille, couleurs, phonétique, traduction et boucle, sans remonter la sourate.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1600,9 +1612,8 @@ addEventListener('hashchange', () => { if (!/coran/.test(location.hash) && (RD |
 function readerMake(n) {
   const [ar, tr, fr] = TAJWEED.suras[n - 1], el = document.createElement('div'), me = { el, n, tj: tjOn() }; el.id = 'rd'; el.className = 'off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Lecture');
   const head = k => `<button class="mini" data-x="back">${I('chev', 'bk')}Toutes les sourates</button><h2><span class="ar qf" dir="rtl" lang="ar">${ar}</span> · ${esc(tr)}</h2><p class="mut">${esc(fr)} · sourate ${n}</p>
-    <div class="rdb"><button class="btn ghost" data-x="leg">${I('star')}Couleurs</button><button class="btn ghost" data-x="loop">${I('ear')}Boucle</button></div><button class="btn wide" data-x="rc">${I('mic')}Réciter et me vérifier</button>
-    <div class="qszrow">${k === 'brique' ? `<span class="bkt"><button class="chip ${SET('qur').bkT !== false ? 'on' : ''}" data-bk="bkT">Phonétique</button><button class="chip ${SET('qur').bkF !== false ? 'on' : ''}" data-bk="bkF">Traduction</button></span>` : ''}${qSizeHTML()}</div>`;
-  el.innerHTML = `<div class="mbar"><button class="btn ghost sq" data-x="close" aria-label="Fermer">${I('x')}</button><button class="chip" data-md="page">Pages</button><button class="chip" data-md="defile">Texte</button><button class="chip" data-md="brique">Versets</button><button class="btn sq" id="mr-all" aria-label="Écouter">${I('play')}</button></div>
+    <button class="btn wide" data-x="rc">${I('mic')}Réciter et me vérifier</button>`;
+  el.innerHTML = `<div class="mbar"><button class="btn ghost sq" data-x="close" aria-label="Fermer">${I('x')}</button><button class="chip" data-md="page">Pages</button><button class="chip" data-md="defile">Texte</button><button class="chip" data-md="brique">Versets</button><button class="btn sq" id="mr-all" aria-label="Écouter">${I('play')}</button><button class="btn ghost sq" data-x="aff" aria-label="Affichage et réglages">Aa</button></div>
     <div class="rds">${['defile', 'brique'].map(k => `<div class="rdp" data-v="${k}">${head(k)}<div class="rdt ${k === 'brique' ? 'briques' : 'mushaf'}"><p class="mut">Chargement…</p></div></div>`).join('')}</div>`;
   document.body.appendChild(el);
   let mode = '', on = false, one = false; const N = TAJWEED.suras[n - 1][3], shown = () => !el.classList.contains('off'), pq = () => { const p = P('qur'); p.set = p.set || {}; return p; };
@@ -1637,11 +1648,22 @@ function readerMake(n) {
   $('#mr-all', el).onclick = () => { if (on || one) { halt(); return; } if (!V[mode].ch) return; chain(Array.from({ length: N - at() }, (_, k) => at() + k)); };
   const loopSheet = () => { const opt = sel => Array.from({ length: N }, (_, k) => `<option ${k + 1 === sel ? 'selected' : ''}>${k + 1}</option>`).join(''), i = at() + 1; openSheet(`<h2>Boucle</h2><div class="loopf"><label>Du verset<select id="lp-a">${opt(i)}</select></label><label>Au verset<select id="lp-b">${opt(Math.min(N, i + 2))}</select></label><label>Chaque verset<select id="lp-v"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="10">10 fois</option></select></label><label>Le passage entier<select id="lp-p"><option value="1">1 fois</option><option value="3" selected>3 fois</option><option value="5">5 fois</option><option value="99">en continu</option></select></label><button class="btn" id="lp-go">${I('play')}Lancer la boucle</button></div>`, r => {
     $('#lp-go', r).onclick = () => { let A = +$('#lp-a', r).value - 1, B = +$('#lp-b', r).value - 1; if (B < A) [A, B] = [B, A]; const nv = +$('#lp-v', r).value, np = +$('#lp-p', r).value, seq = []; seq.loop = true; for (let p = 0; p < np; p++) for (let q = A; q <= B; q++) for (let k = 0; k < nv; k++) seq.push(q); closeSheet(); chain(seq); toast(`Boucle : ${seq.length} lectures`); }; }); };
+  /* ---- réglages, accessibles partout dans la sourate ---- */
+  /* garde sous les yeux le verset en cours de lecture quand la hauteur du texte change */
+  me.keep = f => { const v = V[mode]; if (!shown() || !v || !v.ch) { f(); return; } const y = v.pane.getBoundingClientRect().top, t = v.pane.scrollTop < 40 ? null : $$('[data-mv]', v.txt).find(q => q.getBoundingClientRect().bottom > y + 60); if (!t) { f(); return; }
+    const b = t.getBoundingClientRect(), k = b.top < y ? (y - b.top) / b.height : 0, o = b.top - y; f(); const a = t.getBoundingClientRect(); v.quiet = performance.now() + 400; v.pane.scrollTop += k ? a.top + k * a.height - y : a.top - y - o; };
+  const affSheet = () => { const bk = mode === 'brique', two = (k, a, b, on) => `<div class="seg two"><button class="chip ${on ? 'on' : ''}" data-s="${k}" data-w="1">${a}</button><button class="chip ${on ? '' : 'on'}" data-s="${k}" data-w="0">${b}</button></div>`, row = (t, x) => `<div class="afr"><b>${t}</b>${x}</div>`;
+    const paint = () => openSheet(`<div class="afx"><h2>Affichage</h2>${row('Taille du texte', `<div class="afs"><button class="btn ghost" data-qsz="-1" aria-label="Réduire le texte">A−</button><span id="afz">${Math.round((SET('qur').qs || 1) * 100)} %</span><button class="btn ghost" data-qsz="1" aria-label="Agrandir le texte">A+</button></div>`)}${bk ? row('Phonétique', two('bkT', 'Avec', 'Sans', SET('qur').bkT !== false)) + row('Traduction', two('bkF', 'Avec', 'Sans', SET('qur').bkF !== false)) : ''}${row('Couleurs du tajwid', two('tj', 'Avec', 'Sans', tjOn()))}
+      <div class="rdb"><button class="btn ghost" data-x="leg">${I('star')}Légende</button><button class="btn ghost" data-x="loop">${I('ear')}Boucle</button><button class="btn ghost" data-x="rc">${I('mic')}Réciter</button><button class="btn ghost" data-x="back">${I('book')}Sourates</button></div></div>`, r => { r.onclick = e => { const s = e.target.closest('[data-s]'), x = e.target.closest('[data-x]');
+        if (s) { const k = s.dataset.s, w = s.dataset.w === '1'; pq().set[k] = w; save(); if (k === 'tj') { const i = at(), m = mode; if (w !== me.tj) { readerFor(n).show(m, i); RD.aff(); return; } } else me.keep(() => V.brique.txt.classList.toggle('no-' + k, !w)); paint(); }
+        else if (x) { closeSheet(); act(x.dataset.x); } }; });
+    paint(); };
+  me.aff = affSheet;
+  const act = k => { halt(); if (k === 'close') readerClose(); else if (k === 'aff') affSheet(); else if (k === 'back') mushafIndex(); else if (k === 'loop') loopSheet(); else if (k === 'rc') { readerClose(); reciteMode(n, 0); } else if (k === 'leg') openSheet(`<h2>Couleurs du tajwid</h2><div class="tjleg">${TAJWEED.rules.filter(q => q.ex.length).map(q => `<span><i class="tjsw tj${tjIdx(q.id)}bg"></i>${esc(q.fr)}</span>`).join('')}</div>`); };
   /* ---- gestes ---- */
   el.addEventListener('click', e => {
     const m = e.target.closest('[data-md]'); if (m) { if (m.dataset.md === mode) return; halt(); const p = pq(), i = at(); p.set.mode = m.dataset.md; save(); if (m.dataset.md === 'page') pageRead(n, i); else me.show(m.dataset.md, i); return; }
-    const x = e.target.closest('[data-x]'); if (x) { const k = x.dataset.x; halt(); if (k === 'close') readerClose(); else if (k === 'back') mushafIndex(); else if (k === 'loop') loopSheet(); else if (k === 'rc') { readerClose(); reciteMode(n, 0); } else if (k === 'leg') openSheet(`<h2>Couleurs du tajwid</h2><div class="tjleg">${TAJWEED.rules.filter(q => q.ex.length).map(q => `<span><i class="tjsw tj${tjIdx(q.id)}bg"></i>${esc(q.fr)}</span>`).join('')}</div>`); return; }
-    const b = e.target.closest('[data-bk]'); if (b) { const p = pq(), k = b.dataset.bk, v = SET('qur')[k] === false; p.set[k] = v; save(); b.classList.toggle('on', v); V.brique.txt.classList.toggle('no-' + k, !v); return; }
+    const x = e.target.closest('[data-x]'); if (x) { act(x.dataset.x); return; }
     const t = e.target.closest('[data-mv]'); if (!t) return; const i = +t.dataset.mv, was = on || one; halt(); if (was) return; mark(i); setP(false, true); t.classList.add('play'); qPlay(verseSrc(n, i + 1), () => { setP(false); clr(); });
   });
   for (const v of Object.values(V)) { let st = 0; v.pane.addEventListener('scroll', () => { if (v.own != null && Math.abs(v.pane.scrollTop - v.own) < 1) { v.own = null; return; } v.own = null; v.touch = performance.now(); if (v.quiet && v.quiet > v.touch) return; clearTimeout(st); st = setTimeout(() => { if (me.dead || !shown() || v.k !== mode || on || one || !v.ch) return; const y = v.pane.getBoundingClientRect().top + 60; for (let k = v.lo; k < v.hi; k++) { const d = v.ch[k].el; if (d.getBoundingClientRect().bottom <= y) continue; const t = $$('[data-mv]', d).find(q => q.getBoundingClientRect().bottom > y); if (t) mark(v.pane.scrollTop < 40 ? 0 : +t.dataset.mv); break; } next(); }, 220); }, { passive: true }); }
@@ -2454,7 +2476,7 @@ function reviewExport() {
 const VIEWS = { apprendre: 'learn', reviser: 'review', jouer: 'review', parler: 'talk', ateliers: 'work', coran: 'quran', moi: 'me' };
 function route() {
   const h = location.hash.slice(1); let v = VIEWS[h] || 'learn'; if (v === 'quran' && ST.lang !== 'qur') { ST.lang = 'qur'; save(); renderTop(); } else if (v === 'work' && ST.lang === 'qur') v = 'quran';
-  document.documentElement.dataset.v = v; const old = $('.tsheet'); if (v !== 'learn' && old) old.remove();
+  document.documentElement.dataset.v = v; if (v !== 'learn') SELN = null;
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   $$('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === (v === 'talk' ? (ST.lang === 'qur' ? 'quran' : 'work') : v)));
   ({ learn: renderLearn, review: renderReview, work: renderWork, talk: renderTalk, quran: renderQuran, me: renderMe })[v]();
