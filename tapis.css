@@ -345,3 +345,4 @@ body.anon{overflow:hidden}#anx{position:fixed;inset:0;z-index:70;display:flex;fl
 .anp{display:grid;grid-template-columns:62px 1fr 62px;gap:8px;padding:8px 14px 10px;flex:none}.anp .btn{min-height:52px;justify-content:center;padding-inline:0}
 @media (max-height:700px){.anc{width:min(100%,calc(38dvh*117/112))}.anb{padding-block:6px}.anb h2{font-size:23px}.ana{font-size:24px}.anq{font-size:16px}}
 @media (min-width:900px) and (max-height:900px){#anx>.anm{max-width:1060px;flex-direction:row;align-items:center;gap:20px}.anc{width:min(52%,calc(70dvh*117/112))}.anb{flex:1;max-height:100%}}
+.entre>*{animation:entre .5s both cubic-bezier(.2,.8,.3,1)}.entre>:nth-child(2){animation-delay:.12s}.entre>:nth-child(3){animation-delay:.22s}.entre>:nth-child(4){animation-delay:.36s}.entre>:nth-child(5){animation-delay:.5s}@keyframes entre{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.entre>*{animation:none}}
