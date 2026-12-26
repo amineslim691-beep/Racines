@@ -321,10 +321,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V36', d: '26 décembre 2026' };
+const APP_VERSION = { v: 'V37', d: '26 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Mots mieux découpés', 'Les mots du récitateur ne sont plus coupés au milieu d’une voyelle et ne débordent plus sur le mot voisin.']
+  ['Un mot, une image', 'En kabyle, en souf et en arabe, les leçons montrent maintenant une petite scène tissée et animée pour chaque mot imagé.'],
+  ['La Fatiha en images, plus fluide', 'Chaque verset est récité d’un trait et l’image suit la voix. Les explications sont derrière « Comprendre ».'],
+  ['Deux exercices sans français', 'Touche l’image qui correspond au mot, ou trouve le mot qui va avec l’image.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -589,15 +591,21 @@ function exTypes(it, allow) {
   if (canHear(it)) t.push('listen');
   if (!it.letter) { t.push('speak'); if (String(it.t).length <= 40) t.push('write'); if (it.sent && mainTok(it).length >= 2) t.push('build', 'build'); }
   if ((it.lvl || 1) >= 2 && !it.letter) { if (String(it.t).length <= 40) t.push('write'); if (it.sent && mainTok(it).length >= 2) t.push('build'); t.push('f2t'); }
+  if (imgOf(it)) t.push('imot', 'moti', 'moti');
   if (allow) t = t.filter(x => allow.includes(x));
   return t.length ? t : ['t2f'];
 }
+/* ---------- un mot, une image (images.js) ---------- */
+const imgOf = it => window.IMAGES && it && !it.pseudo ? IMAGES.pour(it) : null;
+const vig = (it, petit) => { const k = imgOf(it); return k ? IMAGES.html(k, petit) : ''; };
+/* d'autres mots dont l'image est différente */
+function distractImg(it, n) { const k = new Set([imgOf(it)]), w = new Set([mainText(it)]), out = [], G = IMAGES.jumelles, gr = G.has(imgOf(it)), all = allItems().filter(x => x.id !== it.id && imgOf(x)); for (const x of shuf(all.filter(x => x.u === it.u)).concat(shuf(all.filter(x => x.sent === it.sent)), shuf(all))) { if (out.length >= n) break; const i = imgOf(x), t = mainText(x); if (k.has(i) || w.has(t) || (gr && G.has(i))) continue; k.add(i); w.add(t); out.push(x); } return out; }
 function mkSteps(items, mode) {
   const st = [];
   if (mode === 'lesson') {
     items.forEach((it, i) => {
       st.push({ type: 'intro', it });
-      st.push({ type: pick(exTypes(it).filter(t => t === 't2f' || t === 'listen')) || 't2f', it });
+      st.push({ type: pick(exTypes(it).filter(t => imgOf(it) ? t === 'moti' || t === 'imot' : t === 't2f' || t === 'listen')) || 't2f', it });
       if (i % 2 === 1) st.push({ type: 'f2t', it: items[i - 1] });
     });
     if (items.length >= 3) st.push({ type: 'pairs', items: distinct(shuf(items), 5) });
@@ -652,7 +660,7 @@ function setFoot(html, state = '') { sFoot.className = 'sfoot ' + state; sFin.in
 function renderStep() {
   const s = SES.steps[SES.i]; setProg(); sBody.parentElement.scrollTop = 0;
   SES.answered = false;
-  ({ intro: rIntro, t2f: rT2F, f2t: rF2T, listen: rListen, pairs: rPairs, write: rWrite, build: rBuild, speak: rSpeak, gq: rGQ, gtype: rGQ })[s.type](s);
+  ({ imot: rImot, moti: rMoti, intro: rIntro, t2f: rT2F, f2t: rF2T, listen: rListen, pairs: rPairs, write: rWrite, build: rBuild, speak: rSpeak, gq: rGQ, gtype: rGQ })[s.type](s);
 }
 function nextStep() { if (!SES) return; SES.i++; if (SES.i >= SES.steps.length) finish(); else renderStep(); }
 const GOOD = { qur: ['مَا شَاءَ اللّٰه !', 'Bravo !', 'Excellent !', 'بَارَكَ اللّٰهُ فِيكَ !', 'Parfait !'], kab: ['Ayuz !', 'Bravo !', 'Excellent !', 'Parfait !', 'Tu gères !'], souf: ['Sa77a !', 'Bravo !', 'Excellent !', 'Parfait !', 'Bel7ag, bravo !'], msa: ['أَحْسَنْتَ ! Bravo !', 'Excellent !', 'Parfait !', 'Bravo !', 'Tu gères !'] };
@@ -675,7 +683,7 @@ function answer(ok, it, extra = '') {
 /* --- Types d'exercices --- */
 function rIntro(s) {
   const it = s.it, kind = it.letter ? 'Nouvelle lettre' : it.sent ? 'Nouvelle phrase' : 'Nouveau mot';
-  sBody.innerHTML = `<div class="intro ${it.letter ? 'letter' : ''}"><span class="new">${kind}</span>${M(it)}${it.letter ? `<span class="ts">${esc(it.tr)}</span>` : Sx(it)}
+  sBody.innerHTML = `<div class="intro ${it.letter ? 'letter' : ''}">${vig(it) || `<span class="new">${kind}</span>`}${M(it)}${it.letter ? `<span class="ts">${esc(it.tr)}</span>` : Sx(it)}
     <div class="fr">${esc(it.f)}</div>${it.n ? `<div class="nt">${esc(it.n)}</div>` : ''}
     ${it.letter && [...it.t].length === 1 ? letterForms(it.t) : ''}
     ${ctxOf(it).length ? `<div class="ctx"><b>Dans une phrase</b>${ctxOf(it).map(c => `<p>${M(c)}<span class="mut">${esc(c.f)}</span></p>`).join('')}</div>` : ''}
@@ -683,6 +691,7 @@ function rIntro(s) {
     ${voiceCredit(it) ? `<p class="credit">${esc(voiceCredit(it))}</p>` : ''}
     ${ctxAudio(it) ? `<div class="ctx ctxa"><b>${ctxBtn(it, 'sm')} Entends-le dans une phrase</b><p><span ${it.lang === 'kab' ? 'lang="kab"' : 'lang="ar" dir="rtl" class="ar"'}>${esc(it.lang === 'kab' && !SET().std ? simp(ctxAudio(it).s) : ctxAudio(it).s)}</span>${ctxAudio(it).fr ? `<span class="mut">${esc(ctxAudio(it).fr)}</span>` : ''}</p><span class="credit">Voix : ${esc(ctxAudio(it).u)} · ${esc(ctxAudio(it).src || 'Tatoeba')} · ${esc(ctxAudio(it).lic)}</span></div>` : ''}
     ${!canHear(it) && !ctxAudio(it) && it.lang === 'kab' ? `<p class="mut" style="font-size:13px;margin-top:14px">Lis l'aide « se dit » à voix haute. Tu peux ajouter l'audio d'un proche depuis le guide de l'unité.</p>` : ''}</div>`;
+  if (window.IMAGES) IMAGES.lance(sBody);
   setFoot(footBtn('Continuer'));
   $('#fb-go').onclick = () => { sfx('tap'); nextStep(); };
   if (!hear(it) && ctxAudio(it)) hearCtx(ctxAudio(it));
@@ -705,6 +714,19 @@ function rT2F(s) {
 function rF2T(s) {
   const it = s.it, ds = distract(it, 3, x => mainText(x)), list = shuf([it, ...ds]);
   mcq(s, it.letter ? 'Quelle lettre fait ce son ?' : `Comment dit-on en ${langName()}…`, `<div class="qbig"><span class="fr">${esc(it.f)}</span></div>`, list, x => `<span>${M(x)}${x.letter || (it.lvl || 1) > 2 ? '' : Sx(x)}</span>`, list.indexOf(it), () => hear(it));
+}
+/* l'image, sans un mot de français : trouve comment ça se dit */
+function rImot(s) {
+  const it = s.it, list = shuf([it, ...distractImg(it, 3)]); if (list.length < 3) { s.type = 'f2t'; return rF2T(s); }
+  mcq(s, `Comment dit-on en ${langName()} ?`, `<div class="qimg">${vig(it)}</div>`, list, x => `<span>${M(x)}${(it.lvl || 1) > 2 ? '' : Sx(x)}</span>`, list.indexOf(it), () => hear(it)); IMAGES.lance(sBody);
+}
+/* le mot dit et écrit : touche la bonne image */
+function rMoti(s) {
+  const it = s.it, list = shuf([it, ...distractImg(it, 3)]); if (list.length < 4) { s.type = 't2f'; return rT2F(s); }
+  sBody.innerHTML = `<div class="qh">Touche la bonne image</div><div class="qbig qmi">${spkBtn(it)}<span>${M(it)}${(it.lvl || 1) > 1 ? '' : Sx(it)}</span></div><div class="oimg">${list.map((x, i) => `<button class="oi" data-o="${i}" aria-label="Image ${i + 1}">${vig(x, 1)}<span class="oil"></span></button>`).join('')}</div>`;
+  setFoot(`<p class="mut" style="text-align:center;margin:6px 0">Touche la bonne réponse</p>`); IMAGES.lance(sBody);
+  sBody.querySelector('.oimg').onclick = e => { const b = e.target.closest('.oi'); if (!b || SES.answered) return; const j = +b.dataset.o, c = list.indexOf(it); $$('.oi', sBody).forEach((o, i) => { o.classList.add(i === c ? 'ok' : i === j ? 'ko' : 'dim'); if (i === c || i === j) $('.oil', o).textContent = it2f(list[i]); }); answer(j === c, it); };
+  hear(it);
 }
 function rListen(s) {
   const it = s.it, ds = distract(it, 3, x => mainText(x)), list = shuf([it, ...ds]);
@@ -1456,7 +1478,9 @@ function loadFr(n) { if (FRS[n]) return Promise.resolve(FRS[n]); return fetch(`m
 /* ---------- la Fatiha en images (anim.js) ---------- */
 function fatihaShow(v) {
   if (!window.FATIHA || !window.QURAN) return; if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); closeSheet();
-  FATIHA.open({ I, esc, wake, stop: qStop, verse: (n, cb) => qPlay(qVerseFile(1, n) || verseSrc(1, n), cb), word: (n, k, cb) => { const f = qWordFile(1, n, k); if (f) qPlay(f, cb); else if (cb) cb(); }, phrase: (n, a, b, cb) => qPlay(`audio/qur/h/001_${QPAD(n)}_${QPAD(a)}-${QPAD(b)}.mp3`, cb), tafsir: n => tafsirSheet(1, n),
+  FATIHA.open({ I, esc, wake, stop: qStop, verse: (n, cb) => qPlay(qVerseFile(1, n) || verseSrc(1, n), cb), temps: () => curAudio && !curAudio.paused ? curAudio.currentTime : null, pause: () => { try { curAudio && curAudio.pause(); } catch (e) { } }, reprise: () => { try { curAudio && curAudio.play().catch(() => { }); } catch (e) { } },
+    aller: s => { const x = curAudio; if (!x) return; const f = () => { try { x.currentTime = s; } catch (e) { } }; x.readyState > 0 ? f() : x.addEventListener('loadedmetadata', f, { once: true }); }, trad: () => loadFr(1).then(() => FRS[1].f), un: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anUn = v; save(); } return !!p.set.anUn; },
+    tafsir: n => tafsirSheet(1, n),
     son: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anSon = v; save(); } return p.set.anSon !== false; } }, v);
 }
 /* ---------- Tafsir : Al-Mukhtasar (français, hors ligne) et lien vers Ibn Kathir en français ---------- */
