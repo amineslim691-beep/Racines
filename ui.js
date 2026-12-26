@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V40', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V41', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Des images bien plus belles', 'Tapis deux fois plus fin, dégradés doux, personnages, animaux et décors redessinés, cadres plus simples.'],
-  ['Al-Falaq et An-Nas', 'Le cercle est maintenant une simple lumière. Le doigt levé d’Al-Ikhlas est revenu.']
+  ['Le style tapis est de retour', 'Les images des leçons et des sourates sont revenues aux dessins tissés d’avant.'],
+  ['Un cercle de lumière', 'Dans Al-Falaq et An-Nas, une simple lumière remplace l’anneau à motifs.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1485,7 +1485,7 @@ function fatihaShow(v, s = 1) {
 /* choix de la sourate en images */
 function imagesSheet() {
   const F = { 1: 'L’ouverture', 112: 'Allah est Un', 113: 'Se protéger des dangers', 114: 'Se protéger du mal qu’on souffle' };
-  openSheet(`<h2>Sourates en images</h2><p>Le récitateur récite, l’image suit sa voix. «\u00a0Comprendre\u00a0» explique chaque verset.</p><div class="imsu">${Object.entries(F).map(([k, f]) => `<button class="btn ghost wide" data-im="${k}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="${{ 1: 0, 112: 15, 113: 19, 114: 26 }[k]}"></canvas></span><span><b>${FATIHA.NOMS[k]}</b><small>${f}</small></span></button>`).join('')}</div>`, r => { r.onclick = e => { const b = e.target.closest('[data-im]'); if (b) fatihaShow(1, +b.dataset.im); }; $$('[data-sc]', r).forEach((c, i) => setTimeout(() => { c.width = 468; c.height = 448; const x = c.getContext('2d'), m = x.createImageData(468, 448); new Uint32Array(m.data.buffer).set(FATIHA.frame(+c.dataset.sc, [7, 7.5, 9.5, 8][i])); x.putImageData(m, 0, 0); }, 60 + i * 60)); });
+  openSheet(`<h2>Sourates en images</h2><p>Le récitateur récite, l’image suit sa voix. «\u00a0Comprendre\u00a0» explique chaque verset.</p><div class="imsu">${Object.entries(F).map(([k, f]) => `<button class="btn ghost wide" data-im="${k}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="${{ 1: 0, 112: 15, 113: 19, 114: 26 }[k]}"></canvas></span><span><b>${FATIHA.NOMS[k]}</b><small>${f}</small></span></button>`).join('')}</div>`, r => { r.onclick = e => { const b = e.target.closest('[data-im]'); if (b) fatihaShow(1, +b.dataset.im); }; $$('[data-sc]', r).forEach((c, i) => setTimeout(() => { const x = c.getContext('2d'), m = x.createImageData(234, 224); new Uint32Array(m.data.buffer).set(FATIHA.frame(+c.dataset.sc, [7, 7.5, 9.5, 8][i])); x.putImageData(m, 0, 0); }, 60 + i * 60)); });
 }
 /* ---------- Tafsir : Al-Mukhtasar (français, hors ligne) et lien vers Ibn Kathir en français ---------- */
 const TAFS = {}, loadTaf = n => TAFS[n] ? Promise.resolve(TAFS[n]) : fetch(`mushaf/taf/s${QPAD(n)}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => TAFS[n] = j);
