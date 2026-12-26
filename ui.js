@@ -321,11 +321,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V41', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V42', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Le style tapis est de retour', 'Les images des leçons et des sourates sont revenues aux dessins tissés d’avant.'],
-  ['Un cercle de lumière', 'Dans Al-Falaq et An-Nas, une simple lumière remplace l’anneau à motifs.']
+  ['Nouveaux personnages', 'Silhouettes plus fines, vrais cheveux, robe kabyle, burnous, chéchia, turban. Toujours sans visage.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
