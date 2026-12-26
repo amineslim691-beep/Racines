@@ -15,6 +15,10 @@ const IC = {
   save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0"/><path d="M10 10a2 2 0 0 1 4 0"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/>',
   trophy: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 14v4M8 20h8"/>', sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.800 1.800M17.200 17.200 19 19M19 5l-1.800 1.800M6.800 17.200 5 19"/>', moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  repeat: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4.5h4.5"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12"/>',
   book: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
 };
 const I = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -317,11 +321,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V32', d: '26 décembre 2026' };
+const APP_VERSION = { v: 'V33', d: '26 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Le tafsir', 'Touche un verset, puis « Tafsir » : une explication en français pour chacun des 6 236 versets, même sans internet.'],
-  ['Ibn Kathir', 'Dans le tafsir, le bouton « Ibn Kathir » ouvre son explication complète en français (avec internet).']
+  ['La Fatiha en images', 'Quinze petites scènes tissées expliquent les sept versets, avec la récitation et le sens des mots. Onglet Coran, ou dans le tafsir de la Fatiha.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -339,7 +342,7 @@ function renderQuran() {
       <svg viewBox="0 0 1000 1000" width="${sh}" height="${sh}" role="img" aria-label="Shahada calligraphiée"><path fill="#e9bd55" fill-rule="evenodd" d="${window.SHPATH || ''}"/></svg>
       <div class="mihs"><h2>${esc(nm(cs[1]))}</h2><p>${last ? `Tu en es au verset ${last.a || 1}` : 'La première sourate'}</p></div>
       <div class="mihb"><button class="btn" data-q="${last ? 'cont' : 'first'}">${I('play')}${last ? 'Reprendre' : 'Lire'}</button><button class="btn iv" data-q="read">${I('book')}Les 114 sourates</button><button class="btn iv" data-q="rc">${I('mic')}Réciter</button></div></div></div>
-    <div class="wrap qmore"><div class="card pgb1"><b>Comment veux-tu lire ?</b><div class="seg">${[['page', 'Pages'], ['defile', 'Texte'], ['brique', 'Versets']].map(([k, t]) => `<button class="chip ${(SET('qur').mode || 'defile') === k ? 'on' : ''}" data-q="md-${k}">${t}</button>`).join('')}</div><p class="mut" style="margin:10px 0 0">Pages : comme un moushaf. Texte : en continu. Versets : avec la phonétique et le français.</p></div><h3 class="sec-t">Choisir une sourate</h3>
+    <div class="wrap qmore"><div class="card pgb1"><b>Comment veux-tu lire ?</b><div class="seg">${[['page', 'Pages'], ['defile', 'Texte'], ['brique', 'Versets']].map(([k, t]) => `<button class="chip ${(SET('qur').mode || 'defile') === k ? 'on' : ''}" data-q="md-${k}">${t}</button>`).join('')}</div><p class="mut" style="margin:10px 0 0">Pages : comme un moushaf. Texte : en continu. Versets : avec la phonétique et le français.</p></div><button class="btn wide" data-q="fat" style="margin:0 0 4px">${I('star')}La Fatiha en images</button><h3 class="sec-t">Choisir une sourate</h3>
     <input class="mfind" id="qs-f" type="search" aria-label="Chercher une sourate" placeholder="Nom ou numéro de sourate" autocomplete="off">
     <div class="mlist" id="qs-l">${quick.map(sr).join('')}</div>
     <button class="btn wide" data-q="read" style="margin-top:12px">${I('book')}Voir les 114 sourates</button>
@@ -355,7 +358,7 @@ function renderQuran() {
     const s = e.target.closest('[data-qs]'); if (s) { suraSheet(+s.dataset.qs); return; }
     const m = e.target.closest('[data-ms]'); if (m) { mushafRead(+m.dataset.ms); return; }
     const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q.startsWith('md-')) { pq.set = pq.set || {}; pq.set.mode = b.dataset.q.slice(3); save(); mushafRead(last ? last.s : 1, last && last.a ? last.a - 1 : 0); return; } if (b.dataset.q.startsWith('t:')) { openTool(b.dataset.q.slice(2)); return; }
-    ({ cont: () => mushafRead(last.s, last.a ? last.a - 1 : undefined), first: () => mushafRead(1), read: mushafIndex, rc: reciteIndex, taf: () => tafsirSheet(last ? last.s : 1, last && last.a ? last.a : 1), tj: tjHub, map: hifzMap, find: verseFinder, roots: rootsSheet,
+    ({ cont: () => mushafRead(last.s, last.a ? last.a - 1 : undefined), first: () => mushafRead(1), read: mushafIndex, rc: reciteIndex, fat: () => fatihaShow(1), taf: () => tafsirSheet(last ? last.s : 1, last && last.a ? last.a : 1), tj: tjHub, map: hifzMap, find: verseFinder, roots: rootsSheet,
        vocab: () => { if (ST.lang !== 'qur') { ST.lang = 'qur'; save(); } location.hash = 'apprendre'; render(); toast('Vocabulaire du Coran'); },
        quiz: () => { reciteIndex(); setTimeout(() => { const q = $('#rc-quiz'); q && q.click(); }, 50); } })[b.dataset.q]();
   };
@@ -1450,6 +1453,12 @@ function verseSrc(s, a) { return QURAN && QURAN.suras.some(x => x.n === s) ? qVe
    Le texte vient toujours des fichiers de sourates : ici, seulement la mise en page. */
 const FRS = {};
 function loadFr(n) { if (FRS[n]) return Promise.resolve(FRS[n]); return fetch(`mushaf/fr/s${QPAD(n)}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => FRS[n] = j); }
+/* ---------- la Fatiha en images (anim.js) ---------- */
+function fatihaShow(v) {
+  if (!window.FATIHA || !window.QURAN) return; if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); closeSheet();
+  FATIHA.open({ I, esc, wake, stop: qStop, verse: (n, cb) => qPlay(qVerseFile(1, n) || verseSrc(1, n), cb), word: (n, k, cb) => { const f = qWordFile(1, n, k); if (f) qPlay(f, cb); else if (cb) cb(); }, tafsir: n => tafsirSheet(1, n),
+    son: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anSon = v; save(); } return p.set.anSon !== false; } }, v);
+}
 /* ---------- Tafsir : Al-Mukhtasar (français, hors ligne) et lien vers Ibn Kathir en français ---------- */
 const TAFS = {}, loadTaf = n => TAFS[n] ? Promise.resolve(TAFS[n]) : fetch(`mushaf/taf/s${QPAD(n)}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => TAFS[n] = j);
 const IKS = 'al-fatihah al-baqarah aal-e-imran an-nisa al-maidah al-anam al-araf al-anfal at-tawbah yunus hud yusuf ar-rad ibrahim al-hijr an-nahl al-isra al-kahf maryam ta-ha al-anbiya al-hajj al-muminun an-nur al-furqan ash-shuara an-naml al-qasas al-ankabut ar-rum luqman as-sajdah al-ahzab saba fatir ya-sin as-saffat sad az-zumar ghafir fussilat ash-shuraa az-zukhruf ad-dukhan al-jathiyah al-ahqaf muhammad al-fath al-hujurat qaf adh-dhariyat at-tur an-najm al-qamar ar-rahman al-waqiah al-hadid al-mujadilah al-hashr al-mumtahanah as-saff al-jumuah al-munafiqun at-taghabun at-talaq at-tahrim al-mulk al-qalam al-haqqah al-maarij nuh al-jinn al-muzzammil al-muddaththir al-qiyamah al-insan al-mursalat an-naba an-naziat abasa at-takwir al-infitar al-mutaffifin al-inshiqaq al-buruj at-tariq al-ala al-ghashiyah al-fajr al-balad ash-shams al-layl ad-duhaa ash-sharh at-tin al-alaq al-qadr al-bayyinah az-zalzalah al-adiyat al-qariah at-takathur al-asr al-humazah al-fil quraysh al-maun al-kawthar al-kafirun an-nasr al-masad al-ikhlas al-falaq an-naas'.split(' '), ikUrl = (s, a) => `https://tafsir.be/sourate/${s}-${IKS[s - 1]}/?ayah=${a}#tafsir-${a}`;
@@ -1459,11 +1468,12 @@ function tafsirSheet(s, a) {
     try { await Promise.all([loadSura(s), loadFr(s), loadTaf(s)]); } catch (e) { ok = false; } if (my !== turn) return;
     const N = S[s - 1][3], first = s === 1 && a === 1, end = s === 114 && a === N;
     openSheet(`<div class="tfx"><h2>Tafsir</h2><div class="tfs"><select id="tf-s" aria-label="Sourate">${S.map((x, i) => `<option value="${i + 1}" ${i + 1 === s ? 'selected' : ''}>${i + 1}. ${esc(x[1])}</option>`).join('')}</select><select id="tf-a" aria-label="Verset">${Array.from({ length: N }, (_, i) => `<option value="${i + 1}" ${i + 1 === a ? 'selected' : ''}>Verset ${i + 1}</option>`).join('')}</select></div>
-      ${ok ? `<div class="tfv"><p class="bka qf" dir="rtl" lang="ar">${tjColor(MUSH[s].v[a - 1], MUSH[s].t[a - 1])}</p><p class="bkf">${esc(FRS[s].f[a - 1])}</p><button class="chip tfc" id="tf-p">${I('play')}Écouter</button></div><h3>Explication</h3><p class="tft">${esc(TAFS[s][a - 1])}</p>` : '<p class="mut">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'}
+      ${ok ? `<div class="tfv"><p class="bka qf" dir="rtl" lang="ar">${tjColor(MUSH[s].v[a - 1], MUSH[s].t[a - 1])}</p><p class="bkf">${esc(FRS[s].f[a - 1])}</p><button class="chip tfc" id="tf-p">${I('play')}Écouter</button></div>${s === 1 ? `<button class="btn wide" id="tf-an" style="margin:0 0 16px">${I('play')}Voir l’explication animée</button>` : ''}<h3>Explication</h3><p class="tft">${esc(TAFS[s][a - 1])}</p>` : '<p class="mut">Impossible de charger cette sourate. Ouvre-la une fois avec une connexion internet.</p>'}
       <p class="mut tfn">Explication : « Al-Mukhtasar », le résumé de l’exégèse du Coran, du Centre d’Exégèse pour les Études Coraniques. Traduction française V1.0.0, QuranEnc.com. Ibn Kathir s’ouvre sur le site tafsir.be, avec internet.</p>
       <div class="tfb"><button class="btn ghost" data-tn="-1" ${first ? 'disabled' : ''} aria-label="Verset précédent">${I('chev', 'bk')}</button><a class="btn" id="tf-ik" href="${ikUrl(s, a)}" target="_blank" rel="noopener">${I('book')}Ibn Kathir</a><button class="btn ghost" data-tn="1" ${end ? 'disabled' : ''} aria-label="Verset suivant">${I('chev')}</button></div></div>`, r => {
       $('#tf-s', r).onchange = e => go(+e.target.value, 1); $('#tf-a', r).onchange = e => go(s, +e.target.value);
       $$('[data-tn]', r).forEach(b => b.onclick = () => { const k = +b.dataset.tn; if (k > 0) a < N ? go(s, a + 1) : go(s + 1, 1); else a > 1 ? go(s, a - 1) : go(s - 1, S[s - 2][3]); });
+      const an = $('#tf-an', r); if (an) an.onclick = () => fatihaShow(a);
       const pb = $('#tf-p', r), set = v => { live = v; pb.innerHTML = v ? `${I('stop')}Arrêter` : `${I('play')}Écouter`; }; if (pb) pb.onclick = () => { if (live) { qStop(); set(false); return; } set(true); qPlay(verseSrc(s, a), () => { if (pb.isConnected) set(false); }); }; }); };
   go(s, a);
 }

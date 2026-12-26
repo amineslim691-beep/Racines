@@ -152,6 +152,6 @@
   }
   /* galon horizontal, utilisé en fond répété (CSS) */
   function strip(k) { const t = TH(k), n = k === 'kab' ? 12 : k === 'souf' ? 10 : 14, z = 7, s = 6, cv = mkc(); cv.width = n * s; cv.height = z * s; const c = cv.getContext('2d'); for (let r = 0; r < z; r++) for (let i = 0; i < n; i++) { c.fillStyle = r === 0 ? t.ink : bord(k, t, 8 - r, i); c.fillRect(i * s, r * s, s, s); c.fillStyle = 'rgba(40,18,6,.16)'; c.fillRect(i * s, r * s + s - 1, s, 1); c.fillRect(i * s + s / 2 - .5, r * s, 1, s); c.fillStyle = 'rgba(255,250,235,.14)'; c.fillRect(i * s, r * s, s, 1); } return `url(${cv.toDataURL()})`; }
-  self.RUG = { host, camel, planche, CF, CW, CH, PAS, N, STEP, BAND, E, F, sideX, unit, head, mihrab, strip, T };
+  self.RUG = { bord, tile, chameau, host, camel, planche, CF, CW, CH, PAS, N, STEP, BAND, E, F, sideX, unit, head, mihrab, strip, T };
   if (typeof document === 'undefined') self.onmessage = e => { const m = e.data; if (eng[m.t]) eng[m.t](m); };
 })();
