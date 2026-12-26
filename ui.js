@@ -321,10 +321,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V34', d: '26 décembre 2026' };
+const APP_VERSION = { v: 'V35', d: '26 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['La Fatiha en images, redessinée', 'Quatre fois plus de points noués : lumières, reflets, villages de Kabylie, coupoles d’El Oued, caravane et mer déchaînée.']
+  ['La vraie voix du récitateur', 'Dans la Fatiha et les petites sourates, chaque mot isolé est maintenant découpé dans la récitation d’Al-Husary.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1266,7 +1266,7 @@ const QPAD = (n, k = 3) => String(n).padStart(k, '0');
 let QSEQ = 0;
 function qStop() { QSEQ++; if (!SES || SES.kind === 'game') wake(false); try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } $$('.qv.play').forEach(el => el.classList.remove('play')); }
 function qPlay(f, onend) { try { if (curAudio) { curAudio.onended = null; curAudio.pause(); } speechSynthesis && speechSynthesis.cancel(); curAudio = mkAudio(f); curAudio.onended = onend || null; curAudio.play().catch(() => { }); } catch (e) { } }
-function qWordFile(s, a, w) { return window.QAUDIO ? `audio/qur/w/${QPAD(s)}_${QPAD(a)}_${QPAD(w)}.mp3` : null; }
+function qWordFile(s, a, w) { return window.QAUDIO ? `audio/qur/h/${QPAD(s)}_${QPAD(a)}_${QPAD(w)}.mp3` : null; } /* mots découpés dans la récitation d'Al-Husary */
 function qVerseFile(s, a) { return window.QAUDIO ? `audio/qur/v/${QPAD(s)}${QPAD(a)}.mp3` : null; }
 function qSay(text) { try { if (!HAS_TTS) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(QCLEAN(text)); u.lang = VOICE ? VOICE.lang : 'ar-SA'; if (VOICE) u.voice = VOICE; u.rate = .8; speechSynthesis.speak(u); } catch (e) { } }
 function qStats() {
@@ -1456,7 +1456,7 @@ function loadFr(n) { if (FRS[n]) return Promise.resolve(FRS[n]); return fetch(`m
 /* ---------- la Fatiha en images (anim.js) ---------- */
 function fatihaShow(v) {
   if (!window.FATIHA || !window.QURAN) return; if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); closeSheet();
-  FATIHA.open({ I, esc, wake, stop: qStop, verse: (n, cb) => qPlay(qVerseFile(1, n) || verseSrc(1, n), cb), word: (n, k, cb) => { const f = qWordFile(1, n, k); if (f) qPlay(f, cb); else if (cb) cb(); }, tafsir: n => tafsirSheet(1, n),
+  FATIHA.open({ I, esc, wake, stop: qStop, verse: (n, cb) => qPlay(qVerseFile(1, n) || verseSrc(1, n), cb), word: (n, k, cb) => { const f = qWordFile(1, n, k); if (f) qPlay(f, cb); else if (cb) cb(); }, phrase: (n, a, b, cb) => qPlay(`audio/qur/h/001_${QPAD(n)}_${QPAD(a)}-${QPAD(b)}.mp3`, cb), tafsir: n => tafsirSheet(1, n),
     son: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anSon = v; save(); } return p.set.anSon !== false; } }, v);
 }
 /* ---------- Tafsir : Al-Mukhtasar (français, hors ligne) et lien vers Ibn Kathir en français ---------- */
