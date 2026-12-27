@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V46', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V47', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Premier épisode : L’Éléphant', 'La sourate Al-Fîl racontée comme un dessin animé de 3 minutes : narrateur, récitation, bruitages et sous-titres.'],
-  ['Où le trouver', 'Onglet Coran, « Le Coran en images », tout en haut. C’est un pilote : dis ce que tu en penses.']
+  ['Plus aucun œil', 'Les yeux des personnes et des animaux ont été retirés partout : images du Coran, épisode et images de vocabulaire.'],
+  ['Dessins refaits', 'Le mot « œil », les humeurs, « Baisser le regard » et deux scènes d’Al-Falaq ont un nouveau dessin.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
