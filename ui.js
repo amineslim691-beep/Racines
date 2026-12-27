@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V44', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V45', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Sourate Yoûsouf : 130 images', 'Chaque moment du récit a sa scène : le puits, le loup, la tunique déchirée, les rêves, la coupe dans le sac… Onglet Coran, « Le Coran en images », sourate 12.'],
-  ['L’image change pendant le verset', 'Dans les longs versets, plusieurs scènes se suivent avec la récitation.']
+  ['Tout le Coran, scène par scène', 'Plus de 500 scènes : l’arche en construction, la mer qui se referme, la Caverne, Salomon, le Paradis, le Jour dernier, les paraboles… L’image change toutes les 15 secondes environ.'],
+  ['Où les trouver', 'Onglet Coran, « Le Coran en images ». Le titre sous l’image dit ce qui se passe.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1476,7 +1476,7 @@ const FRS = {};
 function loadFr(n) { if (FRS[n]) return Promise.resolve(FRS[n]); return fetch(`mushaf/fr/s${QPAD(n)}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => FRS[n] = j); }
 /* ---------- la Fatiha en images (anim.js) ---------- */
 /* passages d'une sourate : « fin~scène~titre~image » */
-const PASC = {}, passages = s => PASC[s] = PASC[s] || (window.PASSAGES && PASSAGES[s] ? PASSAGES[s].split(';').map(x => { const [e, id, t, im] = x.split('~'), r = FATIHA.RE[id], g = FATIHA.SG[id]; return { e: +e, id, sc: r ? r[0] : id, t: (t || '').trim() || g[0], im: im || (r ? r[2] : g[1]) }; }) : null);
+const PASC = {}, passages = s => PASC[s] = PASC[s] || (window.PASSAGES && PASSAGES[s] ? PASSAGES[s].split(/;(?=[\d.]+~)/).map(x => { const [e, id, t, im] = x.split('~'), r = FATIHA.RE[id], g = FATIHA.SG[id]; return { e: +e, id, sc: r ? r[0] : id, t: (t || '').trim() || (r ? r[1] : g[0]), im: im || (r ? r[2] : g[1]) }; }) : null);
 async function fatihaShow(v, s = 1) {
   if (!window.FATIHA || !window.QURAN) return; let GN = null; if (!FATIHA.MOTS[s]) { try { await Promise.all([loadSura(s), loadFr(s), loadTaf(s)]); } catch (e) { toast('Ouvre cette sourate une fois avec internet.'); return; } GN = MUSH[s].v.map(t => ({ w: t.split(' ') })); if (!navigator.onLine && /^http/.test(verseSrc(s, v))) toast('Sans internet, pas de son pour cette sourate : l’image et le texte avancent tout seuls.'); } if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); closeSheet();
   const N3 = TAJWEED.suras; let pre = null; FATIHA.open({ S: GN, pas: GN && passages(s), taf: GN && TAFS[s], nom: k => N3[k - 1][1], duree: () => curAudio && isFinite(curAudio.duration) && curAudio.duration > .3 ? curAudio.duration : 0, avance: n => { try { pre = new Audio(verseSrc(s, n)); pre.preload = 'auto'; } catch (e) { } }, pos: (a, b) => { const p = P('qur'); p.set = p.set || {}; p.set.anPos = [a, b]; save(); }, I, esc, wake, stop: qStop, suite: k => fatihaShow(1, k), verse: (n, cb) => qPlay(verseSrc(s, n), cb), temps: () => curAudio && !curAudio.paused ? curAudio.currentTime : null, pause: () => { try { curAudio && curAudio.pause(); } catch (e) { } }, reprise: () => { try { curAudio && curAudio.play().catch(() => { }); } catch (e) { } },
@@ -1485,9 +1485,8 @@ async function fatihaShow(v, s = 1) {
     son: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anSon = v; save(); } return p.set.anSon !== false; } }, v, s);
 }
 /* choix de la sourate en images : les 114, avec une vignette dessinée quand elle arrive à l'écran */
-const VIG1 = { 1: 0, 112: 15, 113: 19, 114: 26 }, FADE = 'livre livres neutre detourne unique chemin univers louange registre jardin feu ruines pacte eteint'.split(' ');
-const VIG2 = { 2: 'betail', 3: 'kaaba', 5: 'festin', 7: 'baton', 8: 'bataille', 10: 'tempete', 11: 'arche', 12: 'yastres', 14: 'vallee', 15: 'chamelle', 16: 'abeille', 19: 'palmier', 20: 'baton', 21: 'fraicheur', 25: 'deuxmers', 27: 'fourmis', 29: 'araignee', 31: 'monts', 34: 'mailles', 36: 'lunes', 37: 'belier', 38: 'source', 44: 'mer', 57: 'vents', 71: 'arche', 91: 'chamelle' };
-const vigSura = s => { if (VIG1[s] != null) return VIG1[s]; const L = passages(s); return (L.find(p => p.id === VIG2[s]) || L.find(p => !FADE.includes(p.id)) || L[0]).sc; };
+const VIG1 = { 1: 0, 112: 15, 113: 19, 114: 26 };
+const vigSura = s => { if (VIG1[s] != null) return VIG1[s]; const i = window.VIGS && VIGS[s], r = FATIHA.RE[i]; return r ? r[0] : i || 'neutre'; };
 function imagesSheet() {
   const N3 = TAJWEED.suras, p = P('qur'), pos = p.set && p.set.anPos, ligne = i => { const x = N3[i], n = i + 1; return `<button class="btn ghost wide" data-im="${n}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="${n}"></canvas></span><span><b>${n}. ${esc(x[1])}</b><small>${esc(x[2])} · ${x[3]} versets</small></span></button>`; };
   openSheet(`<h2>Le Coran en images</h2><p>Le récitateur récite, l’image change avec le passage. «\u00a0Comprendre\u00a0» explique l’image et donne le tafsir.</p>${pos ? `<button class="btn wide" id="im-re" style="margin:0 0 12px">${I('play')}Reprendre : ${esc(N3[pos[0] - 1][1])}, verset ${pos[1]}</button>` : ''}<input class="imq" id="im-q" type="search" placeholder="Chercher une sourate (nom ou numéro)" aria-label="Chercher une sourate"><div class="imsu">${N3.map((_, i) => ligne(i)).join('')}</div><p class="mut" style="margin-top:16px">Les prophètes, les anges et les compagnons ne sont jamais dessinés : on montre les lieux et les événements. Les titres et les images sont faits pour l’appli ; le tafsir est Al-Mukhtasar.</p>`, r => {
