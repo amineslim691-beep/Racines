@@ -368,3 +368,4 @@ body.anon{overflow:hidden}#anx{position:fixed;inset:0;z-index:70;display:flex;fl
 
 /* épisode en pixel art : image 4:5, sans trame */
 .film .anc.px{aspect-ratio:4/5;width:min(100%,46.4vh);width:min(100%,46.4dvh);border-radius:14px;overflow:hidden}.anc.px canvas:nth-child(2){display:none}@media (max-height:720px){.film .anc.px{width:min(100%,43vh);width:min(100%,43dvh)}}
+.film .anb.long .ana{font-size:20px;line-height:1.55;margin-block:0}.film .anb.long .anf{font-size:15px;line-height:1.25;margin-block:2px 0}.film .anb.long{padding-block:2px}.film .anb.long .ang{display:none}@media (max-height:720px){.film .anb.long .ana{font-size:18px;line-height:1.5}.film .anb.long .anf{font-size:14px;line-height:1.25}.film .anc.px:has(+.anb.long){width:min(100%,38vh);width:min(100%,38dvh)}}

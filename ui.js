@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V48', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V49', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['L’Éléphant, tout redessiné', 'Les 22 plans de l’épisode Al-Fîl sont refaits en pixel art : couleurs plates, contours fins, décors et personnages animés.'],
-  ['Où le voir', 'Onglet Coran, « Le Coran en images », tout en haut.']
+  ['Nouvel épisode : Le rêve et le puits', 'Yoûsouf, épisode 1 : le rêve des onze étoiles, la jalousie des frères, le puits, la caravane et l’Égypte. 4 minutes.'],
+  ['Où le voir', 'Onglet Coran, « Le Coran en images », dans la partie Épisodes.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1485,19 +1485,19 @@ async function fatihaShow(v, s = 1) {
     son: v => { const p = P('qur'); p.set = p.set || {}; if (v != null) { p.set.anSon = v; save(); } return p.set.anSon !== false; } }, v, s);
 }
 /* épisode animé d'une sourate */
-async function episodeShow(s) {
-  const E = window.EPISODES && EPISODES[s]; if (!E || !window.FATIHA) return; try { await Promise.all([loadSura(s), loadFr(s)]); } catch (e) { toast('Ouvre cet épisode une fois avec internet.'); return; }
-  if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); qStop(); closeSheet(); FATIHA.film({ num: s, ep: { ...E, audio: `audio/ep/${s}.mp3` }, ar: MUSH[s].v, fr: FRS[s].f, I, esc, wake, dire: toast, versets: () => fatihaShow(1, s) });
+async function episodeShow(k) {
+  const E = window.EPISODES && EPISODES[k], s = E && E.s || k; if (!E || !window.FATIHA) return; try { await Promise.all([loadSura(s), loadFr(s)]); } catch (e) { toast('Ouvre cet épisode une fois avec internet.'); return; }
+  if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); qStop(); closeSheet(); FATIHA.film({ num: k, ep: { ...E, audio: `audio/ep/${k}.mp3` }, ar: MUSH[s].v, fr: FRS[s].f, I, esc, wake, dire: toast, versets: () => fatihaShow(E.v || 1, s) });
 }
 /* choix de la sourate en images : les 114, avec une vignette dessinée quand elle arrive à l'écran */
 const VIG1 = { 1: 0, 112: 15, 113: 19, 114: 26 };
 const vigSura = s => { if (VIG1[s] != null) return VIG1[s]; const i = window.VIGS && VIGS[s], r = FATIHA.RE[i]; return r ? r[0] : i || 'neutre'; };
 function imagesSheet() {
   const N3 = TAJWEED.suras, p = P('qur'), pos = p.set && p.set.anPos, ligne = i => { const x = N3[i], n = i + 1; return `<button class="btn ghost wide" data-im="${n}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="${n}"></canvas></span><span><b>${n}. ${esc(x[1])}</b><small>${esc(x[2])} · ${x[3]} versets</small></span></button>`; };
-  openSheet(`<h2>Le Coran en images</h2><p>Le récitateur récite, l’image change avec le passage. «\u00a0Comprendre\u00a0» explique l’image et donne le tafsir.</p>${pos ? `<button class="btn wide" id="im-re" style="margin:0 0 12px">${I('play')}Reprendre : ${esc(N3[pos[0] - 1][1])}, verset ${pos[1]}</button>` : ''}${window.EPISODES ? `<h3 style="margin:4px 0 8px">Épisodes</h3><div class="imsu">${Object.keys(EPISODES).map(k => `<button class="btn ghost wide epb" data-ep="${k}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="e"></canvas></span><span><b>${esc(EPISODES[k].titre)}</b><small>Al-Fîl (${k}) · ${Math.round(EPISODES[k].dur / 60)} min · pilote</small></span></button>`).join('')}</div><h3 style="margin:18px 0 8px">Verset par verset</h3>` : ''}<input class="imq" id="im-q" type="search" placeholder="Chercher une sourate (nom ou numéro)" aria-label="Chercher une sourate"><div class="imsu">${N3.map((_, i) => ligne(i)).join('')}</div><p class="mut" style="margin-top:16px">Les prophètes, les anges et les compagnons ne sont jamais dessinés : on montre les lieux et les événements. Les titres et les images sont faits pour l’appli ; le tafsir est Al-Mukhtasar.</p>`, r => {
+  openSheet(`<h2>Le Coran en images</h2><p>Le récitateur récite, l’image change avec le passage. «\u00a0Comprendre\u00a0» explique l’image et donne le tafsir.</p>${pos ? `<button class="btn wide" id="im-re" style="margin:0 0 12px">${I('play')}Reprendre : ${esc(N3[pos[0] - 1][1])}, verset ${pos[1]}</button>` : ''}${window.EPISODES ? `<h3 style="margin:4px 0 8px">Épisodes</h3><div class="imsu">${Object.keys(EPISODES).map(k => `<button class="btn ghost wide epb" data-ep="${k}"><span class="vig" aria-hidden="true"><canvas width="234" height="224" data-sc="e${k}"></canvas></span><span><b>${esc(EPISODES[k].titre)}</b><small>${esc(EPISODES[k].nom)} · ${Math.round(EPISODES[k].dur / 60)} min</small></span></button>`).join('')}</div><h3 style="margin:18px 0 8px">Verset par verset</h3>` : ''}<input class="imq" id="im-q" type="search" placeholder="Chercher une sourate (nom ou numéro)" aria-label="Chercher une sourate"><div class="imsu">${N3.map((_, i) => ligne(i)).join('')}</div><p class="mut" style="margin-top:16px">Les prophètes, les anges et les compagnons ne sont jamais dessinés : on montre les lieux et les événements. Les titres et les images sont faits pour l’appli ; le tafsir est Al-Mukhtasar.</p>`, r => {
     r.onclick = e => { const z = e.target.closest('[data-ep]'); if (z) { episodeShow(+z.dataset.ep); return; } const b = e.target.closest('[data-im]'); if (b) fatihaShow(1, +b.dataset.im); }; const re = $('#im-re', r); if (re) re.onclick = () => fatihaShow(pos[1], pos[0]);
     $('#im-q', r).oninput = e => { const k = norm(e.target.value); $$('[data-im]', r).forEach(b => { const x = N3[b.dataset.im - 1]; b.hidden = !!k && !(b.dataset.im === k || norm(x[1] + ' ' + x[2]).includes(k)); }); };
-    const file = []; let act = false; const suite = () => { const c = file.shift(); if (!c || !c.isConnected) { act = false; return; } act = true; if (c.dataset.sc === 'e' && window.FILM) { c.width = FILM.W; c.height = 207; } const x = c.getContext('2d'), m = x.createImageData(c.width, c.height), s = +c.dataset.sc; new Uint32Array(m.data.buffer).set(c.dataset.sc === 'e' ? FILM.image(105, EPISODES[105].plans, 3.5).slice(56 * FILM.W, 263 * FILM.W) : FATIHA.frame(vigSura(s), s === 114 ? 6 : 8)); x.putImageData(m, 0, 0); setTimeout(suite, 16); };
+    const file = []; let act = false; const suite = () => { const c = file.shift(); if (!c || !c.isConnected) { act = false; return; } act = true; const ek = c.dataset.sc[0] === 'e' && +c.dataset.sc.slice(1); if (ek && window.FILM) { c.width = FILM.W; c.height = 207; } const x = c.getContext('2d'), m = x.createImageData(c.width, c.height), s = +c.dataset.sc; new Uint32Array(m.data.buffer).set(ek ? FILM.image(ek, EPISODES[ek].plans, ek === 121 ? 14 : 3.5).slice((ek === 121 ? 12 : 56) * FILM.W, (ek === 121 ? 219 : 263) * FILM.W) : FATIHA.frame(vigSura(s), s === 114 ? 6 : 8)); x.putImageData(m, 0, 0); setTimeout(suite, 16); };
     const io = new IntersectionObserver(L => { L.forEach(z => { if (z.isIntersecting) { io.unobserve(z.target); file.push(z.target); } }); if (!act) suite(); }, { rootMargin: '300px' }); $$('[data-sc]', r).forEach(c => io.observe(c)); });
 }
 /* ---------- Tafsir : Al-Mukhtasar (français, hors ligne) et lien vers Ibn Kathir en français ---------- */
