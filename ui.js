@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V49', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V50', d: '27 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Nouvel épisode : Le rêve et le puits', 'Yoûsouf, épisode 1 : le rêve des onze étoiles, la jalousie des frères, le puits, la caravane et l’Égypte. 4 minutes.'],
-  ['Où le voir', 'Onglet Coran, « Le Coran en images », dans la partie Épisodes.']
+  ['Badr Al-Turki dans les épisodes', 'Les versets des deux épisodes sont maintenant récités par Badr Al-Turki, avec un rythme plus vif. Al-Husary reste partout ailleurs.'],
+  ['Deux épisodes', 'L’Éléphant, et Yoûsouf épisode 1 : Le rêve et le puits. Onglet Coran, « Le Coran en images ».']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
