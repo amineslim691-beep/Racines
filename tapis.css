@@ -372,3 +372,7 @@ body.anon{overflow:hidden}#anx{position:fixed;inset:0;z-index:70;display:flex;fl
 
 .suit>.ana,.suit>.anf{animation:suit .3s both ease-out}@keyframes suit{from{opacity:0;transform:translateY(12px)}}@media (prefers-reduced-motion:reduce){.suit>*{animation:none!important}}
 .film .anb.serre{padding-block:3px}.film .anb.serre .ang{margin:0;line-height:1.25}.film .anb.serre .ana{margin-block:0;line-height:1.6}.film .anb.serre .anf{margin-block:2px 0;line-height:1.24}
+
+/* nom de la sourate : même police que le verset traduit */
+.film .angv{font-family:var(--ttl);font-size:1.12em}
+.film .anb.long .angv,.film .anb.serre .angv{font-size:13.5px;line-height:1.2}
