@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V55', d: '27 décembre 2026' };
+const APP_VERSION = { v: 'V56', d: '28 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Yoûsouf, redessiné', 'Les cinq épisodes passent au nouveau style : nouveaux personnages, vraie marche et caméra en mouvement.'],
-  ['Plus fluide', 'Tous les épisodes tournent maintenant à 24 images par seconde.']
+  ['Trois nouveaux épisodes', 'Al-Kahf (les jeunes de la caverne), Maryam (le palmier et le ruisseau) et Moûssa (le bébé du fleuve).'],
+  ['Où les voir', 'Dans l’onglet Coran, avec la récitation de Badr Al-Turki.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1490,7 +1490,7 @@ async function episodeShow(k) {
   if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); qStop(); closeSheet(); FATIHA.film({ num: k, ep: { ...E, audio: `audio/ep/${k}.mp3` }, ar: MUSH[s].v, fr: FRS[s].f, I, esc, wake, dire: toast, versets: () => fatihaShow(E.v || 1, s) });
 }
 /* choix de la sourate en images : les 114, avec une vignette dessinée quand elle arrive à l'écran */
-const VIGE = { 105: [3.5, 56], 121: [14, 12], 122: [2, 50], 123: [71.6, 60], 124: [85.3, 60], 125: [70.9, 40] }; /* vignette des épisodes : instant, première ligne */
+const VIGE = { 105: [3.5, 56], 121: [14, 12], 122: [2, 50], 123: [71.6, 60], 124: [85.3, 60], 125: [70.9, 40], 181: [103, 60], 191: [112, 30], 281: [70, 60] }; /* vignette des épisodes : instant, première ligne */
 const VIG1 = { 1: 0, 112: 15, 113: 19, 114: 26 };
 const vigSura = s => { if (VIG1[s] != null) return VIG1[s]; const i = window.VIGS && VIGS[s], r = FATIHA.RE[i]; return r ? r[0] : i || 'neutre'; };
 function imagesSheet() {
