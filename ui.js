@@ -321,11 +321,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V66', d: '29 décembre 2026' };
+const APP_VERSION = { v: 'V67', d: '29 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Nouvelle voix dans les épisodes', 'Une voix française plus naturelle raconte maintenant toutes les histoires. La récitation ne change pas.'],
-  ['L’homme savant : image corrigée', 'La balle a été retirée : elle ne vient ni du Coran ni du tafsir.'],
+  ['Épisodes relus un par un', 'Chaque phrase et chaque image ont été comparées aux versets et au tafsir. Les détails ajoutés ont été retirés ou corrigés.'],
   ['Trois nouveaux épisodes', 'Hoûd et le vent, Moûssa et l’homme savant, et Dhoul-Qarnayn et le barrage de fer.'],
   ['Le son dans les leçons', 'Chaque mot du Souf et de l’arabe littéraire a maintenant son fichier audio.']
 ];
