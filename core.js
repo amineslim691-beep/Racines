@@ -187,10 +187,12 @@ const knorm = s => String(s).normalize('NFC').toLowerCase().replace(/ε/g, 'ɛ')
 /* Voix réelles de locuteurs kabyles (Tatoeba) */
 const anorm = s => String(s).normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[؟?!.,،؛:«»"'()\-…]/g, ' ').replace(/\s+/g, ' ').trim();
 function arKey(it) { return anorm(it.lang === 'souf' ? it.ar || '' : it.t || ''); }
+/* voix de synthèse arabe fournie avec l'appli : ne dépend plus de la voix du téléphone */
+const ttKey = it => it.lang + '|' + (it.letter ? 'L|' : '') + String(ttsText(it) || '').normalize('NFC').replace(/[.!…\u0640]/g, ' ').replace(/\s+/g, ' ').trim();
 function natAudio(it) {
   if (!it) return null;
   if (it.lang === 'qur' && window.QAUDIO && QAUDIO.lex[it.t]) { const q = QAUDIO.lex[it.t]; return { f: q.f, rec: true, form: q.form, ref: q.ref }; }
-  if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARAUDIO || {})[it.lang === 'qur' ? 'msa' : it.lang]; return A ? A[arKey(it)] || null : null; }
+  if (it.lang !== 'kab') { const A = (window.ARAUDIO || {})[it.lang === 'qur' ? 'msa' : it.lang], r = !it.letter && A && A[arKey(it)]; if (r) return r; const f = it.lang !== 'qur' && (window.ARTTS || {})[ttKey(it)]; return f ? { f: 'audio/ar/tts/' + f + '.mp3', tts: true } : null; }
   if (it.au) return it.au;
   const A = window.KABAUDIO; if (!A) return null;
   if (it._na !== undefined) return it._na;
@@ -199,7 +201,7 @@ function natAudio(it) {
   try { it._na = r; } catch (e) { } return r;
 }
 function audioSrc(it) { return AU[akey(it)] || (natAudio(it) ? natAudio(it).f : null); }
-function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); if (a && a.rec) return `Récitation : ${a.form} (sourate ${a.ref}) · quran.com`; if (a && a.tts) return 'Voix de synthèse (Meta MMS) : prononciation approximative'; return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
+function voiceCredit(it) { const a = !AU[akey(it)] && natAudio(it); if (a && a.rec) return `Récitation : ${a.form} (sourate ${a.ref}) · quran.com`; if (a && a.tts) return it.lang === 'kab' ? 'Voix de synthèse (Meta MMS) : prononciation approximative' : 'Voix de synthèse : prononciation approximative'; return a ? `Voix : ${a.u} · ${a.src || 'Tatoeba'} · ${a.lic}` : ''; }
 function ctxAudio(it) {
   if (!it || AU[akey(it)] || (natAudio(it) && !natAudio(it).tts)) return null;
   if (it.lang !== 'kab') { if (it.letter) return null; const A = (window.ARCTX || {})[it.lang === 'qur' ? 'msa' : it.lang]; return A ? A[arKey(it)] || null : null; }
