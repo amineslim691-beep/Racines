@@ -321,11 +321,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V67', d: '29 décembre 2026' };
+const APP_VERSION = { v: 'V68', d: '29 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Épisodes relus un par un', 'Chaque phrase et chaque image ont été comparées aux versets et au tafsir. Les détails ajoutés ont été retirés ou corrigés.'],
-  ['Trois nouveaux épisodes', 'Hoûd et le vent, Moûssa et l’homme savant, et Dhoul-Qarnayn et le barrage de fer.'],
+  ['Coran en images relu', 'Les 4 000 passages et leurs images ont été comparés au texte. Les détails ajoutés ont été retirés.'],
+  ['Épisodes relus un par un', 'Chaque phrase et chaque image ont été comparées aux versets et au tafsir.'],
   ['Le son dans les leçons', 'Chaque mot du Souf et de l’arabe littéraire a maintenant son fichier audio.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
