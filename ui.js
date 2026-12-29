@@ -321,11 +321,12 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-qsz]
 setTimeout(qSizeApply, 0);
 
 /* Numéro de version affiché dans Moi (à augmenter à chaque mise à jour) */
-const APP_VERSION = { v: 'V64', d: '29 décembre 2026' };
+const APP_VERSION = { v: 'V65', d: '29 décembre 2026' };
 /* Nouveautés affichées une fois après chaque mise à jour (à réécrire avec le numéro de version) */
 const NEWS = [
-  ['Le son dans les leçons', 'Chaque mot du Souf et de l’arabe littéraire a maintenant son fichier audio. L’appli ne dépend plus de la voix de ton téléphone.'],
-  ['Dialogues, situations et proverbes', 'Eux aussi se font entendre. C’est une voix de synthèse : la prononciation est approximative.']
+  ['Nouvelle voix dans les épisodes', 'Une voix française plus naturelle raconte maintenant toutes les histoires. La récitation ne change pas.'],
+  ['Trois nouveaux épisodes', 'Hoûd et le vent, Moûssa et l’homme savant, et Dhoul-Qarnayn et le barrage de fer.'],
+  ['Le son dans les leçons', 'Chaque mot du Souf et de l’arabe littéraire a maintenant son fichier audio.']
 ];
 function newsSheet() { ST.seenV = APP_VERSION.v; save(); openSheet(`<h2>Nouveautés</h2><p class="mut" style="margin:-6px 0 16px">Racines ${APP_VERSION.v}, ${APP_VERSION.d}</p><ul class="news">${NEWS.map(([t, d]) => `<li><span><b>${t}</b>${d}</span></li>`).join('')}</ul><button class="btn wide" data-close>C’est parti</button>`); }
 function newsAuto() { if (!ST.welcomed) return; if (ST.seenV === APP_VERSION.v) return; const f = () => { if (window.__rl) return; if ($('#intro') || $('#maj') || SES || !$('#sheet').hidden) { setTimeout(f, 400); return; } newsSheet(); }; setTimeout(f, 900); }
@@ -1490,8 +1491,8 @@ async function episodeShow(k) {
   if (RD) RD.halt(); if (PG && PG.halt) PG.halt(); tfPill(); qStop(); closeSheet(); FATIHA.film({ num: k, ep: { ...E, textes: E.textes.flatMap(x => x[3] ? x[3].map((c, i, L) => [c[0], i + 1 < L.length ? L[i + 1][0] - .15 : x[1], x[2], c, i]) : [x]), /* un long verset : un sous-titre par respiration du récitateur */ audio: `audio/ep/${k}.mp3` }, ar, fr, ou: q => `Sourate ${TAJWEED.suras[(q > 999 ? Math.floor(q / 1000) : s) - 1][1]} (${q > 999 ? Math.floor(q / 1000) : s}), verset ${q % 1000}`, I, esc, wake, dire: toast, versets: () => fatihaShow(E.v || 1, s) });
 }
 /* choix de la sourate en images : les 114, avec une vignette dessinée quand elle arrive à l'écran */
-const ORDE = [2000, 111, 701, 211, 121, 122, 123, 124, 125, 381, 281, 282, 283, 284, 2001, 271, 371, 192, 191, 181, 105]; /* épisodes dans l'ordre des récits, d'Âdam à l'Éléphant */
-const VIGE = { 2000: [92.3, 60], 701: [31.1, 50], 192: [143.8, 50], 105: [3.5, 56], 111: [69, 60], 211: [102, 60], 371: [97, 40], 271: [62, 30], 2001: [14, 40], 381: [86, 60], 121: [14, 12], 122: [2, 50], 123: [71.6, 60], 124: [85.3, 60], 125: [70.9, 40], 181: [103, 60], 191: [112, 30], 281: [70, 60], 282: [66, 60], 283: [80, 60], 284: [91, 60] }; /* vignette des épisodes : instant, première ligne */
+const ORDE = [2000, 111, 462, 701, 211, 121, 122, 123, 124, 125, 381, 281, 282, 283, 284, 186, 2001, 271, 371, 192, 191, 181, 187, 105]; /* épisodes dans l'ordre des récits, d'Âdam à l'Éléphant */
+const VIGE = { 462: [68.6, 40], 186: [97, 60], 187: [122, 56], 2000: [92.3, 60], 701: [31.1, 50], 192: [143.8, 50], 105: [3.5, 56], 111: [69, 60], 211: [102, 60], 371: [97, 40], 271: [62, 30], 2001: [14, 40], 381: [86, 60], 121: [14, 12], 122: [2, 50], 123: [71.6, 60], 124: [85.3, 60], 125: [70.9, 40], 181: [103, 60], 191: [112, 30], 281: [70, 60], 282: [66, 60], 283: [80, 60], 284: [91, 60] }; /* vignette des épisodes : instant, première ligne */
 const VIG1 = { 1: 0, 112: 15, 113: 19, 114: 26 };
 const vigSura = s => { if (VIG1[s] != null) return VIG1[s]; const i = window.VIGS && VIGS[s], r = FATIHA.RE[i]; return r ? r[0] : i || 'neutre'; };
 function imagesSheet() {
